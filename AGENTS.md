@@ -53,6 +53,7 @@ packages/comark/
 │   ├── core.ts               # Parser pipeline with no default plugins (comark/core)
 │   ├── auto-close.ts         # autoCloseMarkdown() (comark/auto-close)
 │   ├── context.ts            # Live renderer context: ComarkContext, ComarkDocument, ComarkPatch (comark/context)
+│   ├── effects.ts            # Render-time stream effects: caret, fade, createStreamRenderer (comark/effects)
 │   ├── render/
 │   │   ├── index.ts          # AST to Markdown string: renderMarkdown() (comark/render)
 │   │   └── html.ts           # HTML-only string engine used by @comark/html (comark/render/html)
@@ -87,20 +88,21 @@ packages/comark/
 │   │   ├── task-list.ts      # GFM task lists (default via registerDefaultPlugins)
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
 │   │   └── toc.ts            # Generates table of contents in `meta.toc`
-│   ├── utils/                # Public utilities (comark/utils and comark/utils/trace)
+│   ├── utils/                # Public utilities (comark/utils, comark/utils/trace, comark/utils/yaml)
 │   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms
 │   │   ├── helpers.ts        # defineComarkPlugin, dedupePlugins
 │   │   ├── trace.ts          # noopTracer, withSpan
-│   │   └── caret.ts          # Streaming caret helpers
+│   │   └── yaml.ts           # parseYaml, stringifyYaml
 │   └── internal/             # Internal implementation (not exported)
 │       ├── bracket-math.ts   # `\( ... \)` and `\[ ... \]` delimiter scanners
 │       ├── entities.ts       # HTML attribute entity decoding via character-entities
-│       ├── frontmatter.ts    # parseFrontmatter and renderFrontmatter
+
 │       ├── heading-id.ts     # Slug generation shared by parser and stringifier
 │       ├── inline-code-lang.ts # Inline code `{lang="..."}` fragment highlighting
+│       ├── list-item.ts      # List item content columns, shared by the component fence scan and auto-close
 │       ├── sanitize.ts       # Prop, URL, and frontmatter validation
 │       ├── shiki.ts          # Shared Shiki runtime
-│       ├── yaml.ts           # YAML parsing and serialization helpers
+
 │       ├── parse/
 │       │   ├── tree.ts       # Converts markdown-exit tokens into Comark AST nodes
 │       │   ├── tree-utils.ts # Fence metadata, attribute merging, and token helpers
@@ -135,7 +137,7 @@ Vue 3 renderer (`Markdown`, `MarkdownDocument`, `defineMarkdownComponent`, `defi
 
 - `<Markdown>` is an async setup component and needs a `<Suspense>` boundary in Vue apps.
 - `@comark/vue/vite` transforms `<slot unwrap>` in custom Markdown components and optionally auto-registers `components/prose/*.vue`.
-- `modules: ['@comark/vue']` in Nuxt resolves `@comark/vue/nuxt`. It auto-imports `Markdown` and `MarkdownDocument` from `@comark/vue/components/*` (so `<MarkdownDocument>` alone never bundles the parser), `defineMarkdownComponent`, `defineMarkdownDocumentComponent`, and `parseMarkdown` / `createMarkdownParser` (in app and server routes), enables Nuxt UI prose components when `@nuxt/ui` is installed, and registers `@comark/vue/vite` with `prose: false`. It does not register `~/components/prose`. `@nuxt/kit` and `@nuxt/schema` are optional peer dependencies.
+- `modules: ['@comark/vue']` in Nuxt resolves `@comark/vue/nuxt`. It auto-imports `Markdown` and `MarkdownDocument` from `@comark/vue/components/*`, `defineMarkdownComponent` from `@comark/vue/components/Markdown`, `defineMarkdownDocumentComponent` from `@comark/vue/components/MarkdownDocument` (so `<MarkdownDocument>` alone never bundles the parser), and `parseMarkdown` / `createMarkdownParser` (in app and server routes), enables Nuxt UI prose components when `@nuxt/ui` is installed, and registers `@comark/vue/vite` with `prose: false`. It does not register `~/components/prose`. `@nuxt/kit` and `@nuxt/schema` are optional peer dependencies.
 
 ### `@comark/react` (`packages/comark-react/`)
 
@@ -152,8 +154,9 @@ Svelte 5 renderer (`Markdown`, `MarkdownDocument`, `MarkdownNode`) plus experime
 
 ### `@comark/angular` (`packages/comark-angular/`)
 
-Angular 21+ renderer (peer range `>=21 <23`) with standalone components (`Markdown` selector `comark-markdown`, `MarkdownDocument`, `defineMarkdownComponent`, `defineMarkdownDocumentComponent`).
+Angular 21+ renderer (peer range `>=21 <23`) with standalone components (`Markdown` selector `comark-markdown`, `MarkdownDocument`, `defineMarkdownComponent`, `defineMarkdownDocumentComponent`, `provideMarkdown`, `provideMarkdownDocument`).
 
+- `provideMarkdown` / `provideMarkdownDocument` return config `Provider` objects for `MARKDOWN_CONFIG` / `MARKDOWN_DOCUMENT_CONFIG` (`src/config.ts`). Register them at bootstrap to configure every instance, or scope them to a route or ancestor injector. The static `Markdown` / `MarkdownDocument` components inject those tokens optionally. Use these in AOT builds: a component class returned by a factory cannot be resolved in `imports` (NG1010 / ngtsc -991010). `defineMarkdownComponent` / `defineMarkdownDocumentComponent` remain as component-class factories for JIT builds.
 - Built with `ng-packagr` (`ng build`), then `scripts/strip-sourcemaps.mjs` removes emitted source maps and `scripts/sync-plugins.mjs` writes plain plugin re-exports and `./plugins/*` export map entries into `dist/package.json`.
 - Plugin entry points use **named exports** because the Angular Package Format strips `export default` (`import { math, Math } from '@comark/angular/plugins/math'`, `import { security } from '@comark/angular/plugins/security'`).
 - Publishes from `dist/` via `publishConfig.directory`; `test/bundle.test.ts` packs from `dist/` too.
@@ -167,6 +170,8 @@ import { parseMarkdown } from 'comark/core' // no default plugins; autoClose tak
 import { autoCloseMarkdown } from 'comark/auto-close'
 import { renderMarkdown } from 'comark/render'
 import type { ComarkContext, ComarkDocument, ComarkPatch } from 'comark/context'
+import { caret, fade, pace, typewriter, createStreamRenderer, getChildKeys } from 'comark/effects'
+import type { StreamEffect, FadeOptions, CaretOptions } from 'comark/effects'
 import type { MarkdownDocument, Node, ElementNode, TextNode, CommentNode, NodeTransform } from 'comark'
 import {
   textContent,
@@ -181,6 +186,7 @@ import {
   mergeNodeTransforms,
 } from 'comark/utils'
 import { noopTracer, withSpan } from 'comark/utils/trace'
+import { parseYaml, stringifyYaml } from 'comark/utils/yaml'
 
 // Core plugins (also re-exported from @comark/{html,ansi,vue,react,svelte,angular}/plugins/*)
 import shiki from 'comark/plugins/shiki'
@@ -217,7 +223,7 @@ import { createAnsiRenderer, createAnsiPrinter, printAnsi, renderAnsi, renderAns
 import { Markdown, MarkdownDocument, defineMarkdownComponent } from '@comark/vue' // also @comark/react
 import { Markdown, MarkdownDocument } from '@comark/svelte'
 import { MarkdownAsync } from '@comark/svelte/async'
-import { Markdown, MarkdownDocument, defineMarkdownComponent } from '@comark/angular'
+import { Markdown, MarkdownDocument, defineMarkdownComponent, provideMarkdown, MARKDOWN_CONFIG } from '@comark/angular'
 import math, { Math } from '@comark/vue/plugins/math' // same shape in html, react, svelte (`{ math, Math }` in angular)
 import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
 import binding, { Binding, If } from '@comark/vue/plugins/binding'
@@ -261,7 +267,8 @@ Block component children may be indented under `::` or outdented; both round-tri
 
 - **Parse (`src/internal/parse/indent.ts`)**: Dedent children rather than raising the floor. Each child line shifts left by `min(markerIndent, lineIndent)` and tokenizes against a zero floor. Lines inside a fenced code block all take the opening fence's shift so fence and body move together. If a tab would have to be split across columns, the shift aborts and keeps the marker floor.
 - **Stringify (`indent()` in `src/utils/index.ts`)**: Nested components indent their rendered block by 2 spaces per level across every line, including fenced code bodies, reaching a fixed point on re-parse.
-- Spec fixtures: `SPEC/COMARK/component-nested-*-outdented.md`, `SPEC/COMARK/component-nested-codeblock-indented.md`, `SPEC/COMARK/codeblock-indented-content.md`.
+- **Closing fences (`comark_block` in `src/plugins/components.ts`)**: The scan for the closing `::` skips code fences. A closing fence may sit at most 3 columns right of its container: the innermost component or list item open at the opening fence, or the opening fence itself when that is further left. Deeper fence lines are code content, so a `::` after one does not close the component. A line 4+ columns right of its container is indented code and opens no fence, list item, or nested component. `- - item` opens two list items, and a thematic break such as `- - -` opens none. A fence inside a list item ends when the list item does, even without a closer. Tabs count to the next multiple of 4 columns. The `#slot` scan reads fences by the same rules. `autoCloseMarkdown` follows them too; it and `comark_block` use `pushListItems()` (`src/internal/list-item.ts`).
+- Spec fixtures: `SPEC/COMARK/component-nested-*-outdented.md`, `SPEC/COMARK/component-nested-codeblock-indented.md`, `SPEC/COMARK/codeblock-indented-content.md`, and for closing fences `SPEC/COMARK/component-*codeblock-indented-fence.md`, `SPEC/COMARK/component-codeblock-closing-fence-indent.md`, `SPEC/COMARK/component-codeblock-indented-opener.md`, `SPEC/COMARK/component-indented-code-fence.md`, `SPEC/COMARK/component-codeblock-invalid-nested-name.md`, `SPEC/COMARK/component-list-marker-indent.md`, `SPEC/COMARK/component-slot-indented-fence.md`.
 
 ### Embedded HTML
 
@@ -273,6 +280,19 @@ Contract: `packages/comark/SPEC/HTML/README.md`.
 - All-uppercase tag names are lowercased (`<DIV>` -> `div`); any tag name with a lowercase letter preserves its case (`<Hello>`, `<linearGradient>`).
 - `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`). Both take an optional 4th argument `{ skip?: number }` that skips the first N top-level nodes (e.g. `state.reusableNodes?.length` while streaming).
 - Deferred edge cases in `test/html-block.test.ts` are skipped tests; do not delete or weaken them.
+
+### Stream effects (`comark/effects`)
+
+Every framework renderer accepts a single `effects` prop (there are no `caret` or `fade` props; users import `caret()` and `fade()` from `comark/effects`) and applies it through one `createStreamRenderer()` per component instance, in array order. Put `pace()` first and `caret()` last.
+
+- `fade()` staggers words by 30ms by default and treats each Han/kana character and each `FADE_UNIT_TAGS` element (`img`, `hr`, `input`, counted as one `\uFFFC` character of fadeable text) as its own word. It stamps those elements and new `li` items (`comark-fade-marker` plus `--comark-fade-*` custom properties for `::marker`) instead of wrapping them; stamps merge away with the block's spans.
+- `fade()` and `typewriter()` never pace; users compose `[pace(), fade()]`. Later effects see `context.backlog` while an earlier effect still holds text back, and `fade` uses it to hold a partially released word.
+- Effects run on the top-level nodes at render time and must never mutate them: copy only the changed path so reused streaming blocks keep their identity. Nodes an effect inserts carry `$.key`.
+- An effect's `pending()` means it holds text back, so later effects see `streaming` and `backlog`; `settling()` (used by `fade` and `typewriter` until their spans merge) only keeps renderers scheduling frames. `StreamRenderer.pending()` is true for either.
+- `fade` diffs each top-level block's fadeable text against the previous render by common prefix, so restructuring never re-fades shown text. A block's spans merge back into text together once its last segment finishes, so spans are only appended while any is animating.
+- Renderers key children with `getChildKeys()` (React, Vue, Angular), or index keys plus `{#key getStreamKey(node)}` (Svelte; changing key kinds at an index throws in Svelte's async `each`).
+- Angular's `MarkdownNode` patches native subtrees in place (keyed by `getChildKeys()`) instead of rebuilding them, and skips re-creating custom components whose inputs are structurally equal.
+- Effects inject their keyframes with `injectStreamStyles()` (constructable stylesheet, falling back to `<style>`); it is a no-op without a DOM.
 
 ### Render-time node transforms
 

@@ -291,6 +291,7 @@ Enable streaming mode for incremental rendering of live content (for example, AI
 ```typescript
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
+import { caret } from 'comark/effects'
 
 @Component({
   selector: 'app-streaming',
@@ -300,11 +301,12 @@ import { Markdown } from '@comark/angular'
     <comark-markdown
       [value]="content"
       [streaming]="isStreaming"
-      [caret]="isStreaming"
+      [effects]="effects"
     />
   `,
 })
 export class StreamingComponent {
+  effects = [caret()]
   content = ''
   isStreaming = true
 
@@ -324,19 +326,27 @@ export class StreamingComponent {
 }
 ```
 
-### Caret configuration
+### Stream effects
 
-The `caret` input controls the streaming cursor indicator:
+The `effects` input takes an array of effects from `comark/effects`, such as `caret()` and `fade()`. Define the array once as a class field so effects keep their state between renders:
 
 ```typescript
-// Boolean: use default pulsing caret
-<comark-markdown [value]="content" [streaming]="true" [caret]="true" />
+import { caret, fade } from 'comark/effects'
 
-// Object: custom CSS class for the caret
-<comark-markdown [value]="content" [streaming]="true" [caret]="{ class: 'my-caret' }" />
+export class StreamingComponent {
+  // Default pulsing caret
+  effects = [caret()]
+
+  // Fade in new text and use a custom CSS class for the caret
+  // effects = [fade(), caret({ class: 'my-caret' })]
+}
 ```
 
-The caret is a `<span>` with a pulsing CSS animation, appended to the last text node in the AST during streaming.
+```html
+<comark-markdown [value]="content" [streaming]="true" [effects]="effects" />
+```
+
+The caret is a `<span>` with a pulsing CSS animation, appended to the last text node during streaming. Effects run in array order and never modify the parsed document.
 
 ### Summary mode
 
@@ -527,6 +537,70 @@ export const DocsMarkdownDocument = defineMarkdownDocumentComponent({
   components: { Math },
 })
 ```
+
+### provideMarkdown and provideMarkdownDocument (AOT-safe)
+
+Factory-created component classes cannot be resolved in `imports` under AOT (NG1010). For AOT builds, import the static components and register the config providers once at bootstrap. Every Markdown component in the app inherits that config:
+
+```typescript
+import { bootstrapApplication } from '@angular/platform-browser'
+import { AppComponent } from './app.component'
+import { provideMarkdown, provideMarkdownDocument } from '@comark/angular'
+import { math, Math } from '@comark/angular/plugins/math'
+import { mermaid, Mermaid } from '@comark/angular/plugins/mermaid'
+
+bootstrapApplication(AppComponent, {
+  providers: [
+    provideMarkdown({
+      plugins: [math(), mermaid()],
+      components: { Math, Mermaid },
+      class: 'prose dark:prose-invert',
+    }),
+    provideMarkdownDocument({ components: { Math } }),
+  ],
+})
+```
+
+Components only import the static component. No provider or wrapper is needed in each component:
+
+```typescript
+import { Component } from '@angular/core'
+import { Markdown } from '@comark/angular'
+
+@Component({
+  selector: 'app-docs',
+  standalone: true,
+  imports: [Markdown],
+  template: `<comark-markdown [value]="content" />`,
+})
+export class DocsComponent {
+  content = '# Math: $E = mc^2$'
+}
+```
+
+The same applies to `<comark-markdown-document>`: import `MarkdownDocument` and it picks up `provideMarkdownDocument` from the root injector. Use a signal for an asynchronously parsed document so zoneless change detection sees the update:
+
+```typescript
+import { Component, OnInit, signal } from '@angular/core'
+import { parseMarkdown, type MarkdownDocument as MarkdownDocumentType } from 'comark'
+import { MarkdownDocument } from '@comark/angular'
+
+@Component({
+  selector: 'app-docs',
+  standalone: true,
+  imports: [MarkdownDocument],
+  template: `@if (document(); as document) { <comark-markdown-document [value]="document" /> }`,
+})
+export class DocsComponent implements OnInit {
+  readonly document = signal<MarkdownDocumentType | undefined>(undefined)
+
+  async ngOnInit(): Promise<void> {
+    this.document.set(await parseMarkdown('# Hello'))
+  }
+}
+```
+
+Both helpers return config `Provider` objects for `MARKDOWN_CONFIG` and `MARKDOWN_DOCUMENT_CONFIG`. Providers can also be scoped to a route or an ancestor component; the closest injector wins. Instance-level `options`, `plugins`, `components`, and `transformNode` inputs merge with the global config and win on conflict. Config plugins run first; a same-name instance plugin replaces the config plugin. Config `transformNode` runs before the instance's own transform. The `defineMarkdown*` factories above remain for JIT apps that disable AOT and import `@angular/compiler`.
 
 ---
 

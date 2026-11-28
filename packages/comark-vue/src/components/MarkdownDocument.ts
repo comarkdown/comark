@@ -21,8 +21,15 @@ import {
   shallowRef,
   toRaw,
 } from 'vue'
-import { findLastTextNodeAndAppendNode, getCaret } from '../utils/caret.ts'
-import { applyNodeTransforms, pascalCase, resolveAttributes, toNativeAttributes } from 'comark/utils'
+import { createStreamRenderer, getChildKeys } from 'comark/effects'
+import type { StreamEffect } from 'comark/effects'
+import {
+  applyNodeTransforms,
+  mergeNodeTransforms,
+  pascalCase,
+  resolveAttributes,
+  toNativeAttributes,
+} from 'comark/utils'
 
 const asyncComponentCache = new Map<string, any>()
 
@@ -176,6 +183,7 @@ function renderNode(
     const childrenRenderData = hasOwnAttrs ? { ...renderData, props: scopeProps } : renderData
     const slots: Record<string, () => (VNode | string)[]> = {}
     const regularChildren: (VNode | string)[] = []
+    const childKeys = getChildKeys(children)
 
     for (let i = 0; i < children.length; i++) {
       const child = children[i]
@@ -200,17 +208,34 @@ function renderNode(
 
         if (slotName) {
           const slotChildren = getChildren(child)
+          const slotKeys = getChildKeys(slotChildren)
           slots[slotName] = () =>
             slotChildren
               .map((slotChild: Node, idx: number) =>
-                renderNode(slotChild, components, idx, componentsManifest, node, childrenRenderData, transformNode)
+                renderNode(
+                  slotChild,
+                  components,
+                  slotKeys[idx],
+                  componentsManifest,
+                  node,
+                  childrenRenderData,
+                  transformNode
+                )
               )
               .filter((slotChild): slotChild is VNode | string => slotChild !== null)
           continue
         }
       }
 
-      const rendered = renderNode(child, components, i, componentsManifest, node, childrenRenderData, transformNode)
+      const rendered = renderNode(
+        child,
+        components,
+        childKeys[i],
+        componentsManifest,
+        node,
+        childrenRenderData,
+        transformNode
+      )
       if (rendered !== null) {
         regularChildren.push(rendered)
       }
@@ -257,9 +282,9 @@ export interface MarkdownDocumentProps {
   streaming?: boolean
 
   /**
-   * If caret is true, a caret will be appended to the document's last text node
+   * Render-time stream effects such as `caret()`, `fade()` and `pace()` from `comark/effects`. They run in order.
    */
-  caret?: boolean | { class: string }
+  effects?: readonly StreamEffect[]
 
   /**
    * Additional data to pass to the renderer
@@ -322,12 +347,11 @@ export const markdownDocumentProps = {
   },
 
   /**
-   * If caret is true, a caret will be appended to the document's last text node
-   * If caret is an object, it will be appended with the given class
+   * Render-time stream effects such as `caret()`, `fade()` and `pace()` from `comark/effects`. They run in order.
    */
-  caret: {
-    type: [Boolean, Object] as PropType<boolean | { class: string }>,
-    default: false,
+  effects: {
+    type: Array as PropType<readonly StreamEffect[]>,
+    default: undefined,
   },
 
   /**
@@ -424,18 +448,28 @@ export const MarkdownDocument: MarkdownDocumentComponent = defineComponent({
       return resolved || null
     }
 
-    const caret = computed<ElementNode | null>(() => getCaret(props.caret || false))
+    const stream = createStreamRenderer()
+
+    // Paced effects release text on a clock, so keep re-rendering until their backlog is empty.
+    const frame = ref(0)
+    let frameId: number | null = null
+    const scheduleFrame = () => {
+      if (frameId !== null || typeof requestAnimationFrame !== 'function') return
+      frameId = requestAnimationFrame(() => {
+        frameId = null
+        frame.value++
+      })
+    }
+    onUnmounted(() => {
+      if (frameId !== null) cancelAnimationFrame(frameId)
+    })
 
     return () => {
+      void frame.value
       const rawDocument = toRaw(liveDocument.value ?? inputDocument.value)
-      const nodes = [...(rawDocument.nodes || [])]
-
-      if (props.streaming && caret.value && nodes.length > 0) {
-        const hasStreamCaret = findLastTextNodeAndAppendNode(nodes[nodes.length - 1] as ElementNode, caret.value)
-        if (!hasStreamCaret) {
-          nodes.push(caret.value)
-        }
-      }
+      const nodes = stream.render(rawDocument.nodes || [], { streaming: props.streaming, effects: props.effects })
+      if (stream.pending()) scheduleFrame()
+      const keys = getChildKeys(nodes)
 
       const renderData: NodeRenderData = {
         frontmatter:
@@ -449,7 +483,7 @@ export const MarkdownDocument: MarkdownDocumentComponent = defineComponent({
 
       const children = nodes
         .map((node, index) =>
-          renderNode(node, components.value, index, componentManifest, undefined, renderData, props.transformNode)
+          renderNode(node, components.value, keys[index], componentManifest, undefined, renderData, props.transformNode)
         )
         .filter((child): child is VNode | string => child !== null)
 
@@ -457,3 +491,49 @@ export const MarkdownDocument: MarkdownDocumentComponent = defineComponent({
     }
   },
 })
+
+export interface DefineMarkdownDocumentOptions {
+  extends?: typeof MarkdownDocument
+  name?: string
+  components?: Record<string, any>
+  /**
+   * Node transforms that run before the instance's own `transformNode`
+   */
+  transformNode?: NodeTransform | readonly NodeTransform[]
+  /**
+   * Additional classes for the wrapper div
+   */
+  class?: string
+}
+
+// Lives here rather than in the package index, which also loads `<Markdown>` and its parser.
+export function defineMarkdownDocumentComponent(config: DefineMarkdownDocumentOptions = {}): typeof MarkdownDocument {
+  return defineComponent({
+    name: config.name ?? 'MarkdownDocumentComponent',
+    props: markdownDocumentProps,
+    setup(props, { slots }) {
+      const components = computed(() => ({
+        ...config.components,
+        ...props.components,
+      }))
+
+      const transforms = computed(() => mergeNodeTransforms(config.transformNode, props.transformNode))
+
+      return () => {
+        const component = config.extends || MarkdownDocument
+        return h(
+          component,
+          {
+            ...props,
+            components: components.value,
+            transformNode: transforms.value,
+            class: config.class,
+          },
+          {
+            default: slots.default,
+          }
+        )
+      }
+    },
+  })
+}
