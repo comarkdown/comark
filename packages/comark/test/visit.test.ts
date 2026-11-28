@@ -475,4 +475,141 @@ describe('visit', () => {
 
     expect(JSON.stringify(tree.nodes)).not.toContain('onerror')
   })
+
+  describe('skip option', () => {
+    const makeTree = (): MarkdownDocument => ({
+      nodes: [
+        ['p', {}, ['em', {}, 'a']],
+        ['p', {}, 'b'],
+        ['p', {}, 'c'],
+        ['p', {}, 'd'],
+      ],
+      frontmatter: {},
+      meta: {},
+    })
+
+    it('should not pass skipped top-level nodes or their children to checker and visitor', () => {
+      const tree = makeTree()
+      const checked: Node[] = []
+      const visited: Node[] = []
+      visit(
+        tree,
+        (node) => {
+          checked.push(node)
+          return true
+        },
+        (node) => {
+          visited.push(node)
+        },
+        { skip: 2 }
+      )
+
+      expect(visited).toEqual([['p', {}, 'c'], 'c', ['p', {}, 'd'], 'd'])
+      expect(checked).toEqual(visited)
+      expect(JSON.stringify(visited)).not.toContain('"a"')
+      expect(JSON.stringify(visited)).not.toContain('"b"')
+    })
+
+    it('should remove nodes after the skipped ones from document.nodes', () => {
+      const tree = makeTree()
+      visit(
+        tree,
+        (node) => Array.isArray(node) && node[0] === 'p',
+        () => false,
+        { skip: 2 }
+      )
+
+      expect(tree.nodes).toEqual([
+        ['p', {}, ['em', {}, 'a']],
+        ['p', {}, 'b'],
+      ])
+    })
+
+    it('should remove only a matching node after the skipped ones', () => {
+      const tree = makeTree()
+      visit(
+        tree,
+        (node) => Array.isArray(node) && node[0] === 'p',
+        (node) => ((node as Node[])[2] === 'c' ? false : undefined),
+        { skip: 1 }
+      )
+
+      expect(tree.nodes.map((n) => (n as Node[])[2])).toEqual([['em', {}, 'a'], 'b', 'd'])
+    })
+
+    it('should land replacements after the skipped ones in document.nodes', () => {
+      const tree = makeTree()
+      visit(
+        tree,
+        (node) => Array.isArray(node) && node[0] === 'p',
+        (node) => ((node as Node[])[2] === 'c' ? ['blockquote', {}, 'replaced'] : undefined),
+        { skip: 2 }
+      )
+
+      expect(tree.nodes).toEqual([
+        ['p', {}, ['em', {}, 'a']],
+        ['p', {}, 'b'],
+        ['blockquote', {}, 'replaced'],
+        ['p', {}, 'd'],
+      ])
+    })
+
+    it('should visit everything when skip is 0 or undefined', () => {
+      for (const options of [undefined, {}, { skip: undefined }, { skip: 0 }]) {
+        const tree = makeTree()
+        const visited: Node[] = []
+        visit(
+          tree,
+          (node) => Array.isArray(node) && node[0] === 'p',
+          (node) => {
+            visited.push(node)
+          },
+          options
+        )
+        expect(visited.length).toBe(4)
+      }
+    })
+
+    it('should visit nothing when skip is greater than or equal to the number of nodes', () => {
+      for (const skip of [4, 10]) {
+        const tree = makeTree()
+        const visited: Node[] = []
+        visit(
+          tree,
+          () => true,
+          (node) => {
+            visited.push(node)
+            return false
+          },
+          { skip }
+        )
+        expect(visited).toEqual([])
+        expect(tree.nodes.length).toBe(4)
+      }
+    })
+
+    it('should support skip in visitAsync', async () => {
+      const tree = makeTree()
+      const visited: Node[] = []
+      await visitAsync(
+        tree,
+        (node) => Array.isArray(node) && node[0] === 'p',
+        async (node) => {
+          visited.push(node)
+          return (node as Node[])[2] === 'd' ? false : undefined
+        },
+        { skip: 2 }
+      )
+
+      expect(visited).toEqual([
+        ['p', {}, 'c'],
+        ['p', {}, 'd'],
+      ])
+      expect(tree.nodes).toEqual([
+        ['p', {}, ['em', {}, 'a']],
+        ['p', {}, 'b'],
+        ['p', {}, 'c'],
+      ])
+    })
+  })
 })
