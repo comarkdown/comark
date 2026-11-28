@@ -16,4 +16,9 @@ describe('image alt text', () => {
     const { nodes } = await parseMarkdown('![](a.png)')
     expect(nodes).toEqual([['p', {}, ['img', { src: 'a.png', alt: '' }]]])
   })
+
+  it('preserves escaped punctuation (text_special) inside formatted alt content', async () => {
+    const { nodes } = await parseMarkdown('![*\\**](a.png)')
+    expect(nodes).toEqual([['p', {}, ['img', { src: 'a.png', alt: '*' }]]])
+  })
 })

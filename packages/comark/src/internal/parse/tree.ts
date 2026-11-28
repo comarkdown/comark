@@ -61,7 +61,12 @@ function extractImageAltText(tokens: Token[] | null | undefined): string {
   if (!tokens?.length) return ''
   let text = ''
   for (const child of tokens) {
-    if (child.type === 'text' || child.type === 'code_inline' || child.type === 'emoji') {
+    if (
+      child.type === 'text' ||
+      child.type === 'text_special' ||
+      child.type === 'code_inline' ||
+      child.type === 'emoji'
+    ) {
       text += child.content
     } else if (child.type === 'softbreak' || child.type === 'hardbreak') {
       text += '\n'
