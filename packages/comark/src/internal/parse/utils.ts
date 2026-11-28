@@ -114,6 +114,20 @@ function applyAutoUnwrapAt(node: Node, depth: number): Node {
 }
 
 /**
+ * Offset where line `line` starts, or `-1` when the line is past the last one.
+ * Scanning for line feeds avoids the line array `markdown.split('\n')` allocates.
+ */
+function lineStartOffset(markdown: string, line: number): number {
+  let offset = 0
+  for (let i = 0; i < line; i++) {
+    const newline = markdown.indexOf('\n', offset)
+    if (newline === -1) return -1
+    offset = newline + 1
+  }
+  return offset
+}
+
+/**
  * Split `lastOutput.nodes` into completed prefix nodes that can be reused and
  * the unparsed tail of `markdown`.
  */
@@ -136,10 +150,11 @@ export function extractReusableNodes(markdown: string, lastOutput: MarkdownDocum
   const lastNode = lastValidNodeIndex !== -1 ? lastOutput.nodes[lastValidNodeIndex] : null
   if (lastNode) {
     const remainingMarkdownStartLine = (lastNode[1] as ElementNodeAttributes).$?.line ?? 0
+    const remainingOffset = lineStartOffset(markdown, remainingMarkdownStartLine)
     return {
       remainingMarkdownStartLine,
       reusedNodes: lastOutput.nodes.slice(0, lastValidNodeIndex + 1),
-      remainingMarkdown: markdown.split('\n').slice(remainingMarkdownStartLine).join('\n') || '',
+      remainingMarkdown: remainingOffset === -1 ? '' : markdown.slice(remainingOffset),
     }
   }
 

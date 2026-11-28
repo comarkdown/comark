@@ -75,9 +75,19 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowDataImages,
   }
 
+  let lastSanitizedFrontmatter: Record<string, unknown> | undefined
+
   return {
     name: 'security',
     async post(state) {
+      const reusable = state.reusableNodes
+      let skip = 0
+      if (reusable && reusable.length > 0 && reusable.length <= state.tree.nodes.length) {
+        while (skip < reusable.length && state.tree.nodes[skip] === reusable[skip]) {
+          skip++
+        }
+      }
+
       await visitAsync(
         state.tree,
         (node) => typeof node !== 'string' && node[0] !== null,
@@ -119,14 +129,16 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
             const type = tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]
             element[1] = validateProps(type, element[1], propsOptions)
           }
-        }
+        },
+        { skip }
       )
 
-      if (frontmatter) {
+      if (frontmatter && state.tree.frontmatter !== lastSanitizedFrontmatter) {
         const removed = sanitizeData(state.tree.frontmatter, { ...propsOptions, blockedTags, allowedTags })
         for (const path of removed) {
           console.warn(`[comark/plugins/security] removing unsafe frontmatter: ${path}`)
         }
+        lastSanitizedFrontmatter = state.tree.frontmatter
       }
     },
   }
