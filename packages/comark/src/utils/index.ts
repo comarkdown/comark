@@ -44,9 +44,18 @@ function collectText(node: Node, decode: ((text: string) => string) | undefined)
  */
 export const TREE_WALK_MAX_DEPTH = 50
 
+export interface VisitOptions {
+  /**
+   * Number of top-level nodes (`document.nodes`) to skip. Skipped nodes and their
+   * descendants are never passed to `checker` or `visitor`. Defaults to `0`.
+   */
+  skip?: number
+}
+
 function* walkGenerator(
   document: MarkdownDocument,
-  checker: (node: Node) => boolean
+  checker: (node: Node) => boolean,
+  options?: VisitOptions
 ): Generator<Node, void, VisitResult> {
   function* walk(
     node: Node,
@@ -89,7 +98,7 @@ function* walkGenerator(
     return false
   }
 
-  let i = 0
+  let i = options?.skip ?? 0
   while (i < document.nodes.length) {
     const removed = yield* walk(document.nodes[i], document.nodes, i, 0)
     if (removed) {
@@ -103,14 +112,17 @@ function* walkGenerator(
  * Visit a Markdown document and apply a visitor function to matching nodes.
  * Return `false` from `visitor` to remove the node, or a replacement `Node`.
  * Recursion is capped at {@link TREE_WALK_MAX_DEPTH} element levels; deeper subtrees are dropped.
+ * Pass `options.skip` to leave the first N top-level nodes untouched (e.g. `state.reusableNodes`
+ * while streaming); changes to later nodes are still applied to `document.nodes`.
  */
 export function visit(
   document: MarkdownDocument,
   checker: (node: Node) => boolean,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
-  visitor: (node: Node) => VisitResult
+  visitor: (node: Node) => VisitResult,
+  options?: VisitOptions
 ) {
-  const iterator = walkGenerator(document, checker)
+  const iterator = walkGenerator(document, checker, options)
   let step = iterator.next()
 
   while (!step.done) {
@@ -119,13 +131,17 @@ export function visit(
   }
 }
 
-/** Recursion is capped at {@link TREE_WALK_MAX_DEPTH} element levels; deeper subtrees are dropped. */
+/**
+ * Async variant of {@link visit}. Recursion is capped at {@link TREE_WALK_MAX_DEPTH} element levels;
+ * deeper subtrees are dropped. Pass `options.skip` to leave the first N top-level nodes untouched.
+ */
 export async function visitAsync(
   document: MarkdownDocument,
   checker: (node: Node) => boolean,
-  visitor: (node: Node) => Promise<VisitResult> | VisitResult
+  visitor: (node: Node) => Promise<VisitResult> | VisitResult,
+  options?: VisitOptions
 ): Promise<void> {
-  const iterator = walkGenerator(document, checker)
+  const iterator = walkGenerator(document, checker, options)
   let step = iterator.next()
 
   while (!step.done) {

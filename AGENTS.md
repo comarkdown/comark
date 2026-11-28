@@ -271,7 +271,7 @@ Contract: `packages/comark/SPEC/HTML/README.md`.
 - `html({ markdown: false })` keeps closed-block text literal; a blank line still nests parsed Markdown under the open tag.
 - `<style>`, `<pre>`, `<script>`, `<textarea>`, and block-level `<!-- -->` comments are always verbatim.
 - All-uppercase tag names are lowercased (`<DIV>` -> `div`); any tag name with a lowercase letter preserves its case (`<Hello>`, `<linearGradient>`).
-- `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`).
+- `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`). Both take an optional 4th argument `{ skip?: number }` that skips the first N top-level nodes (e.g. `state.reusableNodes?.length` while streaming).
 - Deferred edge cases in `test/html-block.test.ts` are skipped tests; do not delete or weaken them.
 
 ### Render-time node transforms

@@ -39,10 +39,8 @@ const markers: Record<string, Marker> = {
 export default defineComarkPlugin(() => ({
   name: 'alert',
   post(state) {
-    const start = state.reusableNodes?.length ?? 0
-    const target = start > 0 ? { ...state.tree, nodes: state.tree.nodes.slice(start) } : state.tree
     visit(
-      target,
+      state.tree,
       (node) => Array.isArray(node) && node[0] === 'blockquote',
       (node) => {
         const element = node as ElementNode
@@ -71,7 +69,8 @@ export default defineComarkPlugin(() => ({
             }
           }
         }
-      }
+      },
+      { skip: state.reusableNodes?.length ?? 0 }
     )
   },
 }))
