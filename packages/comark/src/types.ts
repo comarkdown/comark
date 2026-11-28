@@ -332,7 +332,9 @@ export interface ComarkParsePostState<
    * Top-level nodes reused from the previous streaming parse. They are the same
    * references as the first `reusableNodes.length` entries of `tree.nodes`, and
    * plugins have already processed them on that earlier parse, so only the nodes
-   * after the prefix are new.
+   * after the prefix are new. Do not mutate reused prefix nodes in place; replace
+   * the entry in `tree.nodes` if a plugin must modify an earlier node so
+   * downstream plugins (such as `security`) re-inspect it.
    */
   reusableNodes?: Node[]
 

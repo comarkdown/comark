@@ -75,7 +75,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowDataImages,
   }
 
-  let lastSanitizedFrontmatter: Record<string, unknown> | undefined
+  const sanitizedNodes = new WeakSet<Exclude<Node, string>>()
 
   return {
     name: 'security',
@@ -84,6 +84,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       let skip = 0
       if (reusable && reusable.length > 0 && reusable.length <= state.tree.nodes.length) {
         while (skip < reusable.length && state.tree.nodes[skip] === reusable[skip]) {
+          const entry = reusable[skip]
+          if (typeof entry !== 'string' && !sanitizedNodes.has(entry)) {
+            break
+          }
           skip++
         }
       }
@@ -133,12 +137,18 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         { skip }
       )
 
-      if (frontmatter && state.tree.frontmatter !== lastSanitizedFrontmatter) {
+      for (let i = skip; i < state.tree.nodes.length; i++) {
+        const topNode = state.tree.nodes[i]
+        if (typeof topNode !== 'string') {
+          sanitizedNodes.add(topNode)
+        }
+      }
+
+      if (frontmatter) {
         const removed = sanitizeData(state.tree.frontmatter, { ...propsOptions, blockedTags, allowedTags })
         for (const path of removed) {
           console.warn(`[comark/plugins/security] removing unsafe frontmatter: ${path}`)
         }
-        lastSanitizedFrontmatter = state.tree.frontmatter
       }
     },
   }

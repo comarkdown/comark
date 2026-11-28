@@ -65,20 +65,65 @@ function findAnchors(nodes: Node[]): ElementNode[] {
 }
 
 describe('security plugin with reused streaming nodes', () => {
-  it('sanitizes only the newly parsed tail and keeps reused node references', async () => {
-    const reused: ElementNode = ['a', { ':href': 'javascript:alert(1)' }, 'reused']
+  it('only skips prefix nodes that were previously sanitized by this security instance', async () => {
+    const plugin = security()
+    const prefix: ElementNode = ['p', {}, 'already sanitized']
+    await plugin.post!({ tree: { nodes: [prefix], frontmatter: {}, meta: {} }, markdown: '', tokens: [], options: {} })
+
+    const unsanitized: ElementNode = ['a', { ':href': 'javascript:alert(1)' }, 'unsanitized']
     const fresh: ElementNode = ['a', { ':href': 'javascript:alert(1)' }, 'fresh']
-    const tree: MarkdownDocument = { nodes: [reused, fresh], frontmatter: {}, meta: {} }
-    const reusableNodes = [reused]
+    const tree: MarkdownDocument = { nodes: [prefix, unsanitized, fresh], frontmatter: {}, meta: {} }
+    const reusableNodes = [prefix, unsanitized]
 
-    await security().post!({ tree, markdown: '', tokens: [], options: {}, reusableNodes })
+    await plugin.post!({ tree, markdown: '', tokens: [], options: {}, reusableNodes })
 
-    // The prefix was sanitized on the earlier parse: the plugin leaves it untouched.
-    expect(tree.nodes[0]).toBe(reused)
-    expect(reusableNodes[0]).toBe(reused)
-    expect(reused[1][':href']).toBe('javascript:alert(1)')
+    expect(tree.nodes[0]).toBe(prefix)
+    // `unsanitized` was never seen by `security`, so it must not be skipped.
+    expect(unsanitized[1][':href']).toBeUndefined()
     // The tail is new, so it still gets sanitized.
     expect(fresh[1][':href']).toBeUndefined()
+  })
+
+  it('does not cache unsanitized nodes when a post hook throws during streaming', async () => {
+    let shouldFail = true
+    const failOnce = {
+      name: 'fail-once',
+      post() {
+        if (shouldFail) {
+          shouldFail = false
+          throw new Error('post hook failure')
+        }
+      },
+    }
+
+    const parse = createMarkdownParser({ plugins: [failOnce, security()] })
+    const first = 'First <a href="javascript:alert(1)">bad</a>\n\nSecond\n\nThird'
+    await expect(parse(first, { streaming: true })).rejects.toThrow('post hook failure')
+
+    const next = await parse(`${first}\n\nFourth`, { streaming: true })
+    const anchors = findAnchors(next.nodes)
+    expect(anchors.length).toBe(1)
+    expect(anchors[0][1].href).toBeUndefined()
+  })
+
+  it('still sanitizes nested frontmatter mutations across streaming chunks', async () => {
+    let mutate = false
+    const mutator = {
+      name: 'mutate-frontmatter',
+      post(state: { tree: MarkdownDocument }) {
+        if (mutate) {
+          state.tree.frontmatter.link = { href: 'javascript:alert(1)' }
+        }
+      },
+    }
+
+    const parse = createMarkdownParser({ plugins: [mutator, security()] })
+    const first = '---\ntitle: Hello\n---\n\nFirst\n\nSecond'
+    await parse(first, { streaming: true })
+
+    mutate = true
+    const two = await parse(`${first}\n\nThird`, { streaming: true })
+    expect((two.frontmatter.link as Record<string, unknown> | undefined)?.href).toBeUndefined()
   })
 
   it('removes blocked tail nodes without shortening the reused prefix', async () => {

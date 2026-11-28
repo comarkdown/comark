@@ -12,10 +12,12 @@ interface MarkdownContentProps extends Omit<MarkdownProps, 'value' | 'children' 
   resolvedPromiseRef: RefObject<Promise<MarkdownDocumentType> | null>
 }
 
+const EMPTY_COMPONENTS: Record<string, any> = {}
+
 function MarkdownContent({
   parsePromise,
   resolvedPromiseRef,
-  components: customComponents = {},
+  components: customComponents = EMPTY_COMPONENTS,
   componentsManifest,
   streaming = false,
   data,

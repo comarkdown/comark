@@ -167,6 +167,7 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       const frontmatterData = (state.frontmatter ?? {}) as Record<string, any>
       const frontmatterText = (state.frontmatterText ?? '') as string
 
+      let nextCachedOutput: MarkdownDocument | null = null
       if (opts.streaming) {
         state.tree = {
           frontmatter:
@@ -174,8 +175,10 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
           meta: {},
           nodes: [...state.reusableNodes, ...nodes],
         }
-        lastOutput = state.tree
-        lastInput = markdown
+        // Keep the pre-post tree reference so plugins that replace `state.tree`
+        // (e.g. shiki / pierre-highlights) leave the unhighlighted cache intact,
+        // while committing only after every post hook succeeds.
+        nextCachedOutput = state.tree
       } else {
         state.tree = {
           frontmatter: frontmatterData,
@@ -189,6 +192,11 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       for (const plugin of plugins) {
         if (!plugin.post) continue
         await withSpan(tracer, `comark:post:${plugin.name}`, () => plugin.post!(state as ComarkParsePostState))
+      }
+
+      if (opts.streaming) {
+        lastOutput = nextCachedOutput
+        lastInput = markdown
       }
 
       return state.tree
