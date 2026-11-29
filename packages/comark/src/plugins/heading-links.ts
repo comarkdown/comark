@@ -1,6 +1,7 @@
 import type { ElementNode, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { visit } from 'comark/utils'
+import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 
 export interface HeadingLinksOptions {
   /**
@@ -64,10 +65,12 @@ function containsLink(node: Node): boolean {
 export default defineComarkPlugin<HeadingLinksOptions>((options = {}) => {
   const { tags = ['h2', 'h3', 'h4'], behavior = 'wrap', content = ['#'], props = {} } = options
   const headingTags = new Set(tags)
+  const processedNodes = new WeakSet<Exclude<Node, string>>()
 
   return {
     name: 'heading-links',
     post(state) {
+      const skip = countProcessedPrefix(state, processedNodes)
       visit(
         state.tree,
         (node) => Array.isArray(node) && headingTags.has(node[0] as string),
@@ -92,8 +95,9 @@ export default defineComarkPlugin<HeadingLinksOptions>((options = {}) => {
           ]
           return behavior === 'prepend' ? [tag, attrs, anchor, ...children] : [tag, attrs, ...children, anchor]
         },
-        { skip: state.reusableNodes?.length ?? 0 }
+        { skip }
       )
+      markProcessedTail(state.tree.nodes, skip, processedNodes)
     },
   }
 })

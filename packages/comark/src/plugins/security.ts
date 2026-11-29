@@ -1,6 +1,7 @@
 import type { ElementNode, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { visitAsync } from 'comark/utils'
+import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import { isTagSelector, sanitizeData, unsafeTags, validateProps } from '../internal/sanitize.ts'
 import type { PropsValidationOptions } from '../internal/sanitize.ts'
 
@@ -80,17 +81,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   return {
     name: 'security',
     async post(state) {
-      const reusable = state.reusableNodes
-      let skip = 0
-      if (reusable && reusable.length > 0 && reusable.length <= state.tree.nodes.length) {
-        while (skip < reusable.length && state.tree.nodes[skip] === reusable[skip]) {
-          const entry = reusable[skip]
-          if (typeof entry !== 'string' && !sanitizedNodes.has(entry)) {
-            break
-          }
-          skip++
-        }
-      }
+      const skip = countProcessedPrefix(state, sanitizedNodes)
 
       await visitAsync(
         state.tree,
@@ -137,12 +128,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         { skip }
       )
 
-      for (let i = skip; i < state.tree.nodes.length; i++) {
-        const topNode = state.tree.nodes[i]
-        if (typeof topNode !== 'string') {
-          sanitizedNodes.add(topNode)
-        }
-      }
+      markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
 
       if (frontmatter) {
         const removed = sanitizeData(state.tree.frontmatter, { ...propsOptions, blockedTags, allowedTags })

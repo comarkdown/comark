@@ -1,4 +1,4 @@
-import type { Node, ElementNode, ElementNodeAttributes, MarkdownDocument } from 'comark'
+import type { ComarkParsePostState, Node, ElementNode, ElementNodeAttributes, MarkdownDocument } from 'comark'
 import { isHtmlVoidElement, TREE_WALK_MAX_DEPTH } from 'comark/utils'
 import { decodeHTMLAttribute } from '../entities.ts'
 
@@ -162,6 +162,44 @@ export function extractReusableNodes(markdown: string, lastOutput: MarkdownDocum
     remainingMarkdownStartLine: 0,
     remainingMarkdown: markdown,
     reusedNodes: [],
+  }
+}
+
+/**
+ * Count how many leading nodes in `state.tree.nodes` still match `state.reusableNodes`
+ * by reference and were already processed by a plugin's own `WeakSet`.
+ *
+ * Checking the plugin's `WeakSet` prevents skipping nodes whose earlier transform wrote
+ * into a cloned `state.tree.nodes` (e.g. after `shiki`/`rangi`/`pierre-highlights`)
+ * while the streaming cache kept the un-transformed original.
+ */
+export function countProcessedPrefix(state: ComarkParsePostState, processed: WeakSet<Exclude<Node, string>>): number {
+  const reusable = state.reusableNodes
+  if (!reusable || reusable.length === 0 || reusable.length > state.tree.nodes.length) {
+    return 0
+  }
+  let skip = 0
+  while (skip < reusable.length && state.tree.nodes[skip] === reusable[skip]) {
+    const entry = reusable[skip]
+    if (typeof entry !== 'string' && !processed.has(entry)) {
+      break
+    }
+    skip++
+  }
+  return skip
+}
+
+/** Record top-level nodes from `from` onward as processed by a plugin. */
+export function markProcessedTail(
+  nodes: readonly Node[],
+  from: number,
+  processed: WeakSet<Exclude<Node, string>>
+): void {
+  for (let i = from; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (typeof node !== 'string') {
+      processed.add(node)
+    }
   }
 }
 

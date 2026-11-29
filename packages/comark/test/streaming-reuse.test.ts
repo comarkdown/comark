@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createMarkdownParser } from '../src/index'
+import breaks from '../src/plugins/breaks'
+import externalLinks from '../src/plugins/external-links'
 import headingLinks from '../src/plugins/heading-links'
+import highlight from '../src/plugins/highlight'
+import jsonRender from '../src/plugins/json-render'
 import security from '../src/plugins/security'
 import { extractReusableNodes } from '../src/internal/parse/utils'
 import type { ElementNode, MarkdownDocument, Node } from '../src/types'
@@ -175,5 +179,77 @@ describe('security plugin with reused streaming nodes', () => {
     const two = await parse(`${first}\n\nMore tail`, { streaming: true })
     expect(two.nodes[0]).toBe(one.nodes[0])
     expect(findAnchors(two.nodes)).toEqual([])
+  })
+
+  it('preserves headingLinks, externalLinks, breaks, and jsonRender output when shiki runs before them while streaming', async () => {
+    const findTag = (nodes: Node[], tag: string): ElementNode[] => {
+      const found: ElementNode[] = []
+      const walk = (list: Node[]) => {
+        for (const node of list) {
+          if (!Array.isArray(node)) continue
+          if (node[0] === tag) found.push(node as ElementNode)
+          walk(node.slice(2) as Node[])
+        }
+      }
+      walk(nodes)
+      return found
+    }
+
+    const spec = JSON.stringify({
+      root: 'box',
+      elements: { box: { type: 'Box', props: { title: 'ok' }, children: [] } },
+    })
+
+    const parse = createMarkdownParser({
+      plugins: [highlight(), headingLinks(), externalLinks({ target: '_blank' }), breaks(), jsonRender()],
+    })
+
+    const first = [
+      '## Top Heading',
+      '',
+      '```ts',
+      'const x = 1',
+      '```',
+      '',
+      '::card',
+      '## Card Heading',
+      '',
+      'Visit [Comark](https://comark.dev)',
+      'second line',
+      '',
+      '```ts',
+      'const y = 2',
+      '```',
+      '::',
+      '',
+      '```json-render',
+      spec,
+      '```',
+      '',
+      'Middle',
+      '',
+      'Tail',
+    ].join('\n')
+
+    const one = await parse(first, { streaming: true })
+    const two = await parse(`${first}\n\nTail two`, { streaming: true })
+
+    // Top-level heading and card heading keep their permalink anchors.
+    const headings = findTag(two.nodes, 'h2')
+    expect(headings.length).toBe(2)
+    expect(findAnchors([headings[0]]).map((a) => a[1].href)).toEqual(['#top-heading'])
+    expect(findAnchors([headings[1]]).map((a) => a[1].href)).toEqual(['#card-heading'])
+
+    // External link inside the highlighted card keeps target + rel.
+    const extAnchor = findAnchors(two.nodes).find((a) => a[1].href === 'https://comark.dev')
+    expect(extAnchor?.[1].target).toBe('_blank')
+    expect(extAnchor?.[1].rel).toBe('nofollow noopener noreferrer')
+
+    // Soft break inside the highlighted card keeps its `<br>`.
+    expect(findTag(two.nodes, 'br').length).toBeGreaterThanOrEqual(1)
+
+    // `json-render` block stays expanded to the rendered component, not reverted to `<pre>`.
+    expect(findTag(two.nodes, 'Box').length).toBe(1)
+    expect(one.nodes.length).toBeGreaterThan(0)
   })
 })

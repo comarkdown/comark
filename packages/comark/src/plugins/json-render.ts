@@ -2,6 +2,7 @@ import type { Spec, UIElement } from '@json-render/core'
 import type { ElementNodeAttributes, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { textContent, visit } from 'comark/utils'
+import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import { parseYaml } from '../utils/yaml.ts'
 
 // Budgets for spec expansion. Specs are author-controlled and elements can
@@ -95,33 +96,39 @@ interface JsonRenderConfig {}
  * </template>
  * ```
  */
-export default defineComarkPlugin((_config: JsonRenderConfig = {}) => ({
-  name: 'json-render',
-  post: async (state) => {
-    visit(
-      state.tree,
-      (node) =>
-        node[0] === 'pre' &&
-        ((node[1] as ElementNodeAttributes).language === 'json-render' ||
-          (node[1] as ElementNodeAttributes).language === 'yaml-render'),
-      (preNode) => {
-        const language = (preNode[1] as ElementNodeAttributes).language
-        try {
-          let spec: Spec | UIElement | undefined = undefined
-          if (language === 'json-render') {
-            spec = JSON.parse(textContent(preNode)) as unknown as Spec | UIElement
-          } else if (language === 'yaml-render') {
-            spec = parseYaml(textContent(preNode)) as unknown as Spec | UIElement
-          }
+export default defineComarkPlugin((_config: JsonRenderConfig = {}) => {
+  const processedNodes = new WeakSet<Exclude<Node, string>>()
 
-          if (spec) {
-            return jsonRenderToAst(spec)
+  return {
+    name: 'json-render',
+    post: async (state) => {
+      const skip = countProcessedPrefix(state, processedNodes)
+      visit(
+        state.tree,
+        (node) =>
+          node[0] === 'pre' &&
+          ((node[1] as ElementNodeAttributes).language === 'json-render' ||
+            (node[1] as ElementNodeAttributes).language === 'yaml-render'),
+        (preNode) => {
+          const language = (preNode[1] as ElementNodeAttributes).language
+          try {
+            let spec: Spec | UIElement | undefined = undefined
+            if (language === 'json-render') {
+              spec = JSON.parse(textContent(preNode)) as unknown as Spec | UIElement
+            } else if (language === 'yaml-render') {
+              spec = parseYaml(textContent(preNode)) as unknown as Spec | UIElement
+            }
+
+            if (spec) {
+              return jsonRenderToAst(spec)
+            }
+          } catch {
+            // Ignore malformed or over-budget specs
           }
-        } catch {
-          // Ignore malformed or over-budget specs
-        }
-      },
-      { skip: state.reusableNodes?.length ?? 0 }
-    )
-  },
-}))
+        },
+        { skip }
+      )
+      markProcessedTail(state.tree.nodes, skip, processedNodes)
+    },
+  }
+})
