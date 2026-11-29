@@ -123,13 +123,15 @@ export function Markdown(props: MarkdownProps): React.ReactNode | Promise<React.
   return renderStatic(props)
 }
 
+const EMPTY_COMPONENTS: Record<string, any> = {}
+
 function MarkdownStreaming({
   children,
   value,
   options,
   plugins,
   unwrap = false,
-  components: customComponents = {},
+  components: customComponents = EMPTY_COMPONENTS,
   componentsManifest,
   streaming = false,
   effects,
@@ -161,7 +163,7 @@ async function renderStatic({
   options,
   plugins,
   unwrap = false,
-  components: customComponents = {},
+  components: customComponents = EMPTY_COMPONENTS,
   componentsManifest,
   streaming = false,
   effects,
