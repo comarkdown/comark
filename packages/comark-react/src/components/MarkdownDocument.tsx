@@ -6,7 +6,7 @@ import type {
   NodeRenderData,
   NodeTransform,
 } from 'comark'
-import React, { lazy, Suspense, useMemo } from 'react'
+import React, { lazy, memo, Suspense, useMemo } from 'react'
 import {
   applyNodeTransforms,
   isHtmlVoidElement,
@@ -293,6 +293,65 @@ function renderNode(
   return null
 }
 
+// Stable empty values: `renderDocumentNodes` runs on every render, and fresh `{}`
+// defaults would invalidate the `MemoNode` comparisons below.
+const EMPTY_OBJ: Record<string, any> = {}
+
+function shallowEqualRecord(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  if (a === b) return true
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+  if (aKeys.length !== bKeys.length) return false
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !Object.is(a[key], b[key])) return false
+  }
+  return true
+}
+
+interface MemoNodeProps {
+  node: Node
+  components: Record<string, any>
+  componentsManifest?: ComponentManifest
+  frontmatter: Record<string, unknown>
+  meta: Record<string, unknown>
+  data: Record<string, unknown>
+  transformNode?: NodeTransform | readonly NodeTransform[]
+  streamKeys: boolean
+}
+
+/** Streaming reuses unchanged top-level node objects, so skip their whole subtrees. */
+function areMemoNodePropsEqual(prev: MemoNodeProps, next: MemoNodeProps): boolean {
+  return (
+    prev.node === next.node &&
+    prev.components === next.components &&
+    prev.componentsManifest === next.componentsManifest &&
+    prev.transformNode === next.transformNode &&
+    prev.data === next.data &&
+    prev.streamKeys === next.streamKeys &&
+    shallowEqualRecord(prev.frontmatter, next.frontmatter) &&
+    shallowEqualRecord(prev.meta, next.meta)
+  )
+}
+
+const MemoNode = memo(function MemoNode(props: MemoNodeProps): React.ReactNode {
+  const renderData: NodeRenderData = {
+    frontmatter: props.frontmatter,
+    meta: props.meta,
+    data: props.data,
+    props: EMPTY_OBJ,
+  }
+  return renderNode(
+    props.node,
+    props.components,
+    undefined,
+    props.componentsManifest,
+    undefined,
+    renderData,
+    props.transformNode,
+    props.streamKeys
+  )
+}, areMemoNodePropsEqual)
+
 /**
  * Every other HTML attribute (`id`, `style`, `role`, `data-*`, `aria-*`, ...) is
  * set on the wrapper div.
@@ -407,32 +466,34 @@ export const MarkdownDocument: React.FC<MarkdownDocumentProps> = (props) => {
  */
 export function renderDocumentNodes(
   nodes: readonly Node[],
-  { value, components = {}, componentsManifest, data, transformNode }: MarkdownDocumentProps,
+  { value, components = EMPTY_OBJ, componentsManifest, data = EMPTY_OBJ, transformNode }: MarkdownDocumentProps,
   keys?: readonly string[]
 ): React.ReactNode[] {
   const document = value ?? { nodes: [] }
-  const renderData: NodeRenderData = {
-    frontmatter:
-      (document as MarkdownDocumentType).frontmatter ||
-      (document as unknown as { data: Record<string, unknown> }).data ||
-      {},
-    meta: (document as MarkdownDocumentType).meta || {},
-    data: data || {},
-    props: {},
-  }
+  const frontmatter =
+    (document as MarkdownDocumentType).frontmatter ||
+    (document as unknown as { data: Record<string, unknown> }).data ||
+    EMPTY_OBJ
+  const meta = (document as MarkdownDocumentType).meta || EMPTY_OBJ
 
   return nodes
-    .map((node, index) =>
-      renderNode(
-        node,
-        components,
-        keys ? keys[index] : index,
-        componentsManifest,
-        undefined,
-        renderData,
-        transformNode,
-        !!keys
+    .map((node, index) => {
+      // Comment nodes and arrays without a tag render nothing; skip them here so the memo
+      // wrapper never mounts for them and the filtered result stays the same.
+      if (typeof node !== 'string' && (!Array.isArray(node) || !node[0])) return null
+      return (
+        <MemoNode
+          key={keys ? keys[index] : index}
+          node={node}
+          components={components}
+          componentsManifest={componentsManifest}
+          frontmatter={frontmatter}
+          meta={meta}
+          data={data}
+          transformNode={transformNode}
+          streamKeys={Boolean(keys)}
+        />
       )
-    )
-    .filter((child): child is React.ReactNode => child !== null)
+    })
+    .filter((child) => child !== null)
 }

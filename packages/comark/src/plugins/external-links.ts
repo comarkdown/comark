@@ -1,6 +1,7 @@
-import type { ElementNode, ElementNodeAttributes } from 'comark'
+import type { ElementNode, ElementNodeAttributes, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { visit } from 'comark/utils'
+import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 
 export interface ExternalLinksOptions {
   /**
@@ -37,10 +38,12 @@ const SAME_CONTEXT_TARGETS = new Set(['', '_self', '_parent', '_top'])
  */
 export default defineComarkPlugin<ExternalLinksOptions>((options = {}) => {
   const { target, rel } = options
+  const processedNodes = new WeakSet<Exclude<Node, string>>()
 
   return {
     name: 'external-links',
     post(state) {
+      const skip = countProcessedPrefix(state, processedNodes)
       visit(
         state.tree,
         (node) => Array.isArray(node) && node[0] === 'a',
@@ -67,8 +70,10 @@ export default defineComarkPlugin<ExternalLinksOptions>((options = {}) => {
             $.autoTarget = target
           }
           return [tag, next, ...children]
-        }
+        },
+        { skip }
       )
+      markProcessedTail(state.tree.nodes, skip, processedNodes)
     },
   }
 })
