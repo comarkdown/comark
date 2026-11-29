@@ -67,7 +67,8 @@ export default defineComarkPlugin<ExternalLinksOptions>((options = {}) => {
             $.autoTarget = target
           }
           return [tag, next, ...children]
-        }
+        },
+        { skip: state.reusableNodes?.length ?? 0 }
       )
     },
   }

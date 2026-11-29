@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMarkdownParser } from '../src/index'
+import headingLinks from '../src/plugins/heading-links'
 import security from '../src/plugins/security'
 import { extractReusableNodes } from '../src/internal/parse/utils'
 import type { ElementNode, MarkdownDocument, Node } from '../src/types'
@@ -161,5 +162,18 @@ describe('security plugin with reused streaming nodes', () => {
     for (const anchor of anchors) {
       expect(anchor[1].href).toBeUndefined()
     }
+  })
+
+  it('does not let headingLinks re-add a blocked anchor inside a reused component', async () => {
+    const parse = createMarkdownParser({
+      plugins: [headingLinks({ behavior: 'append' }), security({ blockedTags: ['a'] })],
+    })
+    const first = '::card\n## Section\n::\n\nFirst\n\nTail'
+    const one = await parse(first, { streaming: true })
+    expect(findAnchors(one.nodes)).toEqual([])
+
+    const two = await parse(`${first}\n\nMore tail`, { streaming: true })
+    expect(two.nodes[0]).toBe(one.nodes[0])
+    expect(findAnchors(two.nodes)).toEqual([])
   })
 })

@@ -120,7 +120,8 @@ export default defineComarkPlugin((_config: JsonRenderConfig = {}) => ({
         } catch {
           // Ignore malformed or over-budget specs
         }
-      }
+      },
+      { skip: state.reusableNodes?.length ?? 0 }
     )
   },
 }))

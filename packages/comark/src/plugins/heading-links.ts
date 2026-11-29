@@ -91,7 +91,8 @@ export default defineComarkPlugin<HeadingLinksOptions>((options = {}) => {
             ...structuredClone(content),
           ]
           return behavior === 'prepend' ? [tag, attrs, anchor, ...children] : [tag, attrs, ...children, anchor]
-        }
+        },
+        { skip: state.reusableNodes?.length ?? 0 }
       )
     },
   }
