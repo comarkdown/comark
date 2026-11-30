@@ -37,8 +37,8 @@ const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
  */
 function markdownItFootnoteDefs(md: MarkdownExit): void {
   md.block.ruler.before(
-    // Before `reference`, which would otherwise read `[^1]: https://…` as a link reference definition.
-    'reference',
+    // Before `table` and `reference`, which would read `[^1]: a | b` as a table header or `[^1]: https://…` as a link definition.
+    'table',
     'footnote_def',
     (state, startLine, _endLine, silent) => {
       const start = state.bMarks[startLine]! + state.tShift[startLine]!

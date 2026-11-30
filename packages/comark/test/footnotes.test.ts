@@ -263,6 +263,12 @@ describe('footnotes plugin', () => {
     expect(section?.at(-1)?.[2]?.[2]).toBe('Real note')
   })
 
+  it('should find a definition followed by a table delimiter row', async () => {
+    const tree = await parseMarkdown('Text[^1]\n\n[^1]: Left | right\n--- | ---', { plugins: [footnotes()] })
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    expect(section?.at(-1)?.[2]?.[2]).toBe('Left | right')
+  })
+
   it.each([
     ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
     ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
