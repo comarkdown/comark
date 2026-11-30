@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { parseMarkdown } from 'comark'
-import mermaid, { Mermaid } from '../../src/plugins/mermaid'
+import mermaid from '@comark/plugin-mermaid'
+import { Mermaid } from '@comark/plugin-mermaid/svelte'
 import MarkdownDocument from '../../src/components/MarkdownDocument.svelte'
 import Markdown from '../../src/components/Markdown.svelte'
 

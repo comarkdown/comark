@@ -1,6 +1,6 @@
+import type { ThemeNames } from './index.ts'
 import { useState, useEffect } from 'react'
 import { renderMermaidSVG, THEMES, type DiagramColors } from 'beautiful-mermaid'
-import type { ThemeNames } from 'comark/plugins/mermaid'
 
 export interface MermaidProps {
   content: string
@@ -11,6 +11,19 @@ export interface MermaidProps {
   themeDark?: ThemeNames | DiagramColors
 }
 
+/**
+ * React component for `mermaid` nodes. Renders diagrams to inline SVG and
+ * follows the `<html>` element's `dark` class.
+ *
+ * @example
+ * ```tsx
+ * import { Markdown } from '@comark/react'
+ * import mermaid from '@comark/plugin-mermaid'
+ * import { Mermaid } from '@comark/plugin-mermaid/react'
+ *
+ * <Markdown plugins={[mermaid()]} components={{ mermaid: Mermaid }}>{content}</Markdown>
+ * ```
+ */
 export function Mermaid({ content, className = '', height = 'auto', width = '100%', theme, themeDark }: MermaidProps) {
   const [svgContent, setSvgContent] = useState<string>('')
   const [error, setError] = useState<string | null>(null)

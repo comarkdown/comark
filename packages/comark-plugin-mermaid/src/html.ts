@@ -1,10 +1,7 @@
 import type { ElementNode } from 'comark'
-import type { ThemeNames } from 'comark/plugins/mermaid'
+import type { ThemeNames } from './index.ts'
 import { renderMermaidSVG, THEMES } from 'beautiful-mermaid'
 import { escapeHtml } from 'comark/utils'
-
-export * from 'comark/plugins/mermaid'
-export { default } from 'comark/plugins/mermaid'
 
 /**
  * HTML component render function for mermaid nodes.
@@ -12,7 +9,8 @@ export { default } from 'comark/plugins/mermaid'
  *
  * @example
  * ```typescript
- * import mermaid, { Mermaid } from '@comark/html/plugins/mermaid'
+ * import mermaid from '@comark/plugin-mermaid'
+ * import { Mermaid } from '@comark/plugin-mermaid/html'
  * import { createHtmlRenderer } from '@comark/html'
  *
  * const renderHtml = createHtmlRenderer({
@@ -30,7 +28,7 @@ export const Mermaid = ([, attrs]: ElementNode): string => {
     const svg = renderMermaidSVG(content, theme)
     return `<div class="mermaid">${svg}</div>`
   } catch {
-    // Invalid diagram source is author-controlled; escape before fallback.
+    // Invalid diagram source is author-controlled; escape before falling back.
     return `<pre class="mermaid">${escapeHtml(content)}</pre>`
   }
 }

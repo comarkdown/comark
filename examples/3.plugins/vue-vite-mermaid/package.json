@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-mermaid": "workspace:*",
     "@comark/vue": "workspace:*",
     "@tailwindcss/vite": "catalog:",
-    "beautiful-mermaid": "catalog:",
     "tailwindcss": "catalog:",
     "vue": "catalog:"
   },

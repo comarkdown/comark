@@ -74,15 +74,11 @@
   "peerDependencies": {
     "@nuxt/kit": "^4.6.3",
     "@nuxt/schema": "^4.6.3",
-    "beautiful-mermaid": "catalog:",
     "shiki": "catalog:",
     "vue": "^3.5.43"
   },
   "peerDependenciesMeta": {
     "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
       "optional": true
     },
     "@nuxt/kit": {

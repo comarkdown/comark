@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Math } from '@comark/plugin-katex/html'
-import { Mermaid } from '../src/plugins/mermaid'
+import { Mermaid } from '@comark/plugin-mermaid/html'
 
 describe('@comark/html plugin fallback escaping', () => {
   it('escapes raw math source when KaTeX throws', () => {

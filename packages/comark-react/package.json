@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "@comark/plugin-katex": "workspace:*",
+    "@comark/plugin-mermaid": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
@@ -70,15 +71,11 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "beautiful-mermaid": "catalog:",
     "react": "^19.3.0",
     "shiki": "catalog:"
   },
   "peerDependenciesMeta": {
     "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
       "optional": true
     }
   }

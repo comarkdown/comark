@@ -78,7 +78,7 @@ The `unified`/`remark`/`rehype` pipeline is replaced by Comark's own lighter plu
 | Excerpt / summary | `result.excerpt` (built-in) | `summary()` plugin (`document.meta.summary`) |
 | Emoji | `remark-emoji` (enabled by default) | `emoji()` plugin (opt-in) |
 
-Available plugins include `toc`, `shiki`, `emoji`, `task-list`, `summary`, `security`, `alert`, `math`, `mermaid`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`.
+Available plugins include `toc`, `shiki`, `emoji`, `task-list`, `summary`, `security`, `alert`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`. Math and Mermaid moved to their own packages: `@comark/plugin-katex` and `@comark/plugin-mermaid`.
 
 ## Nuxt module
 

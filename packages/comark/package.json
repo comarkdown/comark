@@ -92,7 +92,6 @@
   },
   "peerDependencies": {
     "@pierre/highlights": "catalog:",
-    "beautiful-mermaid": "catalog:",
     "rangi": "catalog:",
     "shiki": "catalog:"
   },
@@ -101,9 +100,6 @@
       "optional": true
     },
     "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
       "optional": true
     },
     "rangi": {

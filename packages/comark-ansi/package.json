@@ -57,13 +57,9 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "beautiful-mermaid": ">=1.1.3",
     "shiki": "catalog:"
   },
   "peerDependenciesMeta": {
-    "beautiful-mermaid": {
-      "optional": true
-    },
     "shiki": {
       "optional": true
     }

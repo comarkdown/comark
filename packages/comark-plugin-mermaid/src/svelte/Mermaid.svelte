@@ -9,8 +9,9 @@ Automatically detects dark mode from the `<html>` element's `dark` class.
 @example
 ```svelte
 <script>
-  import mermaid, { Mermaid } from '@comark/svelte/plugins/mermaid'
   import { Markdown } from '@comark/svelte'
+  import mermaid from '@comark/plugin-mermaid'
+  import { Mermaid } from '@comark/plugin-mermaid/svelte'
 </script>
 
 <Markdown value={md} plugins={[mermaid()]} components={{ mermaid: Mermaid }} />
@@ -23,7 +24,7 @@ Automatically detects dark mode from the `<html>` element's `dark` class.
     THEMES,
     type DiagramColors,
   } from 'beautiful-mermaid'
-  import type { ThemeNames } from 'comark/plugins/mermaid'
+  import type { ThemeNames } from '../index.js'
 
   let {
     content,

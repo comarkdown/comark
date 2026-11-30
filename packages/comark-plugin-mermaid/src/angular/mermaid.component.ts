@@ -9,8 +9,8 @@ import {
   inject,
   input,
 } from '@angular/core'
+import type { ThemeNames } from './theme'
 import { renderMermaidSVG, THEMES, type DiagramColors } from 'beautiful-mermaid'
-import type { ThemeNames } from 'comark/plugins/mermaid'
 
 /**
  * Mermaid diagram rendering component for Angular.
@@ -18,7 +18,7 @@ import type { ThemeNames } from 'comark/plugins/mermaid'
  *
  * @example
  * ```typescript
- * import { Mermaid } from '@comark/angular/plugins/mermaid'
+ * import { Mermaid } from '@comark/plugin-mermaid/angular'
  * ```
  */
 @Component({

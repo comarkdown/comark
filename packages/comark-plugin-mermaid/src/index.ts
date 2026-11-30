@@ -68,6 +68,11 @@ function markdownItMermaid(md: MarkdownExit, config?: MermaidConfig) {
   })
 }
 
+/**
+ * Scans a `{...}` props block from `content[index]`. This mirrors the core
+ * attribute scanner, which is not exported, so fence props are read the same
+ * way as inline `{...}` attributes.
+ */
 export function searchProps(content: string, index = 0) {
   const bracketPairs = {
     '[': ']',
@@ -187,7 +192,7 @@ export function searchProps(content: string, index = 0) {
  * @example
  * ```ts
  * import { parseMarkdown } from 'comark'
- * import mermaid from 'comark/plugins/mermaid'
+ * import mermaid from '@comark/plugin-mermaid'
  *
  * const result = await parseMarkdown('```mermaid\ngraph TD; A-->B;\n```', {
  *   plugins: [mermaid({ theme: 'github-dark' })]

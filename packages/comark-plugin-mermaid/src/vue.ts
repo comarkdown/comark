@@ -1,8 +1,25 @@
 import type { PropType } from 'vue'
+import type { ThemeNames } from './index.ts'
 import { defineComponent, h, ref, onMounted, watch, computed } from 'vue'
 import { renderMermaidSVG, THEMES, type DiagramColors } from 'beautiful-mermaid'
-import type { ThemeNames } from 'comark/plugins/mermaid'
 
+/**
+ * Vue component for `mermaid` nodes. Renders diagrams to inline SVG and follows
+ * the `<html>` element's `dark` class.
+ *
+ * @example
+ * ```vue
+ * <script setup lang="ts">
+ * import { Markdown } from '@comark/vue'
+ * import mermaid from '@comark/plugin-mermaid'
+ * import { Mermaid } from '@comark/plugin-mermaid/vue'
+ * </script>
+ *
+ * <template>
+ *   <Markdown :plugins="[mermaid()]" :components="{ mermaid: Mermaid }">{{ content }}</Markdown>
+ * </template>
+ * ```
+ */
 export const Mermaid = defineComponent({
   name: 'Mermaid',
   props: {

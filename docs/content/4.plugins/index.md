@@ -111,7 +111,7 @@ Register optional plugins through the `plugins` option.
   Render JSON Render specs as UI components from `json-render` or `yaml-render` code blocks
   ::
 
-  ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/built-in/mermaid"}
+  ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/official/mermaid"}
   Render diagrams from `mermaid` code blocks
   ::
 
@@ -152,6 +152,10 @@ Official plugins live in their own `@comark/plugin-*` package, which declares th
 ::card-group{cols="2"}
   ::card{icon="i-lucide-calculator" title="Mathematics" to="/plugins/official/math"}
   Render inline and display LaTeX math formulas with KaTeX
+  ::
+
+  ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/official/mermaid"}
+  Render diagrams from `mermaid` code blocks with beautiful-mermaid
   ::
 ::
 

@@ -65,14 +65,10 @@
   "peerDependencies": {
     "@angular/common": ">=21.0.0 <23.0.0",
     "@angular/core": ">=21.0.0 <23.0.0",
-    "beautiful-mermaid": "catalog:",
     "shiki": "catalog:"
   },
   "peerDependenciesMeta": {
     "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
       "optional": true
     }
   }

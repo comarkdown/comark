@@ -18,17 +18,17 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/mermaid` plugin renders [Mermaid](https://mermaid.js.org/) diagrams from ` ```mermaid ` code blocks. Diagrams render client-side via the `<Mermaid>` component exported alongside the plugin.
+The `@comark/plugin-mermaid` package renders [Mermaid](https://mermaid.js.org/) diagrams from ` ```mermaid ` code blocks with [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid). Diagrams render through the `<Mermaid>` component exported alongside the plugin, and `beautiful-mermaid` ships as a dependency, so there is nothing else to install.
 
-::note
-[`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid) is a peer dependency. Install it alongside Comark with `npm install beautiful-mermaid`.
-::
+```bash [terminal]
+npm install @comark/plugin-mermaid
+```
 
 ## Usage
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import mermaid from 'comark/plugins/mermaid'
+import mermaid from '@comark/plugin-mermaid'
 
 const result = await parseMarkdown(content, {
   plugins: [mermaid()]
@@ -42,7 +42,8 @@ With framework components, pass both the plugin and the `Mermaid` renderer compo
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
+import mermaid from '@comark/plugin-mermaid'
+import { Mermaid } from '@comark/plugin-mermaid/vue'
 </script>
 
 <template>
@@ -57,7 +58,8 @@ import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import mermaid, { Mermaid } from '@comark/react/plugins/mermaid'
+import mermaid from '@comark/plugin-mermaid'
+import { Mermaid } from '@comark/plugin-mermaid/react'
 
 <Markdown
   components={{ mermaid: Mermaid }}
@@ -70,12 +72,17 @@ import mermaid, { Mermaid } from '@comark/react/plugins/mermaid'
 ```svelte [Svelte]
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import mermaid, { Mermaid } from '@comark/svelte/plugins/mermaid'
+  import mermaid from '@comark/plugin-mermaid'
+  import { Mermaid } from '@comark/plugin-mermaid/svelte'
 </script>
 
 <Markdown {content} components={{ mermaid: Mermaid }} plugins={[mermaid()]} />
 ```
 
+::
+
+::note
+Every framework adapter ships in `@comark/plugin-mermaid`: `./vue`, `./react`, `./svelte` and `./angular`. The Angular component is built with ng-packagr, so `@comark/plugin-mermaid/angular` exports it as a named export.
 ::
 
 ---
@@ -209,7 +216,7 @@ Returns a `ComarkPlugin` that marks ` ```mermaid ` code blocks for custom render
 
 **Returns:** `ComarkPlugin`
 
-The plugin converts `mermaid` code blocks into AST nodes that the `<Mermaid>` component renders. Rendering requires passing `Mermaid` to the `components` prop of `<Markdown>` (see [Usage](#usage)).
+The plugin converts `mermaid` code blocks into AST nodes that the `<Mermaid>` component renders. Rendering requires passing `Mermaid` to the `components` prop of `<Markdown>` (see [Usage](#usage)). The `Mermaid` components are exported from `@comark/plugin-mermaid/vue`, `./react`, `./svelte`, `./angular`, `./html` and `./ansi`.
 
 ---
 
