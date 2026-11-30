@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { autoCloseMarkdown } from '../src/auto-close'
 import { parseMarkdown } from '../src/index'
+import type { MarkdownDocument } from '../src/types'
+import { textContent } from '../src/utils'
 
 const inlines = `
 _test → _test_
@@ -683,6 +685,107 @@ describe('link', () => {
     const input = '[`foo'
     const expected = '[`foo](comark:incomplete-link)'
     expect(autoCloseMarkdown(input)).toBe(expected)
+  })
+})
+
+describe('link destination', () => {
+  const WIKI = 'https://en.wikipedia.org/wiki/Pi_(constant)'
+
+  /** Text the reader sees, so raw link syntax shows up as text. */
+  const visibleText = (nodes: MarkdownDocument['nodes']): string => textContent(['comark-test', {}, ...nodes])
+
+  /** Visible text of the auto-closed output, to tell a healed link from prose. */
+  const closedText = async (markdown: string): Promise<string> =>
+    visibleText((await parseMarkdown(autoCloseMarkdown(markdown), { autoClose: false })).nodes)
+
+  it('heals an angle destination until something after `>` makes it prose', () => {
+    expect(autoCloseMarkdown('[a](<http://x')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](<http://x>')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](<http://x> not-a-title) keep this')).toBe('[a](<http://x> not-a-title) keep this')
+  })
+
+  it('agrees with the parser on titles that are not titles', async () => {
+    const unspaced = '[a](<http://x>"title") keep'
+    expect(autoCloseMarkdown(unspaced)).toBe(unspaced)
+    expect(await closedText(unspaced)).toContain('[a](')
+    // CommonMark §6.3: a `(...)` title cannot hold an unescaped `(`.
+    const nested = '[a](http://x.com (foo (bar)))'
+    expect(autoCloseMarkdown(nested)).toBe(nested)
+    expect(await closedText(nested)).toBe(nested)
+  })
+
+  it('waits for the closing parenthesis after a quoted title', () => {
+    expect(autoCloseMarkdown('[a](http://x.com "the (old) one"')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com "the (old) one")')).toBe('[a](http://x.com "the (old) one")')
+    expect(autoCloseMarkdown("[a](http://x.com 'the old one'")).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown("[a](http://x.com 'the old one')")).toBe("[a](http://x.com 'the old one')")
+  })
+
+  it('still heals and skips links after prose `](` constructs', () => {
+    const prose = '[see](also this) '.repeat(5) + 'x'.repeat(1000)
+    expect(autoCloseMarkdown(`${prose} [a](http://x`)).toBe(`${prose} [a](comark:incomplete-link)`)
+    expect(autoCloseMarkdown(`${prose} [Pi](https://en.wikipedia.org/wiki/Pi_day)`)).toBe(
+      `${prose} [Pi](https://en.wikipedia.org/wiki/Pi_day)`
+    )
+    // Skipped as one unit, so the `*` in the URL is not read as emphasis.
+    expect(autoCloseMarkdown(`${prose} [a](http://x.com/*)`)).toBe(`${prose} [a](http://x.com/*)`)
+  })
+
+  it('scans a destination of any length, like a data URI', () => {
+    const uri = 'data:image/png;base64,' + 'iVBORw0KGgoAAAANSUhEUg'.repeat(200)
+    const complete = `Text ![img](${uri}) after.`
+    expect(autoCloseMarkdown(complete)).toBe(complete)
+    expect(autoCloseMarkdown(`Text ![img](${uri}`, { dropTrailingOpeners: true })).toBe(
+      'Text ![img](comark:incomplete-image)'
+    )
+    expect(autoCloseMarkdown(`Text [a](${uri}`)).toBe('Text [a](comark:incomplete-link)')
+  })
+
+  it('never lets a backslash escape a space out of a destination', async () => {
+    // CommonMark §2.4: a backslash escapes ASCII punctuation only, so the space
+    // after `\` ends the destination and the rest cannot be a title.
+    const unfinished = '[a](foo\\ bar "unfinished'
+    expect(autoCloseMarkdown(unfinished)).toBe(unfinished)
+    expect(await closedText(unfinished)).toBe(unfinished)
+    const closed = '[a](foo\\ bar) ok'
+    expect(autoCloseMarkdown(closed)).toBe(closed)
+    // Escaped parentheses stay inside the destination.
+    expect(autoCloseMarkdown('[a](http://x.com/a\\)')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com/a\\))')).toBe('[a](http://x.com/a\\))')
+  })
+
+  it('heals only the last of a flood of unclosed destinations', () => {
+    // Each later `](` adds parentheses, so a scan stops at `MAX_PAREN_DEPTH` and
+    // the flood stays linear; only a destination near the end is still open.
+    const flood = '[a](b_('.repeat(2000)
+    const healed = autoCloseMarkdown(flood)
+    expect(healed.endsWith('[a](comark:incomplete-link)')).toBe(true)
+    expect(flood.startsWith(healed.slice(0, -'comark:incomplete-link)'.length))).toBe(true)
+    expect(flood.length - healed.length).toBeLessThan(200)
+  })
+
+  it('is idempotent and drops just the label in text-only mode', () => {
+    const healed = autoCloseMarkdown(`See [Pi](${WIKI}`)
+    expect(autoCloseMarkdown(healed)).toBe(healed)
+    expect(autoCloseMarkdown(`See [Pi](${WIKI}`, { linkMode: 'text-only' })).toBe('See Pi')
+    expect(autoCloseMarkdown('[a](http://x.com "the old one"', { linkMode: 'text-only' })).toBe('a')
+  })
+
+  it('never shows raw link syntax while a link streams in', async () => {
+    const documents = [
+      `Pi is about 3.14 ([source](${WIKI})).`,
+      'Read [the guide](https://example.com/docs_(v2)/intro) first.',
+      '[a](http://x.com/a_(b_(c))) and [b](<http://y.com/x)y>) done',
+      '[a](http://x.com (the old one)) and [c](http://x.com/t "the (old) one") ok',
+    ]
+    for (const doc of documents) {
+      for (let end = 1; end <= doc.length; end++) {
+        const prefix = doc.slice(0, end)
+        const closed = autoCloseMarkdown(prefix, { dropTrailingOpeners: true })
+        const text = visibleText((await parseMarkdown(closed, { autoClose: false })).nodes)
+        expect(text, prefix).not.toContain('](')
+      }
+    }
   })
 })
 describe('attributes scope', () => {

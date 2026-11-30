@@ -789,7 +789,7 @@ function healRegion(text: string, o: Opts): string {
           i = end // complete `[text](url)`
           continue
         }
-        if (end < 0) continue // spaces inside: not a destination, keep scanning
+        if (end < 0) continue // not a destination: keep scanning as prose
       } else if (after === 91 /* [ */) {
         let j = i + 2
         while (j < len && text.charCodeAt(j) !== 93) j++
@@ -904,21 +904,115 @@ function closeRun(frames: Frame[], kind: number, n: number): void {
 }
 
 /**
- * End of an inline link destination: index of the closing `)`, `0` when the
- * destination is unterminated, `-1` when it holds whitespace (so it is not a
- * destination at all and the text must keep flowing).
+ * Parenthesis nesting the parser accepts inside a destination; deeper is prose.
+ * It also bounds a bare scan to 32 `](` openers, which keeps a flood of unclosed
+ * destinations linear.
  */
-function scanDestination(text: string, from: number, len: number): number {
-  let depth = 1
+const MAX_PAREN_DEPTH = 32
+
+/** Whitespace between link parts: spaces, tabs, and at most one line ending. */
+function skipLinkSpace(text: string, from: number, len: number): number {
+  let i = from
+  let newline = false
+  while (i < len) {
+    const c = text.charCodeAt(i)
+    if (c === 10 /* \n */) {
+      if (newline) break // a blank line cannot be inside a link
+      newline = true
+    } else if (c !== 32 && c !== 9 && c !== 13 && c !== 12) {
+      break
+    }
+    i++
+  }
+  return i
+}
+
+/**
+ * Index where a bare destination stops: the `)` that closes the link, or the
+ * whitespace that ends the destination. Parentheses inside it must be balanced
+ * or escaped, so an unbalanced `(` makes the text prose. `0` at end of text,
+ * `-1` when it cannot be a destination.
+ */
+function scanBareDestination(text: string, from: number, len: number): number {
+  let depth = 0
   for (let i = from; i < len; i++) {
     const c = text.charCodeAt(i)
-    if (c === 92) i++
-    else if (c === 40) depth++
-    else if (c === 41) {
-      if (--depth === 0) return i
-    } else if (c === 32 || c === 9 || c === 10) return -1
+    if (c === 92 /* \ */) {
+      // A space is not escapable (CommonMark §2.4), so the parser ends the
+      // destination there: `foo\ bar` is not a destination and the rest is prose.
+      if (text.charCodeAt(i + 1) !== 32 /* space */) i++
+    } else if (c === 40 /* ( */) {
+      if (++depth > MAX_PAREN_DEPTH) return -1
+    } else if (c === 41 /* ) */) {
+      if (depth-- === 0) return i
+    } else if (c <= 32 || c === 127) {
+      // The parser ends a destination at whitespace or any control character.
+      return depth === 0 ? i : -1
+    }
   }
   return 0
+}
+
+/**
+ * Index just past a `<...>` destination or a `"..."`, `'...'` or `(...)` title
+ * opened at `from`. `0` at end of text, `-1` when it cannot be one.
+ */
+function scanDelimited(text: string, from: number, len: number): number {
+  const open = text.charCodeAt(from)
+  const close = open === 60 /* < */ ? 62 : open === 40 /* ( */ ? 41 : open === 34 || open === 39 ? open : -1
+  if (close === -1) return -1
+  for (let i = from + 1; i < len; i++) {
+    const c = text.charCodeAt(i)
+    if (c === 92 /* \ */) {
+      // The title and `<...>` scans mirror the parser, which skips the character
+      // after a backslash unconditionally (even a line ending).
+      i++
+    } else if (c === close) return i + 1
+    // `<...>` cannot hold `<` or a line ending; `(...)` cannot hold `(` (CommonMark §6.3).
+    else if (open === 60 ? c === 60 || c === 10 : open === 40 && c === 40) return -1
+  }
+  return 0
+}
+
+/**
+ * End of an inline link, per CommonMark: `(` then an optional destination
+ * (bare with balanced or escaped parentheses, or `<...>`), then an optional
+ * `"..."`, `'...'` or `(...)` title, then `)`.
+ *
+ * Returns the index of the closing `)`, `0` while the link is still being typed
+ * (so it is healed to the placeholder), or `-1` when the text cannot be a link
+ * at all and must keep flowing as prose.
+ */
+function scanDestination(text: string, from: number, len: number): number {
+  let i = skipLinkSpace(text, from, len)
+  if (i >= len) return 0
+
+  if (text.charCodeAt(i) === 60 /* < */) {
+    // `](<` always reads as an attempt at a destination, so a broken one heals
+    // instead of leaving `](` in the text.
+    const next = scanDelimited(text, i, len)
+    if (next <= 0) return 0
+    i = next
+  } else {
+    const next = scanBareDestination(text, i, len)
+    if (next <= 0) return next
+    if (text.charCodeAt(next) === 41 /* ) */) return next
+    i = next
+  }
+
+  const spaced = skipLinkSpace(text, i, len)
+  if (spaced >= len) return 0
+  if (text.charCodeAt(spaced) === 41 /* ) */) return spaced
+  // A title must be separated from the destination by whitespace.
+  if (spaced === i) return -1
+
+  if (text.charCodeAt(spaced) === 60 /* < */) return -1
+  const afterTitle = scanDelimited(text, spaced, len)
+  if (afterTitle <= 0) return afterTitle
+
+  i = skipLinkSpace(text, afterTitle, len)
+  if (i >= len) return 0
+  return text.charCodeAt(i) === 41 /* ) */ ? i : -1
 }
 
 /** LIFO closers for everything still open. */

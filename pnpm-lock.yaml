@@ -496,7 +496,7 @@ overrides:
   comark: workspace:*
   '@comark/nuxt': workspace:*
   '@comark/vue': workspace:*
-  comark-content: https://pkg.pr.new/comark-content@173
+  comark-content: https://pkg.pr.new/comark-content@0b77d59
 
 importers:
 
@@ -7921,8 +7921,8 @@ packages:
   colortranslator@5.0.0:
     resolution: {integrity: sha512-Z3UPUKasUVDFCDYAjP2fmlVRf1jFHJv1izAmPjiOa0OCIw1W7iC8PZ2GsoDa8uZv+mKyWopxxStT9q05+27h7w==}
 
-  comark-content@https://pkg.pr.new/comark-content@173:
-    resolution: {integrity: sha512-2ktnGu9SF6L8t+ekM/POYunIW8ZM3YfiHOZxVcE4dFOczRHGyK5z9gd/uCVaLbZUVNWi9cyw6a7AzSYLpZDn6w==, tarball: https://pkg.pr.new/comark-content@173}
+  comark-content@https://pkg.pr.new/comark-content@0b77d59:
+    resolution: {integrity: sha512-gZIVwBKdxjXmXMm5ECUad0JKlvj5EQRcka64UF7I4MesCQ18Ga5zjuElWLjG6qopNC9yQRzRQXc0HHcnHz7UpQ==, tarball: https://pkg.pr.new/comark-content@0b77d59}
     version: 0.6.3
     hasBin: true
     peerDependencies:
@@ -19446,7 +19446,7 @@ snapshots:
 
   colortranslator@5.0.0: {}
 
-  comark-content@https://pkg.pr.new/comark-content@173(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.11.1(ws@8.23.0))(db0@0.3.4)(ioredis@5.11.1(supports-color@10.2.2))):
+  comark-content@https://pkg.pr.new/comark-content@0b77d59(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.11.1(ws@8.23.0))(db0@0.3.4)(ioredis@5.11.1(supports-color@10.2.2))):
     dependencies:
       comark: link:packages/comark
       hookable: 6.1.2
@@ -19486,7 +19486,7 @@ snapshots:
       ai: 7.0.173(zod@4.6.7)
       beautiful-mermaid: 1.1.3
       comark: link:packages/comark
-      comark-content: https://pkg.pr.new/comark-content@173(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.11.1(ws@8.23.0))(db0@0.3.4)(ioredis@5.11.1(supports-color@10.2.2)))
+      comark-content: https://pkg.pr.new/comark-content@0b77d59(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.11.1(ws@8.23.0))(db0@0.3.4)(ioredis@5.11.1(supports-color@10.2.2)))
       defu: 6.1.7
       exsolve: 1.2.0
       forges: 0.3.2
