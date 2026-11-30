@@ -1067,6 +1067,149 @@ An empty label stays literal (SPEC principle 5 — nothing to wrap):
 
 ---
 
+## Link destinations with parentheses, angles and titles
+
+A `)` does not end a link early: a bare destination may hold balanced or
+backslash-escaped parentheses, a `<...>` destination ends at `>`, and an
+optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
+
+```diff
+- Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)
++ Visit [Pi](auto-close:incomplete-link)
+```
+
+```diff
+- Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)) for the value.
++ Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)) for the value.
+```
+
+```diff
+- [a](http://x.com/a_(b_(c))
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com/a_(b_(c)))
++ [a](http://x.com/a_(b_(c)))
+```
+
+```diff
+- [a](http://x.com/a\)
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com/a\))
++ [a](http://x.com/a\))
+```
+
+```diff
+- [a](<http://x.com/a)b>)
++ [a](<http://x.com/a)b>)
+```
+
+```diff
+- [a](<http://x.com/a)b>
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](<http://x.com/a)b
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](<http://x>
++ [a](auto-close:incomplete-link)
+```
+
+A backslash escapes only ASCII punctuation, so `\ ` ends the destination and the
+rest cannot be a title:
+
+```diff
+- [a](foo\ bar "unfinished
++ [a](foo\ bar "unfinished
+```
+
+```diff
+- [a](foo\ bar) ok
++ [a](foo\ bar) ok
+```
+
+Once `>` closes an angle destination, anything but a title or `)` is prose:
+
+```diff
+- [a](<http://x> not-a-title) keep this
++ [a](<http://x> not-a-title) keep this
+```
+
+```diff
+- [a](<http://x>"title") keep
++ [a](<http://x>"title") keep
+```
+
+```diff
+- [a](http://x.com "the old one"
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com "the old one") ok
++ [a](http://x.com "the old one") ok
+```
+
+```diff
+- [a](http://x.com 'the old one'
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com (the old one)
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com (the old one)) ok
++ [a](http://x.com (the old one)) ok
+```
+
+A `(...)` title cannot hold an unescaped `(`, so the rest is prose:
+
+```diff
+- [a](http://x.com (foo a~b (bar)))
++ [a](http://x.com (foo a\~b (bar)))
+```
+
+Whitespace may surround the parts (one line ending at most), and a destination
+that does not end at `)` is prose, as before:
+
+```diff
+- [a]( http://x.com ) ok
++ [a]( http://x.com ) ok
+```
+
+```diff
+- [a](http://x.com\n"title") ok
++ [a](http://x.com\n"title") ok
+```
+
+```diff
+- [a](http://x.com\n\n"title") ok
++ [a](http://x.com\n\n"title") ok
+```
+
+```diff
+- [a](see the docs here
++ [a](see the docs here
+```
+
+```diff opts="linkMode: 'text-only'"
+- See [Pi](https://en.wikipedia.org/wiki/Pi_(constant)
++ See Pi
+```
+
+---
+
 ## Links (text-only mode)
 
 ```diff opts="linkMode: 'text-only'"
@@ -2638,6 +2781,34 @@ Once a frame opens or closes after the word-internal run, a later run no longer 
 ```diff
 - *foo* bar*baz
 + *foo* bar*baz
+```
+
+An emphasis run that contains a space still closes against its own opener when a
+word character follows the closer, so no stray marker is flushed at EOF:
+
+```diff
+- **a b**c
++ **a b**c
+```
+
+```diff
+- x **a b**c
++ x **a b**c
+```
+
+```diff
+- **a b**c **d e**f
++ **a b**c **d e**f
+```
+
+```diff
+- *a b*c
++ *a b*c
+```
+
+```diff
+- 这是**中 文。**后续文字
++ 这是**中 文。**后续文字
 ```
 
 ---

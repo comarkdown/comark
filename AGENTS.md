@@ -260,6 +260,7 @@ Heals incomplete CommonMark and GFM per `packages/comark/SPEC/auto-close.md` (`t
 - Bare `autoCloseMarkdown()` leaves `math` off by default so `$50` stays prose; `parseMarkdown` / `createMarkdownParser` enable math closing when the `math` plugin is registered.
 - `dropTrailingOpeners` defaults to `false`, and turns on when `parseMarkdown` runs with `streaming: true`.
 - Incomplete links default to `linkMode: 'protocol'` (`comark:incomplete-link`).
+- A `)` closes a link only where CommonMark says it does: a bare destination keeps balanced or backslash-escaped parentheses, a `<...>` destination ends at `>`, and an optional `"..."`, `'...'` or `(...)` title precedes the closing `)`. Bare destinations nest at most `MAX_PAREN_DEPTH` (32) parentheses, which also keeps a flood of unclosed `](` linear.
 
 ### Indentation inside components
 
