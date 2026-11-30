@@ -698,69 +698,40 @@ describe('link destination', () => {
   const closedText = async (markdown: string): Promise<string> =>
     visibleText((await parseMarkdown(autoCloseMarkdown(markdown), { autoClose: false })).nodes)
 
-  it('keeps the link open while the destination has balanced parentheses', () => {
-    expect(autoCloseMarkdown(`See [Pi](${WIKI}`)).toBe('See [Pi](comark:incomplete-link)')
-    expect(autoCloseMarkdown(`See [Pi](${WIKI})`)).toBe(`See [Pi](${WIKI})`)
-    expect(autoCloseMarkdown('[a](http://x.com/a_(b_(c))')).toBe('[a](comark:incomplete-link)')
-    expect(autoCloseMarkdown('[a](http://x.com/a_(b_(c)))')).toBe('[a](http://x.com/a_(b_(c)))')
-  })
-
-  it('does not end the link at an escaped parenthesis', () => {
-    expect(autoCloseMarkdown('[a](http://x.com/a\\)')).toBe('[a](comark:incomplete-link)')
-    expect(autoCloseMarkdown('[a](http://x.com/a\\))')).toBe('[a](http://x.com/a\\))')
-  })
-
-  it('does not end an angle destination at a parenthesis inside it', () => {
-    expect(autoCloseMarkdown('[a](<http://x.com/a)b')).toBe('[a](comark:incomplete-link)')
-    expect(autoCloseMarkdown('[a](<http://x.com/a)b>')).toBe('[a](comark:incomplete-link)')
-    expect(autoCloseMarkdown('[a](<http://x.com/a)b>)')).toBe('[a](<http://x.com/a)b>)')
-  })
-
-  it('leaves invalid syntax after a closed angle destination as prose', () => {
-    // `>` closes the destination, so ` not-a-title)` cannot be a title: the
-    // construct is prose, and nothing after it is dropped.
-    const prose = '[a](<http://x> not-a-title) keep this'
-    expect(autoCloseMarkdown(prose)).toBe(prose)
-    // Without a `>` yet, or with nothing left after it, the link is still being
-    // typed and heals.
+  it('heals an angle destination until something after `>` makes it prose', () => {
     expect(autoCloseMarkdown('[a](<http://x')).toBe('[a](comark:incomplete-link)')
     expect(autoCloseMarkdown('[a](<http://x>')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](<http://x> not-a-title) keep this')).toBe('[a](<http://x> not-a-title) keep this')
   })
 
-  it('needs whitespace before a title, and no unescaped ( inside a (...) one', async () => {
-    // A title needs whitespace in front of a `<...>` destination, so
-    // `](<url>"title")` is prose rather than a link named `a` plus ` keep`.
+  it('agrees with the parser on titles that are not titles', async () => {
     const unspaced = '[a](<http://x>"title") keep'
     expect(autoCloseMarkdown(unspaced)).toBe(unspaced)
     expect(await closedText(unspaced)).toContain('[a](')
-
     // CommonMark §6.3: a `(...)` title cannot hold an unescaped `(`.
     const nested = '[a](http://x.com (foo (bar)))'
     expect(autoCloseMarkdown(nested)).toBe(nested)
     expect(await closedText(nested)).toBe(nested)
-    // From `(foo` on the text is prose, so its `~` is escaped like any prose `~`
-    // instead of being skipped as part of a title.
-    expect(autoCloseMarkdown('[a](http://x.com (foo a~b (bar)))')).toBe('[a](http://x.com (foo a\\~b (bar)))')
   })
 
-  it('waits for the closing parenthesis after a title', () => {
+  it('waits for the closing parenthesis after a quoted title', () => {
     expect(autoCloseMarkdown('[a](http://x.com "the (old) one"')).toBe('[a](comark:incomplete-link)')
     expect(autoCloseMarkdown('[a](http://x.com "the (old) one")')).toBe('[a](http://x.com "the (old) one")')
     expect(autoCloseMarkdown("[a](http://x.com 'the old one'")).toBe('[a](comark:incomplete-link)')
     expect(autoCloseMarkdown("[a](http://x.com 'the old one')")).toBe("[a](http://x.com 'the old one')")
-    expect(autoCloseMarkdown('[a](http://x.com (the old one)')).toBe('[a](comark:incomplete-link)')
-    expect(autoCloseMarkdown('[a](http://x.com (the old one))')).toBe('[a](http://x.com (the old one))')
   })
 
-  it('allows whitespace between the parts, but not a blank line', () => {
-    expect(autoCloseMarkdown('[a]( http://x.com )')).toBe('[a]( http://x.com )')
-    expect(autoCloseMarkdown('[a](http://x.com\n"title")')).toBe('[a](http://x.com\n"title")')
-    expect(autoCloseMarkdown('[a](http://x.com\n\n"title")')).toBe('[a](http://x.com\n\n"title")')
+  it('still heals and skips links after prose `](` constructs', () => {
+    const prose = '[see](also this) '.repeat(5) + 'x'.repeat(1000)
+    expect(autoCloseMarkdown(`${prose} [a](http://x`)).toBe(`${prose} [a](comark:incomplete-link)`)
+    expect(autoCloseMarkdown(`${prose} [Pi](https://en.wikipedia.org/wiki/Pi_day)`)).toBe(
+      `${prose} [Pi](https://en.wikipedia.org/wiki/Pi_day)`
+    )
+    // Skipped as one unit, so the `*` in the URL is not read as emphasis.
+    expect(autoCloseMarkdown(`${prose} [a](http://x.com/*)`)).toBe(`${prose} [a](http://x.com/*)`)
   })
 
-  it('scans a destination longer than any normal link, like a data URI', () => {
-    // A data URI is one very long destination; the scan budget is per document,
-    // not per link, so it still reads to the closing `)`.
+  it('scans a destination of any length, like a data URI', () => {
     const uri = 'data:image/png;base64,' + 'iVBORw0KGgoAAAANSUhEUg'.repeat(200)
     const complete = `Text ![img](${uri}) after.`
     expect(autoCloseMarkdown(complete)).toBe(complete)
@@ -770,29 +741,14 @@ describe('link destination', () => {
     expect(autoCloseMarkdown(`Text [a](${uri}`)).toBe('Text [a](comark:incomplete-link)')
   })
 
-  it('charges the scan budget only for the destination text it inspects', () => {
-    // Each short prose `](` construct used to cost the whole remaining window,
-    // so five of them exhausted `linkBudget` and every later `](` in the
-    // paragraph read as prose: the trailing incomplete link leaked `](`, and a
-    // complete link was no longer skipped as a unit.
-    const prose = '[see](also this) '.repeat(5)
-    const padding = 'x'.repeat(1000)
-    expect(autoCloseMarkdown(`${prose}${padding} [a](http://x`)).toBe(`${prose}${padding} [a](comark:incomplete-link)`)
-    expect(autoCloseMarkdown(`${prose}${padding} [Pi](https://en.wikipedia.org/wiki/Pi_day`)).toBe(
-      `${prose}${padding} [Pi](comark:incomplete-link)`
-    )
-    expect(autoCloseMarkdown(`${prose}${padding} [Pi](https://en.wikipedia.org/wiki/Pi_day)`)).toBe(
-      `${prose}${padding} [Pi](https://en.wikipedia.org/wiki/Pi_day)`
-    )
-    // Skipped as one unit, so the `*` in the URL is not read as prose emphasis.
-    expect(autoCloseMarkdown(`${prose}${padding} [a](http://x.com/*)`)).toBe(`${prose}${padding} [a](http://x.com/*)`)
-  })
-
-  it('leaves a flood of unclosed destinations as prose instead of rescanning it', () => {
-    // One heal scans at most `LINK_SCAN_PASSES` documents worth of destinations,
-    // so text that is nothing but `](` stays linear and is left alone.
+  it('heals only the last of a flood of unclosed destinations', () => {
+    // Each later `](` adds parentheses, so a scan stops at `MAX_PAREN_DEPTH` and
+    // the flood stays linear; only a destination near the end is still open.
     const flood = '[a](b_('.repeat(2000)
-    expect(autoCloseMarkdown(flood)).toBe(flood)
+    const healed = autoCloseMarkdown(flood)
+    expect(healed.endsWith('[a](comark:incomplete-link)')).toBe(true)
+    expect(flood.startsWith(healed.slice(0, -'comark:incomplete-link)'.length))).toBe(true)
+    expect(flood.length - healed.length).toBeLessThan(200)
   })
 
   it('is idempotent and drops just the label in text-only mode', () => {

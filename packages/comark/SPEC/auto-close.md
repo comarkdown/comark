@@ -1114,6 +1114,28 @@ optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
 ```
 
 ```diff
+- [a](<http://x.com/a)b
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](<http://x>
++ [a](auto-close:incomplete-link)
+```
+
+Once `>` closes an angle destination, anything but a title or `)` is prose:
+
+```diff
+- [a](<http://x> not-a-title) keep this
++ [a](<http://x> not-a-title) keep this
+```
+
+```diff
+- [a](<http://x>"title") keep
++ [a](<http://x>"title") keep
+```
+
+```diff
 - [a](http://x.com "the old one"
 + [a](auto-close:incomplete-link)
 ```
@@ -1124,6 +1146,11 @@ optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
 ```
 
 ```diff
+- [a](http://x.com 'the old one'
++ [a](auto-close:incomplete-link)
+```
+
+```diff
 - [a](http://x.com (the old one)
 + [a](auto-close:incomplete-link)
 ```
@@ -1131,6 +1158,13 @@ optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
 ```diff
 - [a](http://x.com (the old one)) ok
 + [a](http://x.com (the old one)) ok
+```
+
+A `(...)` title cannot hold an unescaped `(`, so the rest is prose:
+
+```diff
+- [a](http://x.com (foo a~b (bar)))
++ [a](http://x.com (foo a\~b (bar)))
 ```
 
 Whitespace may surround the parts (one line ending at most), and a destination
@@ -1144,6 +1178,11 @@ that does not end at `)` is prose, as before:
 ```diff
 - [a](http://x.com\n"title") ok
 + [a](http://x.com\n"title") ok
+```
+
+```diff
+- [a](http://x.com\n\n"title") ok
++ [a](http://x.com\n\n"title") ok
 ```
 
 ```diff
