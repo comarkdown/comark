@@ -160,7 +160,10 @@ function processToken(tokens: Token[], i: number, state: ProcessState): Processo
   if (processor) return processor(tokens, i, state)
   if (token.nesting === 1 && token.tag && token.type.endsWith('_open')) {
     const closeType = `${token.type.slice(0, -5)}_close`
-    return openCloseToken(closeType)(tokens, i, state)
+    // Inline pairs (mark, ins) keep the surrounding HTML stack; block
+    // containers (markdown-it-container, deflist) own an HTML scope like
+    // blockquote and lists, so open tags inside cannot capture their siblings.
+    return openCloseToken(closeType, '', token.block === true)(tokens, i, state)
   }
   return undefined
 }
