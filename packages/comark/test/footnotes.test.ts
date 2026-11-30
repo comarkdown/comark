@@ -222,6 +222,32 @@ describe('footnotes plugin', () => {
     expect(secondRef).toBeTruthy()
     expect(secondRef[2]).toBe('[2]')
   })
+
+  it('should keep definition-like lines inside fenced code', async () => {
+    const md = `Text[^1]
+
+\`\`\`\`md
+[^1]: Backtick example
+\`\`\`
+[^1]: After a shorter fence
+\`\`\`\`
+
+~~~
+[^2]: Tilde example
+~~~
+
+[^1]: Real note`
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const codes = tree.nodes.filter((n) => Array.isArray(n) && n[0] === 'pre').map((n: any) => n[2][2])
+    expect(codes).toEqual(['[^1]: Backtick example\n```\n[^1]: After a shorter fence', '[^2]: Tilde example'])
+
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    const ol = section.find((n: any, i: number) => i >= 2 && Array.isArray(n) && n[0] === 'ol')
+    expect(ol.slice(2)).toEqual([
+      ['li', { id: 'fn-1' }, 'Real note', ' ', ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩']],
+    ])
+  })
 })
 
 describe('footnotes stringify', () => {

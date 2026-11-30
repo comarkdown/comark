@@ -28,7 +28,8 @@ export interface FootnotesConfig {
 }
 
 // [^label]: content
-const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/gm
+const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/
 
 /**
  * Labels are author-controlled, so they must not leak raw characters into the
@@ -92,10 +93,34 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
     pre(state) {
       const definitions = new Map<string, string>()
 
-      state.markdown = state.markdown.replace(FOOTNOTE_DEF_RE, (_match, defLabel: string, content: string) => {
-        definitions.set(defLabel, content.trim())
-        return ''
-      })
+      if (state.markdown.includes('[^')) {
+        let fence: string | undefined
+        state.markdown = state.markdown
+          .split('\n')
+          .map((line) => {
+            const marker = FENCE_RE.exec(line)?.[1]
+            if (fence) {
+              if (
+                marker &&
+                marker[0] === fence[0] &&
+                marker.length >= fence.length &&
+                !line.trim().slice(marker.length)
+              ) {
+                fence = undefined
+              }
+              return line
+            }
+            if (marker) {
+              fence = marker
+              return line
+            }
+            const def = FOOTNOTE_DEF_RE.exec(line)
+            if (!def) return line
+            definitions.set(def[1]!, def[2]!.trim())
+            return ''
+          })
+          .join('\n')
+      }
 
       // Store on state to avoid mixing definitions across parallel parses
       state.footnote = definitions
