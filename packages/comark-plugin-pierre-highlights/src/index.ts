@@ -4,9 +4,34 @@ import { codeToTokens, isSupportedLanguage } from '@pierre/highlights'
 import defaultLight from '@pierre/highlights/themes/material-theme-lighter'
 import defaultDark from '@pierre/highlights/themes/material-theme-palenight'
 import { defineComarkPlugin } from 'comark'
-import { GRAMMAR_CONTEXTS, TREE_WALK_MAX_DEPTH, inlineCodeLanguage } from 'comark/utils'
+import { TREE_WALK_MAX_DEPTH } from 'comark/utils'
 
 export type { Theme as PierreHighlightsTheme } from '@pierre/highlights'
+
+// Only highlighters detect inline-code languages, so this lives here instead of
+// in `comark`. `@comark/plugin-shiki` and `@comark/plugin-rangi` carry
+// equivalent copies that must stay in sync with this one.
+
+/**
+ * Fragment languages: a name authors write in `{lang="..."}` mapped onto a real
+ * grammar plus source that seeds the grammar state and is then discarded.
+ * Named after the `@nuxtjs/mdc` conventions so `ts-type` and `vue-html` keep
+ * working for sites migrating off it.
+ */
+const GRAMMAR_CONTEXTS = new Map<string, { lang: string; grammarContextCode: string }>([
+  ['ts-type', { lang: 'typescript', grammarContextCode: 'let a:' }],
+  ['vue-html', { lang: 'vue', grammarContextCode: '<template>' }],
+])
+
+/**
+ * Read the language an inline `<code>` declares. `lang` wins over `language`:
+ * `lang` is what authors type, `language` is what the fence path already uses.
+ */
+function inlineCodeLanguage(attrs: ElementNodeAttributes): string | undefined {
+  const raw = attrs?.lang ?? attrs?.language
+  if (typeof raw !== 'string') return undefined
+  return raw.trim() || undefined
+}
 
 export interface PierreHighlightsOptions {
   /**

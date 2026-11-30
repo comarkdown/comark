@@ -85,9 +85,8 @@ packages/comark/
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
 │   │   └── toc.ts            # Generates table of contents in `meta.toc`
 │   ├── utils/                # Public utilities (comark/utils, comark/utils/trace, comark/utils/yaml)
-│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms, findBracketClose, isBracketMath, GRAMMAR_CONTEXTS, inlineCodeLanguage
+│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms, findBracketClose, isBracketMath
 │   │   ├── helpers.ts        # defineComarkPlugin, dedupePlugins
-│   │   ├── inline-code-lang.ts # Fragment languages and inline code `{lang="..."}` detection, shared by the highlight plugins
 │   │   ├── trace.ts          # noopTracer, withSpan
 │   │   └── yaml.ts           # parseYaml, stringifyYaml
 │   └── internal/             # Internal implementation (not exported)
@@ -183,7 +182,7 @@ Official Shiki highlighting plugin: the `shiki()` plugin that highlights `<pre><
 - Entry points: `.` (plugin with Material light/dark defaults and a default language set), `./core` (no default themes or languages; `themes` and `languages` are required), `./language-comark` (the Comark TextMate grammar and the Shiki registrations it depends on).
 - Renderer agnostic: there are no framework entries, because the plugin only transforms the document AST. Every renderer accepts the same import.
 - Built with `tsc -p tsconfig.build.json`. `src/internal/shiki.ts` holds the highlighter singleton and the token cache.
-- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` come from `comark/utils`, shared with the other highlight plugins.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/internal/shiki.ts`: only highlighters need them, so they stay out of `comark`. `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights` carry equivalent copies that must be kept in sync.
 
 ### `@comark/plugin-pierre-highlights` (`packages/comark-plugin-pierre-highlights/`)
 
@@ -191,6 +190,7 @@ Official Pierre Highlights plugin: the `pierreHighlights()` plugin, which tokeni
 
 - Entry point: `.` (plugin, `pierreHighlightsCodeBlocks`, `resolvePierreHighlightsLanguage`, `PierreHighlightsOptions`).
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`, like `@comark/plugin-shiki`.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/index.ts`, mirroring the copies in `@comark/plugin-shiki` and `@comark/plugin-rangi`; keep all three in sync.
 
 ### `@comark/plugin-rangi` (`packages/comark-plugin-rangi/`)
 
@@ -198,6 +198,7 @@ Official Rangi highlighting plugin: the `rangi()` plugin, which tokenizes with `
 
 - Entry points: `.` (plugin, `tokenizeCode`, `resolveRangiLanguage`, `rangiCodeBlocks`, the Comark language re-exports) and `./language-comark` (the standalone Comark grammar that does not import the plugin runtime).
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`, like `@comark/plugin-shiki`.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/index.ts`, mirroring the copies in `@comark/plugin-shiki` and `@comark/plugin-pierre-highlights`; keep all three in sync.
 
 ## Package exports reference
 
@@ -219,8 +220,6 @@ import {
   isHtmlVoidElement,
   findBracketClose,
   isBracketMath,
-  GRAMMAR_CONTEXTS,
-  inlineCodeLanguage,
   HTML_VOID_ELEMENTS,
   isMarkdownDocument,
   sanitizeData,

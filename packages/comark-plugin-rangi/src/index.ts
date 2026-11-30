@@ -4,8 +4,33 @@ import { tokenize } from 'rangi'
 import { languages as rangiBuiltinLanguages } from 'rangi/languages'
 import { dark as defaultDark, defaultTheme } from 'rangi/themes'
 import { defineComarkPlugin } from 'comark'
-import { GRAMMAR_CONTEXTS, inlineCodeLanguage, visitAsync } from 'comark/utils'
+import { visitAsync } from 'comark/utils'
 import { comarkLanguages } from './language-comark.ts'
+
+// Only highlighters detect inline-code languages, so this lives here instead of
+// in `comark`. `@comark/plugin-shiki` and `@comark/plugin-pierre-highlights`
+// carry equivalent copies that must stay in sync with this one.
+
+/**
+ * Fragment languages: a name authors write in `{lang="..."}` mapped onto a real
+ * grammar plus source that seeds the grammar state and is then discarded.
+ * Named after the `@nuxtjs/mdc` conventions so `ts-type` and `vue-html` keep
+ * working for sites migrating off it.
+ */
+const GRAMMAR_CONTEXTS = new Map<string, { lang: string; grammarContextCode: string }>([
+  ['ts-type', { lang: 'typescript', grammarContextCode: 'let a:' }],
+  ['vue-html', { lang: 'vue', grammarContextCode: '<template>' }],
+])
+
+/**
+ * Read the language an inline `<code>` declares. `lang` wins over `language`:
+ * `lang` is what authors type, `language` is what the fence path already uses.
+ */
+function inlineCodeLanguage(attrs: ElementNodeAttributes): string | undefined {
+  const raw = attrs?.lang ?? attrs?.language
+  if (typeof raw !== 'string') return undefined
+  return raw.trim() || undefined
+}
 
 /** Bundled rangi language + alias keys, plus plain text fallbacks. */
 const RANGI_KNOWN_LANGS = new Set(Object.keys(rangiBuiltinLanguages))
