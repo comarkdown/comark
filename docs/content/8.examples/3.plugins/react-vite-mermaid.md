@@ -69,6 +69,6 @@ sequenceDiagram
 
 ## Learn more
 
-- [Mermaid plugin documentation](/plugins/official/mermaid)
+- [Mermaid plugin documentation](/plugins/official/beautiful-mermaid)
 - [React rendering](/rendering/react)
 - [Mermaid documentation](https://mermaid.js.org)

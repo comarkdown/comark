@@ -31,7 +31,7 @@ export interface MathConfig {
  * Render LaTeX math expression to HTML using KaTeX.
  *
  * @deprecated Will be removed in 0.9.0. Call `katex.renderToString()` directly,
- * see https://comark.dev/plugins/official/math#rendering-math-manually
+ * see https://comark.dev/plugins/official/katex#rendering-math-manually
  *
  * @example
  * ```ts
@@ -63,7 +63,7 @@ export async function renderMath(code: string, displayMode: boolean, config: Mat
  * Check if code is valid LaTeX math syntax.
  *
  * @deprecated Will be removed in 0.9.0. Call `katex.renderToString()` with
- * `throwOnError: true` directly, see https://comark.dev/plugins/official/math#rendering-math-manually
+ * `throwOnError: true` directly, see https://comark.dev/plugins/official/katex#rendering-math-manually
  *
  * @example
  * ```ts

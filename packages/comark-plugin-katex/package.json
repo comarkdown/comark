@@ -14,7 +14,7 @@
     "svelte",
     "vue"
   ],
-  "homepage": "https://comark.dev/plugins/official/math",
+  "homepage": "https://comark.dev/plugins/official/katex",
   "bugs": {
     "url": "https://github.com/comarkdown/comark/issues"
   },

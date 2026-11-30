@@ -66,8 +66,11 @@ export default defineNuxtConfig({
     '/plugins/built-in/pierre-highlights': { redirect: '/plugins/official/pierre-highlights' },
     '/plugins/built-in/headings': { redirect: '/plugins/built-in/title-description' },
     // The math plugin is an official plugin in its own package
-    '/plugins/built-in/math': { redirect: '/plugins/official/math' },
-    '/plugins/built-in/mermaid': { redirect: '/plugins/official/mermaid' },
+    '/plugins/built-in/math': { redirect: '/plugins/official/katex' },
+    '/plugins/built-in/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },
+    // The official plugin pages are named after their packages
+    '/plugins/official/math': { redirect: '/plugins/official/katex' },
+    '/plugins/official/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },
     '/syntax/comark-ast': { redirect: '/getting-started/document-model' },
     // @comark/nuxt is deprecated: the Nuxt module ships in @comark/vue
     '/rendering/nuxt': { redirect: '/rendering/vue#nuxt' },

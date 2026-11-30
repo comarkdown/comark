@@ -134,11 +134,11 @@ Register optional plugins through the `plugins` option.
 Official plugins live in their own `@comark/plugin-*` package, which declares the dependency it needs. Install the plugin package and its dependency comes with it.
 
 ::card-group{cols="2"}
-  ::card{icon="i-lucide-calculator" title="Mathematics" to="/plugins/official/math"}
+  ::card{icon="i-lucide-calculator" title="KaTeX" to="/plugins/official/katex"}
   Render inline and display LaTeX math formulas with KaTeX
   ::
 
-  ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/official/mermaid"}
+  ::card{icon="i-simple-icons-mermaid" title="Beautiful Mermaid" to="/plugins/official/beautiful-mermaid"}
   Render diagrams from `mermaid` code blocks with beautiful-mermaid
   ::
 

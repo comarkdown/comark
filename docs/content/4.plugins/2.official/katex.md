@@ -1,8 +1,8 @@
 ---
-title: Mathematics
+title: KaTeX (Math)
 description: Render inline and display LaTeX math formulas in Comark with KaTeX.
 seo:
-  title: Mathematics Plugin
+  title: KaTeX Math Plugin
 navigation:
   icon: i-lucide-calculator
 links:

@@ -58,6 +58,6 @@ This example renders fenced `mermaid` code blocks as SVG diagrams in Vue and Vit
 
 ## Learn more
 
-- [Mermaid plugin documentation](/plugins/official/mermaid)
+- [Mermaid plugin documentation](/plugins/official/beautiful-mermaid)
 - [Vue rendering](/rendering/vue)
 - [Mermaid documentation](https://mermaid.js.org)

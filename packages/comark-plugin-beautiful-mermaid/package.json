@@ -13,7 +13,7 @@
     "svelte",
     "vue"
   ],
-  "homepage": "https://comark.dev/plugins/official/mermaid",
+  "homepage": "https://comark.dev/plugins/official/beautiful-mermaid",
   "bugs": {
     "url": "https://github.com/comarkdown/comark/issues"
   },

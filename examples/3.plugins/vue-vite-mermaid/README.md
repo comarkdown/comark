@@ -46,6 +46,6 @@ pnpm dev:vue:mermaid
 
 ## Learn more
 
-- [Mermaid plugin documentation](https://comark.dev/plugins/official/mermaid)
+- [Mermaid plugin documentation](https://comark.dev/plugins/official/beautiful-mermaid)
 - [Mermaid documentation](https://mermaid.js.org)
 - [Comark documentation](https://comark.dev)

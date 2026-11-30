@@ -88,6 +88,6 @@ This example renders inline and display LaTeX math expressions in React and Vite
 
 ## Learn more
 
-- [Mathematics plugin documentation](/plugins/official/math)
+- [Mathematics plugin documentation](/plugins/official/katex)
 - [React rendering](/rendering/react)
 - [KaTeX documentation](https://katex.org)

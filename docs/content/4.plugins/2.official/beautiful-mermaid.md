@@ -1,8 +1,8 @@
 ---
-title: Mermaid diagrams
+title: Beautiful Mermaid (Diagrams)
 description: Render Mermaid diagrams from fenced code blocks in Comark.
 seo:
-  title: Mermaid Diagrams Plugin
+  title: Beautiful Mermaid Plugin
 navigation:
   icon: i-simple-icons-mermaid
 links:

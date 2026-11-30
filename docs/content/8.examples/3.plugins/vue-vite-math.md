@@ -85,6 +85,6 @@ This example renders inline and display LaTeX math expressions in Vue and Vite u
 
 ## Learn more
 
-- [Mathematics plugin documentation](/plugins/official/math)
+- [Mathematics plugin documentation](/plugins/official/katex)
 - [Vue rendering](/rendering/vue)
 - [KaTeX documentation](https://katex.org)

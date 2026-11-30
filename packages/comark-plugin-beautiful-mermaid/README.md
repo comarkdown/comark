@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@comark/plugin-beautiful-mermaid?color=black)](https://npmx.dev/@comark/plugin-beautiful-mermaid)
 [![npm downloads](https://img.shields.io/npm/dm/@comark/plugin-beautiful-mermaid?color=black)](https://npm.chart.dev/@comark/plugin-beautiful-mermaid)
 [![CI](https://img.shields.io/github/actions/workflow/status/comarkdown/comark/ci.yml?branch=main&color=black)](https://github.com/comarkdown/comark/actions/workflows/ci.yml)
-[![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/mermaid)
+[![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/beautiful-mermaid)
 [![license](https://img.shields.io/github/license/comarkdown/comark?color=black)](https://github.com/comarkdown/comark/blob/main/LICENSE)
 
 Mermaid plugin for [Comark](https://comark.dev). Renders fenced ` ```mermaid ` blocks as diagrams with [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid), in HTML, terminal, Vue, React, Svelte and Angular.
@@ -79,7 +79,7 @@ Each component entry exports only its component, so the plugin always comes from
 
 ## Documentation
 
-Full guide and API reference at [comark.dev/plugins/official/mermaid](https://comark.dev/plugins/official/mermaid).
+Full guide and API reference at [comark.dev/plugins/official/beautiful-mermaid](https://comark.dev/plugins/official/beautiful-mermaid).
 
 ## License
 

@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@comark/plugin-katex?color=black)](https://npmx.dev/@comark/plugin-katex)
 [![npm downloads](https://img.shields.io/npm/dm/@comark/plugin-katex?color=black)](https://npm.chart.dev/@comark/plugin-katex)
 [![CI](https://img.shields.io/github/actions/workflow/status/comarkdown/comark/ci.yml?branch=main&color=black)](https://github.com/comarkdown/comark/actions/workflows/ci.yml)
-[![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/math)
+[![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/katex)
 [![license](https://img.shields.io/github/license/comarkdown/comark?color=black)](https://github.com/comarkdown/comark/blob/main/LICENSE)
 
 KaTeX plugin for [Comark](https://comark.dev). Parses inline `$...$` and display `$$...$$` expressions and renders them with [KaTeX](https://katex.org/), in HTML, terminal, Vue, React, Svelte and Angular.
@@ -84,7 +84,7 @@ Each component entry exports only its component, so the plugin always comes from
 
 ## Documentation
 
-Full guide and API reference at [comark.dev/plugins/official/math](https://comark.dev/plugins/official/math).
+Full guide and API reference at [comark.dev/plugins/official/katex](https://comark.dev/plugins/official/katex).
 
 ## License
 
