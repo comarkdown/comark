@@ -22,11 +22,7 @@
       [
         "li",
         {},
-        [
-          "p",
-          {},
-          "First level"
-        ],
+        "First level",
         [
           "ol",
           {},
@@ -64,7 +60,7 @@
 ```html
 <ol>
   <li>
-    <p>First level</p>
+    First level
     <ol>
       <li>
         <p>Second level with code:</p>
@@ -80,6 +76,7 @@
 ```md
 1. First level
    1. Second level with code:
+
       ```rust
       let x = 42;
       ```

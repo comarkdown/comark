@@ -23,22 +23,14 @@
       [
         "li",
         {},
-        [
-          "p",
-          {},
-          "Level 1"
-        ],
+        "Level 1",
         [
           "ul",
           {},
           [
             "li",
             {},
-            [
-              "p",
-              {},
-              "Level 2"
-            ],
+            "Level 2",
             [
               "ul",
               {},
@@ -78,10 +70,10 @@
 ```html
 <ul>
   <li>
-    <p>Level 1</p>
+    Level 1
     <ul>
       <li>
-        <p>Level 2</p>
+        Level 2
         <ul>
           <li>
             <p>Level 3 with code:</p>
@@ -100,6 +92,7 @@
 - Level 1
   - Level 2
     - Level 3 with code:
+
       ```py
       print("deep")
       ```

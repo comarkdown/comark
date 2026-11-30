@@ -113,6 +113,7 @@ options:
 
 ```md
 1. Setup:
+
    ```rust
    let x = 1;
    ```

@@ -38,15 +38,23 @@ export async function li(node: ElementNode, state: State) {
   const revert = state.applyContext({ listIndent: prefixWidth })
 
   let result = ''
+  let previous: Node | undefined
 
   for (const child of children) {
+    // A `<p>` before a block means a loose item, and the blank line keeps it loose on re-parse.
+    const loose = Array.isArray(previous) && previous[0] === 'p'
+    previous = child
     if (Array.isArray(child)) {
       const tag = child[0] as string
 
       if (result && blockElements.has(tag)) {
         const indented = indent(await state.one(child, state, node), { width: prefixWidth })
-        result = result.trimEnd() + '\n' + indented.trimEnd() + '\n'
+        result = result.trimEnd() + (loose ? '\n\n' : '\n') + indented.trimEnd() + '\n'
         continue
+      }
+
+      if (loose && (tag === 'ul' || tag === 'ol')) {
+        result = result.trimEnd() + '\n\n'
       }
 
       if (result && (tag === 'p' || (tag === null && !hasInlineContent))) {

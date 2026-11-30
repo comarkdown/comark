@@ -32,11 +32,7 @@
       [
         "li",
         {},
-        [
-          "p",
-          {},
-          "Third item"
-        ],
+        "Third item",
         [
           "ul",
           {},
@@ -69,7 +65,7 @@
   <li>First item</li>
   <li>Second item</li>
   <li>
-    <p>Third item</p>
+    Third item
     <ul>
       <li>Indented item</li>
       <li>Indented item</li>

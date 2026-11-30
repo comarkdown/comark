@@ -25,6 +25,8 @@ export interface ProcessorOptions {
   preservePositions?: boolean
   headingIds?: HeadingIdsOption
   startLine?: number
+  /** Drop the `<p>` around tight list item paragraphs, as CommonMark renders them. */
+  autoUnwrap?: boolean
 }
 
 type HtmlOpenFrame = {
@@ -44,6 +46,7 @@ interface ProcessState {
   /** `undefined` when auto-generated heading ids are disabled */
   headingIds?: HeadingIdTracker
   startLine: number
+  autoUnwrap: boolean
   /** Unclosed HTML open tags, outer -> inner. Lives across blocks like the heading id stack. */
   htmlStack: HtmlOpenFrame[]
 }
@@ -56,6 +59,25 @@ function makeHtmlAttrs(attrs: Record<string, unknown>, block: boolean): Record<s
     ...attrs,
   }
 }
+
+/**
+ * Tokens a tight list item paragraph may sit next to and still drop its `<p>`, as CommonMark renders it.
+ * Next to a component or raw HTML the `<p>` stays: without it, `renderMarkdown` reads a sibling component as inline.
+ */
+const tightSiblings = new Set([
+  'list_item_open',
+  'list_item_close',
+  'bullet_list_open',
+  'bullet_list_close',
+  'ordered_list_open',
+  'ordered_list_close',
+  'fence',
+  'code_block',
+  'blockquote_open',
+  'blockquote_close',
+  'table_open',
+  'table_close',
+])
 
 function appendNodes(target: Node[], items: readonly Node[]): void {
   for (let i = 0; i < items.length; i++) target.push(items[i])
@@ -558,6 +580,14 @@ const processors: Record<string, Processor> = {
 
     if ((result.node as ElementNode).every((n, i) => i < 2 || (n?.[1] as ElementNodeAttributes)?.$?.html)) {
       ;(result.node as ElementNode)[0] = 'fragment'
+    } else if (
+      tokens[start].hidden &&
+      state.autoUnwrap &&
+      tightSiblings.has(tokens[start - 1]?.type as string) &&
+      tightSiblings.has((tokens[nextIndex]?.type as string) ?? 'list_item_close') &&
+      Object.keys((result.node as ElementNode)[1]).length === 0
+    ) {
+      ;(result.node as ElementNode)[0] = 'fragment'
     }
 
     return result
@@ -656,6 +686,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     preservePositions: options.preservePositions ?? false,
     headingIds: createHeadingIdTracker(options.headingIds ?? true),
     startLine: options.startLine ?? 0,
+    autoUnwrap: options.autoUnwrap ?? false,
     htmlStack: [],
   }
   const nodes: Node[] = []
