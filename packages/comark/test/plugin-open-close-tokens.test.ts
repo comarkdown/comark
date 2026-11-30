@@ -55,6 +55,27 @@ const containerPlugin = (md: any) => {
   )
 }
 
+/** Block rule where `<<<` pushes `count` `foo_open` tokens that nothing ever closes. */
+const manyUnmatchedOpenersPlugin = (count: number) => (md: any) => {
+  md.block.ruler.before(
+    'paragraph',
+    'test_many_openers',
+    (state: any, startLine: number, endLine: number, silent: boolean) => {
+      const pos = state.bMarks[startLine] + state.tShift[startLine]
+      if (state.src.slice(pos, state.eMarks[startLine]) !== '<<<') return false
+      if (silent) return true
+
+      const level = state.level
+      for (let i = 0; i < count; i++) state.push('foo_open', 'span', 1)
+      // Nothing closes these openers, so restore the nesting counter for the
+      // blocks that follow: markdown-exit stops tokenizing past its max depth.
+      state.level = level
+      state.line = startLine + 1
+      return true
+    }
+  )
+}
+
 /** Block rule where `<<<` opens `foo_open` and closes it with an unrelated token type. */
 const unbalancedBlockPlugin = (md: any) => {
   md.block.ruler.before(
@@ -124,5 +145,20 @@ describe('markdown-it plugin open/close tokens', () => {
       ['p', {}, 'One'],
       ['p', {}, 'Two'],
     ])
+  })
+
+  it('pairs thousands of unmatched *_open tokens without rescanning the token list', async () => {
+    // Each unmatched opener looks for a close that never exists. Scanning the
+    // remaining tokens per opener is quadratic; the close positions are indexed
+    // once per token array instead.
+    const count = 50_000
+    const start = performance.now()
+    const { nodes } = await parseMarkdown('<<<\n\nAfter\n', {
+      plugins: [{ name: 'test-many-openers', markdownItPlugins: [manyUnmatchedOpenersPlugin(count)] }],
+    })
+
+    expect(performance.now() - start).toBeLessThan(1_000)
+    expect(nodes).toHaveLength(count + 1)
+    expect(nodes.at(-1)).toEqual(['p', {}, 'After'])
   })
 })

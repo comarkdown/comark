@@ -53,6 +53,12 @@ interface ProcessState {
   startLine: number
   /** Unclosed HTML open tags, outer -> inner. Lives across blocks like the heading id stack. */
   htmlStack: HtmlOpenFrame[]
+  /**
+   * Last close-token position per token array, keyed by `<type>@<level>`.
+   * Built on demand for arrays holding unknown `*_open` tokens so the pairing
+   * check stays linear instead of rescanning the suffix per opener.
+   */
+  closePositions: Map<Token[], Map<string, number>>
 }
 
 type Processor = (tokens: Token[], start: number, state: ProcessState) => ProcessorResult
@@ -172,16 +178,31 @@ function tryCommentTag(content: string, state: ProcessState): ProcessorResult | 
 }
 
 /**
+ * Index the last position of every close token in `tokens`, once per array and
+ * keyed by type and level. `hasCloseToken` only needs to know whether a close
+ * follows an opener, and the last position answers that in constant time.
+ */
+function closeTokenPositions(tokens: Token[], state: ProcessState): Map<string, number> {
+  let positions = state.closePositions.get(tokens)
+  if (positions) return positions
+  positions = new Map()
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (!token.type.endsWith('_close')) continue
+    positions.set(`${token.type}@${token.level}`, i)
+  }
+  state.closePositions.set(tokens, positions)
+  return positions
+}
+
+/**
  * True when a token of `closeType` at `level` follows `start`. Plugins that
  * push an open token without a matching close would otherwise make the
  * fallback below swallow every remaining token in the array.
  */
-function hasCloseToken(tokens: Token[], start: number, closeType: string, level: number): boolean {
-  for (let i = start + 1; i < tokens.length; i++) {
-    const token = tokens[i]
-    if (token.type === closeType && token.level === level) return true
-  }
-  return false
+function hasCloseToken(tokens: Token[], start: number, closeType: string, level: number, state: ProcessState): boolean {
+  const lastPosition = closeTokenPositions(tokens, state).get(`${closeType}@${level}`)
+  return lastPosition !== undefined && lastPosition > start
 }
 
 function processToken(tokens: Token[], i: number, state: ProcessState): ProcessorResult | undefined {
@@ -190,7 +211,7 @@ function processToken(tokens: Token[], i: number, state: ProcessState): Processo
   if (processor) return processor(tokens, i, state)
   if (token.nesting === 1 && token.tag && token.type.endsWith('_open')) {
     const closeType = `${token.type.slice(0, -5)}_close`
-    if (!hasCloseToken(tokens, i, closeType, token.level)) return undefined
+    if (!hasCloseToken(tokens, i, closeType, token.level, state)) return undefined
     // Inline pairs (mark, ins) keep the surrounding HTML stack; block
     // containers (markdown-it-container, deflist) own an HTML scope like
     // blockquote and lists, so open tags inside cannot capture their siblings.
@@ -695,6 +716,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     headingIds: createHeadingIdTracker(options.headingIds ?? true),
     startLine: options.startLine ?? 0,
     htmlStack: [],
+    closePositions: new Map(),
   }
   const nodes: Node[] = []
   let i = 0
