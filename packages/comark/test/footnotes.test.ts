@@ -253,10 +253,24 @@ describe('footnotes plugin', () => {
     ['CRLF line endings', 'Text[^1]\r\n\r\n[^1]: Real note\r\n'],
     ['a closer followed by NBSP', 'Text[^1]\n\n~~~\n~~~\u00a0\n[^1]: Example\n~~~\n\n[^1]: Real note'],
     ['backticks in a fence info string', 'Text[^1]\n\n```inline```\n\n[^1]: Real note'],
-  ])('should only skip real fences with %s', async (_name, md) => {
+    ['lone CR line endings', 'Text[^1]\r\r[^1]: Real note\r'],
+    ['a fence closed inside a list item', 'Text[^1]\n- ~~~\n  code\n  ~~~\n[^1]: Real note'],
+    ['a fence marker inside raw HTML', 'Text[^1]\n\n<pre>\n~~~\n</pre>\n\n[^1]: Real note'],
+    ['a blockquote right before it', 'Text[^1]\n> quote\n[^1]: Real note'],
+  ])('should find the definition with %s', async (_name, md) => {
     const tree = await parseMarkdown(md, { plugins: [footnotes()] })
     const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
     expect(section?.at(-1)?.[2]?.[2]).toBe('Real note')
+  })
+
+  it.each([
+    ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
+    ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
+    ['in a list item', 'Text[^1]\n\n- [^1]: Not a note'],
+  ])('should keep a definition %s as text', async (_name, md) => {
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    expect(tree.nodes.some((n) => Array.isArray(n) && n[0] === 'section')).toBe(false)
+    expect(JSON.stringify(tree.nodes)).toContain(': Not a note')
   })
 })
 

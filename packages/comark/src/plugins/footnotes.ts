@@ -1,3 +1,4 @@
+import type { MarkdownExit } from 'markdown-exit/core'
 import type { Node, ElementNode, ElementNodeAttributes, ConditionalNodeHandler } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { visit } from 'comark/utils'
@@ -28,8 +29,37 @@ export interface FootnotesConfig {
 }
 
 // [^label]: content
-const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)\r?$/
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)/s
+const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
+
+/**
+ * Tokenizes single-line `[^label]: content` definitions as a block rule, so the parser
+ * never reads them inside code, raw HTML, or other literal blocks.
+ */
+function markdownItFootnoteDefs(md: MarkdownExit): void {
+  md.block.ruler.before(
+    // Before `reference`, which would otherwise read `[^1]: https://…` as a link reference definition.
+    'reference',
+    'footnote_def',
+    (state, startLine, _endLine, silent) => {
+      const start = state.bMarks[startLine]! + state.tShift[startLine]!
+      // Only at the start of a source line, so definitions in blockquotes, list items, or indented lines stay text.
+      if (start > 0 && state.src.charCodeAt(start - 1) !== 0x0a /* \n */) return false
+      if (state.src.charCodeAt(start) !== 0x5b /* [ */ || state.src.charCodeAt(start + 1) !== 0x5e /* ^ */) {
+        return false
+      }
+      const def = FOOTNOTE_DEF_RE.exec(state.src.slice(start, state.eMarks[startLine]))
+      if (!def) return false
+      if (silent) return true
+
+      const token = state.push('footnote_def', '', 0)
+      token.meta = { label: def[1], content: def[2]!.trim() }
+      token.map = [startLine, startLine + 1]
+      state.line = startLine + 1
+      return true
+    },
+    { alt: ['paragraph', 'reference', 'blockquote'] }
+  )
+}
 
 /**
  * Labels are author-controlled, so they must not leak raw characters into the
@@ -90,33 +120,15 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
 
   return {
     name: 'footnotes',
-    pre(state) {
+    markdownItPlugins: [markdownItFootnoteDefs],
+    markdownItPost(state) {
       const definitions = new Map<string, string>()
-
-      if (state.markdown.includes('[^')) {
-        let fence: string | undefined
-        state.markdown = state.markdown
-          .split('\n')
-          .map((line) => {
-            const [, marker, rest = ''] = FENCE_RE.exec(line) ?? []
-            if (fence) {
-              // A closer allows only spaces or tabs after its marker.
-              if (marker?.[0] === fence[0] && marker.length >= fence.length && /^[ \t]*\r?$/.test(rest)) {
-                fence = undefined
-              }
-              return line
-            }
-            // A backtick in a backtick fence's info string makes it inline code.
-            if (marker && !(marker[0] === '`' && rest.includes('`'))) {
-              fence = marker
-              return line
-            }
-            const def = FOOTNOTE_DEF_RE.exec(line)
-            if (!def) return line
-            definitions.set(def[1]!, def[2]!.trim())
-            return ''
-          })
-          .join('\n')
+      if (state.tokens.some((token) => token.type === 'footnote_def')) {
+        state.tokens = state.tokens.filter((token) => {
+          if (token.type !== 'footnote_def') return true
+          definitions.set(token.meta.label, token.meta.content)
+          return false
+        })
       }
 
       // Store on state to avoid mixing definitions across parallel parses
@@ -152,26 +164,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
         ]
       })
 
-      let nodes = state.tree.nodes
-
-      // Remove empty paragraphs left after definition removal
-      nodes = nodes.filter((node) => {
-        if (!Array.isArray(node) || node[0] !== 'p') return true
-        for (let i = 2; i < node.length; i++) {
-          const child = node[i]
-          if (typeof child === 'string') {
-            if ((child as string).trim().length > 0) return true
-          } else if (Array.isArray(child) && child[0] != null) {
-            return true
-          }
-        }
-        return false
-      })
-
-      if (refIndexMap.size === 0) {
-        state.tree.nodes = nodes
-        return
-      }
+      if (refIndexMap.size === 0) return
 
       const footnoteItems: Node[] = []
 
@@ -197,9 +190,8 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
       }
       sectionChildren.push(['ol', { class: 'footnotes-list' }, ...footnoteItems])
 
-      nodes.push(['section', { class: 'footnotes' }, ...sectionChildren])
-
-      state.tree.nodes = nodes
+      // Copy so a cached streaming tree never gains the section.
+      state.tree.nodes = [...state.tree.nodes, ['section', { class: 'footnotes' }, ...sectionChildren]]
     },
   }
 })
