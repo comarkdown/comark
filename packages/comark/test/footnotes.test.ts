@@ -248,6 +248,16 @@ describe('footnotes plugin', () => {
       ['li', { id: 'fn-1' }, 'Real note', ' ', ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩']],
     ])
   })
+
+  it.each([
+    ['CRLF line endings', 'Text[^1]\r\n\r\n[^1]: Real note\r\n'],
+    ['a closer followed by NBSP', 'Text[^1]\n\n~~~\n~~~\u00a0\n[^1]: Example\n~~~\n\n[^1]: Real note'],
+    ['backticks in a fence info string', 'Text[^1]\n\n```inline```\n\n[^1]: Real note'],
+  ])('should only skip real fences with %s', async (_name, md) => {
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    expect(section?.at(-1)?.[2]?.[2]).toBe('Real note')
+  })
 })
 
 describe('footnotes stringify', () => {

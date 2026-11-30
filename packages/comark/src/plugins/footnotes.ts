@@ -28,8 +28,8 @@ export interface FootnotesConfig {
 }
 
 // [^label]: content
-const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/
+const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)\r?$/
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)/s
 
 /**
  * Labels are author-controlled, so they must not leak raw characters into the
@@ -98,19 +98,16 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
         state.markdown = state.markdown
           .split('\n')
           .map((line) => {
-            const marker = FENCE_RE.exec(line)?.[1]
+            const [, marker, rest = ''] = FENCE_RE.exec(line) ?? []
             if (fence) {
-              if (
-                marker &&
-                marker[0] === fence[0] &&
-                marker.length >= fence.length &&
-                !line.trim().slice(marker.length)
-              ) {
+              // A closer allows only spaces or tabs after its marker.
+              if (marker?.[0] === fence[0] && marker.length >= fence.length && /^[ \t]*\r?$/.test(rest)) {
                 fence = undefined
               }
               return line
             }
-            if (marker) {
+            // A backtick in a backtick fence's info string makes it inline code.
+            if (marker && !(marker[0] === '`' && rest.includes('`'))) {
               fence = marker
               return line
             }
