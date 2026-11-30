@@ -80,4 +80,27 @@ describe('shiki line layout', () => {
       expect(textContent(code)).toBe('const a = 1\nconst b = 2\n\nconst d = 4')
     })
   }
+
+  it('skips comments a transformer inserts between lines', async () => {
+    const document = await parseMarkdown('```js {2}\na\nb\n```', {
+      plugins: [
+        shiki({
+          transformers: [
+            {
+              code(node) {
+                node.children.splice(1, 0, { type: 'comment', value: 'note' })
+              },
+            },
+          ],
+        }),
+      ],
+    })
+    const code = (document.nodes[0] as ElementNode)[2] as ElementNode
+    const children = code.slice(2) as ElementNode[]
+
+    expect(children.map((child) => child[0])).toEqual(['span', null, '\n', 'span'])
+    expect(children[1]).toEqual([null, {}, 'note'])
+    expect(children[3][1]).toEqual({ class: 'line highlight' })
+    expect(textContent(code)).toBe('a\nb')
+  })
 })

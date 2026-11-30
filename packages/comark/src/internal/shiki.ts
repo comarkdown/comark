@@ -441,7 +441,8 @@ export async function highlightCodeBlocks(
     for (let c = 0; c < codeChildren.length; c++) {
       const child = codeChildren[c]
       codeChildren[write++] = child
-      if (Array.isArray(child)) {
+      // Comments a transformer inserts are not lines: they render no text and must not take the newline.
+      if (Array.isArray(child) && child[0] !== null) {
         if (highlightSet !== null && highlightSet.has(line)) {
           child[1].class = `${child[1].class ?? ''} highlight`.trim()
         }
