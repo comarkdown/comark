@@ -864,6 +864,23 @@ describe('word-internal emphasis ending in punctuation', () => {
   })
 })
 
+describe('emphasis containing whitespace (#644)', () => {
+  it('does not append a stray closer when a word char follows the closer', async () => {
+    const cases = ['**a b**c', 'x **a b**c', '**a b**c **d e**f', '*a b*c', '这是**中 文。**后续文字']
+    for (const input of cases) {
+      const healed = autoCloseMarkdown(input)
+      expect(healed).toBe(input)
+      expect((await parseMarkdown(healed)).nodes).toEqual((await parseMarkdown(input, { autoClose: false })).nodes)
+    }
+  })
+
+  it('still closes incomplete emphasis that spans a space', () => {
+    expect(autoCloseMarkdown('**a b')).toBe('**a b**')
+    expect(autoCloseMarkdown('x **a b c')).toBe('x **a b c**')
+    expect(autoCloseMarkdown('**a b**c **d e')).toBe('**a b**c **d e**')
+  })
+})
+
 describe('autoCloseMarkdown - syntax option', () => {
   it('appends component closers by default', () => {
     expect(autoCloseMarkdown('::alert\nContent')).toBe('::alert\nContent\n::')

@@ -550,9 +550,11 @@ function healRegion(text: string, o: Opts): string {
   let starInWord = false
   let starDisabled = false
   // The last word-internal `*` run left literal, as its length and the frame
-  // depth it was seen at. Until the next whitespace or the next `*` frame
-  // opened or closed, a same-length run that would open pairs with it
-  // instead, so `这是**中文。**后续` gets no closer.
+  // depth it was seen at. Until the next line break or the next `*` frame
+  // opened or closed, a same-length run that would open pairs with it instead,
+  // so `这是**中文。**后续` and `这是**中 文。**后续` get no closer. A space inside
+  // the emphasis does not discard the run, matching the flanking rules that
+  // already ignore it.
   let starSkippedLen = 0
   let starSkippedDepth = -1
   // Line end up to which no `\)` / `\]` was found (bracket math), or -1.
@@ -585,7 +587,6 @@ function healRegion(text: string, o: Opts): string {
 
     if (c === 32 || c === 9 || c === 13) {
       starInWord = false
-      starSkippedLen = 0
       continue
     }
     if (c === 92 /* \ */) {
@@ -684,24 +685,28 @@ function healRegion(text: string, o: Opts): string {
         // Word-internal `*` only counts once the word already holds a delimiter
         // (`*foo*bar*baz` pairs up, `abc*123` stays literal).
         const inWord = attachedLeft && isAlnum(prev) && isAlnum(next)
+        // A run attached to an open `*` frame still closes it even when it looks
+        // word-internal, because a space inside the emphasis reset `starInWord`
+        // (`**a b**c`, `*a b*c`); the skip below would leave the frame open and
+        // flush a stray closer at EOF.
+        if (attachedLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
+          closeRun(frames, F_STAR, n)
+          starSkippedLen = 0
+          starInWord = true
+          i += n - 1
+          continue
+        }
         if (inWord && !starInWord) {
           starSkippedLen = n
           starSkippedDepth = frames.length
         } else {
-          if (attachedLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
-            closeRun(frames, F_STAR, n)
-            starSkippedLen = 0
-            starInWord = true
-            i += n - 1
-            continue
-          }
           // An attached run after punctuation (`中文。**后续`) that would open
-          // instead pairs with a word-internal run left literal earlier in the
-          // same whitespace-free stretch, with no frame opened or closed in
-          // between. CommonMark cannot pair the two, and the second run is a
-          // would-be closer far more often than an opener (CJK bold that ends
-          // in punctuation), so it is left literal instead of being closed.
-          // After opening punctuation (`bar(**baz`) it is an opener, as usual.
+          // instead pairs with a word-internal run left literal earlier on the
+          // same line, with no frame opened or closed in between. CommonMark
+          // cannot pair the two, and the second run is a would-be closer far
+          // more often than an opener (CJK bold that ends in punctuation), so it
+          // is left literal instead of being closed. After opening punctuation
+          // (`bar(**baz`) it is an opener, as usual.
           if (
             attachedLeft &&
             !inWord &&
