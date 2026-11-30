@@ -2,7 +2,7 @@
 import { parseMarkdown } from 'comark'
 import shiki from '@comark/vue/plugins/shiki'
 import rangi from '@comark/vue/plugins/rangi'
-import math from '@comark/vue/plugins/math'
+import math from '@comark/plugin-katex'
 import binding from '@comark/vue/plugins/binding'
 import emoji from '@comark/vue/plugins/emoji'
 import mermaid from '@comark/vue/plugins/mermaid'

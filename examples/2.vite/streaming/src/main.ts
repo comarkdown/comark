@@ -1,4 +1,5 @@
 import 'zone.js'
+import '@comark/plugin-katex/katex.css'
 import './index.css'
 import { bootstrapApplication } from '@angular/platform-browser'
 import { createApp } from 'vue'

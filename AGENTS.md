@@ -23,6 +23,7 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 │   ├── comark-react/     # React renderer (@comark/react)
 │   ├── comark-svelte/    # Svelte 5 renderer (@comark/svelte)
 │   ├── comark-angular/   # Angular 21+ renderer (@comark/angular)
+│   ├── comark-plugin-katex/ # Official KaTeX math plugin (@comark/plugin-katex: Vue/React/Svelte/Angular/HTML/ANSI adapters)
 │   └── comark-nuxt/      # Deprecated @comark/nuxt wrapper around @comark/vue/nuxt
 ├── examples/
 │   ├── 1.frameworks/     # Nuxt, Next.js, Astro, SvelteKit, VitePress
@@ -74,7 +75,6 @@ packages/comark/
 │   │   ├── html.ts           # Raw HTML block/inline parsing (default via registerDefaultPlugins)
 │   │   ├── json-render.ts    # Expands `json-render` code fences into component nodes
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
-│   │   ├── math.ts           # LaTeX math via KaTeX (optional peer: katex)
 │   │   ├── mermaid.ts        # Mermaid diagrams (optional peer: beautiful-mermaid)
 │   │   ├── pierre-highlights.ts # Fast Wasm syntax highlighting with Shiki-compatible output (optional peer: @pierre/highlights)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
@@ -89,7 +89,7 @@ packages/comark/
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
 │   │   └── toc.ts            # Generates table of contents in `meta.toc`
 │   ├── utils/                # Public utilities (comark/utils, comark/utils/trace, comark/utils/yaml)
-│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms
+│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms, findBracketClose, isBracketMath
 │   │   ├── helpers.ts        # defineComarkPlugin, dedupePlugins
 │   │   ├── trace.ts          # noopTracer, withSpan
 │   │   └── yaml.ts           # parseYaml, stringifyYaml
@@ -158,8 +158,18 @@ Angular 21+ renderer (peer range `>=21 <23`) with standalone components (`Markdo
 
 - `provideMarkdown` / `provideMarkdownDocument` return config `Provider` objects for `MARKDOWN_CONFIG` / `MARKDOWN_DOCUMENT_CONFIG` (`src/config.ts`). Register them at bootstrap to configure every instance, or scope them to a route or ancestor injector. The static `Markdown` / `MarkdownDocument` components inject those tokens optionally. Use these in AOT builds: a component class returned by a factory cannot be resolved in `imports` (NG1010 / ngtsc -991010). `defineMarkdownComponent` / `defineMarkdownDocumentComponent` remain as component-class factories for JIT builds.
 - Built with `ng-packagr` (`ng build`), then `scripts/strip-sourcemaps.mjs` removes emitted source maps and `scripts/sync-plugins.mjs` writes plain plugin re-exports and `./plugins/*` export map entries into `dist/package.json`.
-- Plugin entry points use **named exports** because the Angular Package Format strips `export default` (`import { math, Math } from '@comark/angular/plugins/math'`, `import { security } from '@comark/angular/plugins/security'`).
+- Plugin entry points use **named exports** because the Angular Package Format strips `export default` (`import { security } from '@comark/angular/plugins/security'`, `import { Math } from '@comark/plugin-katex/angular'`).
 - Publishes from `dist/` via `publishConfig.directory`; `test/bundle.test.ts` packs from `dist/` too.
+
+### `@comark/plugin-katex` (`packages/comark-plugin-katex/`)
+
+Official KaTeX math plugin: the `math()` parser plugin, the KaTeX loaders (`loadKatex`, `getKatex`, `typesetMath`) and the `Math` component for every framework, with `katex` as a regular dependency so installing the package is enough.
+
+- Entry points: `.` (parser plugin + loaders), `./katex`, `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`, `./katex.css`. Each component entry exports only its component, so the plugin comes from the package root: `import math from '@comark/plugin-katex'` plus `import { Math } from '@comark/plugin-katex/vue'`.
+- Built with `tsc` (`tsconfig.build.json` covers every entry except `src/svelte` and `src/angular`), then `svelte-package -i src/svelte -o dist/svelte -p`, then `ng-packagr -p ng-package.json`. Relative specifiers inside `src/svelte` must use `.js` (svelte-package keeps them verbatim), so `src/svelte/Math.svelte` imports `../katex.js`.
+- ng-packagr sets an entry point's root directory to the folder holding its entry file, so the Angular entry cannot import `src/katex.ts`. `src/angular/katex.ts` is a bundled copy of that loader and must stay in sync; `tsconfig.lib.json` is ng-packagr's project config.
+- Framework packages are **devDependencies only**: emitted entries keep bare `vue`/`react`/`@angular/core` imports that resolve from the consumer's app, so this package never declares a framework as a peer. `svelte-package` warns that `svelte` is not a dependency; that warning is expected.
+- `comark/utils` re-exports `findBracketClose` and `isBracketMath` from `src/internal/bracket-math.ts`, because the plugin scans brackets the same way `autoCloseMarkdown()` does.
 
 ## Package exports reference
 
@@ -179,6 +189,8 @@ import {
   visitAsync,
   escapeHtml,
   isHtmlVoidElement,
+  findBracketClose,
+  isBracketMath,
   HTML_VOID_ELEMENTS,
   isMarkdownDocument,
   sanitizeData,
@@ -195,7 +207,6 @@ import shikiComarkLanguages from 'comark/plugins/shiki/language-comark'
 import rangi, { comarkLanguage, comarkLanguages } from 'comark/plugins/rangi'
 import rangiComarkLanguage from 'comark/plugins/rangi/language-comark'
 import pierreHighlights from 'comark/plugins/pierre-highlights' // `comark` fences use the plain mdc lexer
-import math from 'comark/plugins/math'
 import mermaid from 'comark/plugins/mermaid'
 import emoji from 'comark/plugins/emoji'
 import toc from 'comark/plugins/toc'
@@ -217,6 +228,11 @@ import attributes, { markdownItAttributes } from 'comark/plugins/attributes'
 import html from 'comark/plugins/html'
 import binding, { Binding, resolveIfWrapper, selectIfBranch, shouldRenderIf } from 'comark/plugins/binding'
 
+// Official plugin packages (own package, dependency included)
+import math, { loadKatex, typesetMath } from '@comark/plugin-katex' // parse only
+import { Math as MathVue } from '@comark/plugin-katex/vue' // also /react, /svelte, /angular, /html, /ansi
+import '@comark/plugin-katex/katex.css' // KaTeX stylesheet
+
 // Renderers and framework plugin wrappers (plugin function + UI component)
 import { createHtmlRenderer, renderHtml, renderHtmlFromDocument } from '@comark/html'
 import { createAnsiRenderer, createAnsiPrinter, printAnsi, renderAnsi, renderAnsiFromDocument } from '@comark/ansi'
@@ -224,7 +240,6 @@ import { Markdown, MarkdownDocument, defineMarkdownComponent } from '@comark/vue
 import { Markdown, MarkdownDocument } from '@comark/svelte'
 import { MarkdownAsync } from '@comark/svelte/async'
 import { Markdown, MarkdownDocument, defineMarkdownComponent, provideMarkdown, MARKDOWN_CONFIG } from '@comark/angular'
-import math, { Math } from '@comark/vue/plugins/math' // same shape in html, react, svelte (`{ math, Math }` in angular)
 import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
 import binding, { Binding, If } from '@comark/vue/plugins/binding'
 ```

@@ -1,39 +1,16 @@
 import { Component, OnChanges, SimpleChanges, ChangeDetectionStrategy, ElementRef, inject, input } from '@angular/core'
-
-let katex: typeof import('katex').default | undefined
-let loading: Promise<unknown> | undefined
-
-function loadKatex(): Promise<unknown> {
-  loading ??= import('katex').then(
-    (module) => (katex = module.default),
-    (error) => {
-      loading = undefined
-      throw error
-    }
-  )
-  return loading
-}
-
-// HTML, `''` when KaTeX can't typeset the formula, or `undefined` before KaTeX loads.
-function typeset(tex: string, displayMode: boolean): string | undefined {
-  if (!katex) return undefined
-  try {
-    return katex.renderToString(tex, { throwOnError: true, displayMode })
-  } catch {
-    return ''
-  }
-}
+import { loadKatex, typesetMath } from './katex'
 
 /**
  * Math rendering component for Angular.
  * Renders LaTeX math expressions using KaTeX.
  *
- * Note: Consumers must import `katex/dist/katex.min.css` in their own
+ * Note: Consumers must import `@comark/plugin-katex/katex.css` in their own
  * project to load the KaTeX styles (e.g. in `styles.css` or a global import).
  *
  * @example
  * ```typescript
- * import { Math } from '@comark/angular/plugins/math'
+ * import { Math } from '@comark/plugin-katex/angular'
  * ```
  */
 @Component({
@@ -67,7 +44,7 @@ export class Math implements OnChanges {
     wrapper.className = isInline ? 'math inline' : 'math block'
 
     const content = this.content()
-    const html = typeset(content, !isInline)
+    const html = typesetMath(content, !isInline)
     if (html) {
       wrapper.innerHTML = html
     } else {

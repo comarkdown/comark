@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { parseMarkdown } from 'comark'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
-import math, { Math } from '../src/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/react'
 
 // `Math` derives its wrapper markup from the incoming class string, so the
 // `class` -> `className` renderer remap is observable under SSR alone.
@@ -45,7 +46,7 @@ describe('@comark/react plugins/math — Math component', () => {
 
   it('waits for KaTeX in streaming server rendering', async () => {
     vi.resetModules()
-    const { Math } = await import('../src/plugins/math')
+    const { Math } = await import('@comark/plugin-katex/react')
     const { renderToReadableStream, renderToString } = await import('react-dom/server')
 
     expect(
@@ -76,7 +77,7 @@ describe('@comark/react plugins/math — Math component', () => {
       if (fail) throw new Error('Failed to fetch dynamically imported module')
       return importOriginal()
     })
-    const { Math } = await import('../src/plugins/math')
+    const { Math } = await import('@comark/plugin-katex/react')
     const { renderToReadableStream } = await import('react-dom/server')
     const render = async () => {
       const stream = await renderToReadableStream(

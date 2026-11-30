@@ -8,37 +8,17 @@ determines inline vs display mode (display when class does NOT contain "inline")
 @example
 ```svelte
 <script>
-  import math, { Math } from '@comark/svelte/plugins/math'
   import { Markdown } from '@comark/svelte'
+  import math from '@comark/plugin-katex'
+  import { Math } from '@comark/plugin-katex/svelte'
+  import '@comark/plugin-katex/katex.css'
 </script>
 
 <Markdown value="$E = mc^2$" plugins={[math()]} components={{ math: Math }} />
 ```
 -->
 <script module lang="ts">
-  let katex: typeof import('katex').default | undefined
-  let loading: Promise<unknown> | undefined
-
-  function loadKatex(): Promise<unknown> {
-    loading ??= import('katex').then(
-      (module) => (katex = module.default),
-      (error) => {
-        loading = undefined
-        throw error
-      }
-    )
-    return loading
-  }
-
-  // HTML, `''` when KaTeX can't typeset the formula, or `undefined` before KaTeX loads.
-  function typeset(tex: string, displayMode: boolean): string | undefined {
-    if (!katex) return undefined
-    try {
-      return katex.renderToString(tex, { throwOnError: true, displayMode })
-    } catch {
-      return ''
-    }
-  }
+  import { loadKatex, typesetMath } from '../katex.js'
 </script>
 
 <script lang="ts">
@@ -55,7 +35,7 @@ determines inline vs display mode (display when class does NOT contain "inline")
   let loaded = $state(false)
   let html = $derived.by(() => {
     void loaded
-    return typeset(content, !isInline)
+    return typesetMath(content, !isInline)
   })
 
   $effect(() => {

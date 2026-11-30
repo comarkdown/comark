@@ -1,6 +1,6 @@
 import { defineMarkdownDocumentComponent } from '@comark/vue'
-import { Math } from '@comark/vue/plugins/math'
-import 'katex/dist/katex.min.css'
+import { Math } from '@comark/plugin-katex/vue'
+import '@comark/plugin-katex/katex.css'
 import { Mermaid } from '@comark/vue/plugins/mermaid'
 import { Binding } from '@comark/vue/plugins/binding'
 

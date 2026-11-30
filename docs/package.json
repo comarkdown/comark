@@ -13,6 +13,7 @@
   "dependencies": {
     "@ai-sdk/gateway": "catalog:",
     "@ai-sdk/vue": "catalog:",
+    "@comark/plugin-katex": "workspace:*",
     "@comark/vue": "workspace:*",
     "@monaco-editor/loader": "catalog:",
     "@nuxtlabs/monarch-mdc": "catalog:",
@@ -24,7 +25,6 @@
     "beautiful-mermaid": "catalog:",
     "comark": "workspace:*",
     "comark-docs": "github:comarkdown/comark-docs#eed7bcd300b002e1c7a9dd4890b88631d94ace7e",
-    "katex": "catalog:",
     "modern-screenshot": "catalog:",
     "nuxt": "catalog:",
     "splitpanes": "catalog:",

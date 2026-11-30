@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../src/index.ts'
-import { renderMarkdown } from '../src/render/index.ts'
-import math from '../src/plugins/math.ts'
-import type { MarkdownDocument } from '../src/types.ts'
+import { parseMarkdown } from 'comark'
+import type { MarkdownDocument } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import math from '../src/index.ts'
 
 describe('math markdown rendering', () => {
   it('round-trips inline and block math delimiters', async () => {

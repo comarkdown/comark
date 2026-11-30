@@ -66,7 +66,6 @@
     "@angular/common": ">=21.0.0 <23.0.0",
     "@angular/core": ">=21.0.0 <23.0.0",
     "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
     "shiki": "catalog:"
   },
   "peerDependenciesMeta": {
@@ -74,9 +73,6 @@
       "optional": true
     },
     "beautiful-mermaid": {
-      "optional": true
-    },
-    "katex": {
       "optional": true
     }
   }

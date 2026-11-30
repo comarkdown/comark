@@ -2,17 +2,15 @@ import type { ElementNode } from 'comark'
 import katex from 'katex'
 import { escapeHtml } from 'comark/utils'
 
-export * from 'comark/plugins/math'
-export { default } from 'comark/plugins/math'
-
 /**
  * HTML component render function for math nodes. Renders LaTeX to HTML via KaTeX.
  *
- * Include `katex/dist/katex.min.css` in your page for proper styling.
+ * Import `@comark/plugin-katex/katex.css` for the KaTeX stylesheet.
  *
  * @example
  * ```typescript
- * import math, { Math } from '@comark/html/plugins/math'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/html'
  * import { createHtmlRenderer } from '@comark/html'
  *
  * const renderHtml = createHtmlRenderer({

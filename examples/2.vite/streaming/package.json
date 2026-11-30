@@ -13,6 +13,7 @@
     "@angular/core": "catalog:",
     "@angular/platform-browser": "catalog:",
     "@comark/angular": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
     "@comark/react": "workspace:*",
     "@comark/svelte": "workspace:*",
     "@comark/vue": "workspace:*",

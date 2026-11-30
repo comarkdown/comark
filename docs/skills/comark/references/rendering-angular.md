@@ -496,7 +496,8 @@ Use `defineMarkdownComponent` or `defineMarkdownDocumentComponent` to create pre
 ```typescript
 // docs-markdown.component.ts
 import { defineMarkdownComponent } from '@comark/angular'
-import { math, Math } from '@comark/angular/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
 import { mermaid, Mermaid } from '@comark/angular/plugins/mermaid'
 
 export const DocsMarkdown = defineMarkdownComponent({
@@ -531,7 +532,7 @@ Instance-level `components` and `plugins` are merged with the config-level defau
 
 ```typescript
 import { defineMarkdownDocumentComponent } from '@comark/angular'
-import { Math } from '@comark/angular/plugins/math'
+import { Math } from '@comark/plugin-katex/angular'
 
 export const DocsMarkdownDocument = defineMarkdownDocumentComponent({
   components: { Math },
@@ -546,7 +547,8 @@ Factory-created component classes cannot be resolved in `imports` under AOT (NG1
 import { bootstrapApplication } from '@angular/platform-browser'
 import { AppComponent } from './app.component'
 import { provideMarkdown, provideMarkdownDocument } from '@comark/angular'
-import { math, Math } from '@comark/angular/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
 import { mermaid, Mermaid } from '@comark/angular/plugins/mermaid'
 
 bootstrapApplication(AppComponent, {
@@ -611,8 +613,8 @@ Both helpers return config `Provider` objects for `MARKDOWN_CONFIG` and `MARKDOW
 ```typescript
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
-import { math, Math } from '@comark/angular/plugins/math'
-
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -628,7 +630,7 @@ export class AppComponent {
 }
 ```
 
-> **Note:** Import `katex/dist/katex.min.css` in your global styles to load KaTeX styles.
+> **Note:** Import `@comark/plugin-katex/katex.css` in your global styles to load KaTeX styles.
 
 ### Mermaid
 

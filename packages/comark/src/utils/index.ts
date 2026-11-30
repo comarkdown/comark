@@ -345,3 +345,7 @@ export { applyNodeTransforms, mergeNodeTransforms } from '../internal/stringify/
 // The security plugin's frontmatter rules, for objects the parser never sees.
 export { sanitizeData } from '../internal/sanitize.ts'
 export type { SanitizeDataOptions } from '../internal/sanitize.ts'
+
+// Bracket math scanners, shared by `autoCloseMarkdown()` and the math plugin so
+// `\(...\)` and `\[...\]` are read the same way in both.
+export { findBracketClose, isBracketMath } from '../internal/bracket-math.ts'

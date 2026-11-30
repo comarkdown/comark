@@ -18,25 +18,23 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/math` plugin renders LaTeX math formulas using [KaTeX](https://katex.org/). It supports both inline and display math expressions.
-
-`katex` is a peer dependency. Install it alongside Comark:
+The `@comark/plugin-katex` plugin renders LaTeX math formulas using [KaTeX](https://katex.org/). It supports both inline and display math expressions, and ships KaTeX as a dependency, so there is nothing else to install.
 
 ```bash [terminal]
-npm install katex
+npm install @comark/plugin-katex
 ```
 
 KaTeX requires its stylesheet to render correctly. Import it once in your app entry point:
 
 ```ts
-import 'katex/dist/katex.min.css'
+import '@comark/plugin-katex/katex.css'
 ```
 
 ## Usage
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import math from 'comark/plugins/math'
+import math from '@comark/plugin-katex'
 
 const result = await parseMarkdown('Inline $x^2$ and display $$E = mc^2$$', {
   plugins: [math()]
@@ -50,7 +48,8 @@ With framework components, pass both the plugin and the `Math` renderer componen
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import math, { Math } from '@comark/vue/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/vue'
 </script>
 
 <template>
@@ -65,7 +64,8 @@ import math, { Math } from '@comark/vue/plugins/math'
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import math, { Math } from '@comark/react/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/react'
 
 <Markdown
   components={{ math: Math }}
@@ -78,12 +78,41 @@ import math, { Math } from '@comark/react/plugins/math'
 ```svelte [Svelte]
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import math, { Math } from '@comark/svelte/plugins/math'
+  import math from '@comark/plugin-katex'
+  import { Math } from '@comark/plugin-katex/svelte'
 </script>
 
 <Markdown {content} components={{ math: Math }} plugins={[math()]} />
 ```
 
+```ts [Angular]
+import { Component } from '@angular/core'
+import { Markdown } from '@comark/angular'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [Markdown],
+  template: `
+    <comark-markdown
+      value="$E = mc^2$"
+      [plugins]="plugins"
+      [components]="components"
+    />
+  `,
+})
+export class AppComponent {
+  plugins = [math()]
+  components = { Math }
+}
+```
+
+::
+
+::note
+Every framework adapter ships in `@comark/plugin-katex`: `./vue`, `./react`, `./svelte` and `./angular`. The Angular component is built with ng-packagr, so `@comark/plugin-katex/angular` exports it as a named export.
 ::
 
 ---
@@ -160,10 +189,12 @@ The plugin stores LaTeX source as plain text in the AST. Rendering requires pass
 
 ### Rendering math manually
 
-To render or validate LaTeX outside a `Math` component (for example in a custom component or a server-side pipeline), call KaTeX directly:
+To render or validate LaTeX outside a `Math` component (for example in a custom component or a server-side pipeline), load the KaTeX copy the plugin ships and call it directly:
 
 ```ts
-import katex from 'katex'
+import { loadKatex } from '@comark/plugin-katex'
+
+const katex = await loadKatex()
 
 // Render to an HTML string
 const inline = katex.renderToString('E = mc^2', { displayMode: false, throwOnError: false })
@@ -181,7 +212,7 @@ function isValidMath(code: string): boolean {
 ```
 
 ::warning
-`renderMath()` and `validateMath()` exported from `comark/plugins/math` (and every framework `plugins/math` subpath) are deprecated and will be removed in `0.9.0`. Replace them with the snippet above.
+`renderMath()` and `validateMath()` exported from `@comark/plugin-katex` are deprecated and will be removed in `0.9.0`. Replace them with the snippet above.
 ::
 
 ---

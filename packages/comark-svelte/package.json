@@ -72,6 +72,7 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
+    "@comark/plugin-katex": "workspace:*",
     "@sveltejs/package": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
     "@vitest/browser": "catalog:",
@@ -83,7 +84,6 @@
   },
   "peerDependencies": {
     "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
     "shiki": "catalog:",
     "svelte": "^5.57.1"
   },
@@ -92,9 +92,6 @@
       "optional": true
     },
     "beautiful-mermaid": {
-      "optional": true
-    },
-    "katex": {
       "optional": true
     }
   }

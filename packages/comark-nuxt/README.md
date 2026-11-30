@@ -28,7 +28,7 @@ This package only installs the `@comark/vue` Nuxt module and logs a deprecation 
    })
    ```
 
-3. Replace `@comark/nuxt/*` imports with `@comark/vue/*`, for example `@comark/nuxt/plugins/math` with `@comark/vue/plugins/math`.
+3. Replace `@comark/nuxt/*` imports with `@comark/vue/*`, for example `@comark/nuxt/plugins/binding` with `@comark/vue/plugins/binding`. The math plugin moved to its own package: `@comark/nuxt/plugins/math` is now `@comark/plugin-katex`, with the component at `@comark/plugin-katex/vue`.
 
 4. The module no longer registers `~/components/prose` as a global components directory. Pass the components to `<Markdown>` with the `components` prop, or register the directory yourself:
 

@@ -1,7 +1,10 @@
 import type { MarkdownExit, StateInline, StateBlock } from 'markdown-exit/core'
 import type { MarkdownItPlugin } from 'comark'
 import { defineComarkPlugin } from 'comark'
-import { findBracketClose, isBracketMath } from '../internal/bracket-math.ts'
+import { findBracketClose, isBracketMath } from 'comark/utils'
+import { loadKatex } from './katex.ts'
+
+export { getKatex, loadKatex, typesetMath } from './katex.ts'
 
 export interface MathConfig {
   /**
@@ -28,7 +31,7 @@ export interface MathConfig {
  * Render LaTeX math expression to HTML using KaTeX.
  *
  * @deprecated Will be removed in 0.9.0. Call `katex.renderToString()` directly,
- * see https://comark.dev/plugins/built-in/math#rendering-math-manually
+ * see https://comark.dev/plugins/official/math#rendering-math-manually
  *
  * @example
  * ```ts
@@ -38,7 +41,7 @@ export interface MathConfig {
  */
 export async function renderMath(code: string, displayMode: boolean, config: MathConfig = {}): Promise<string> {
   try {
-    const katex = (await import('katex')).default
+    const katex = await loadKatex()
 
     const options = {
       displayMode,
@@ -60,7 +63,7 @@ export async function renderMath(code: string, displayMode: boolean, config: Mat
  * Check if code is valid LaTeX math syntax.
  *
  * @deprecated Will be removed in 0.9.0. Call `katex.renderToString()` with
- * `throwOnError: true` directly, see https://comark.dev/plugins/built-in/math#rendering-math-manually
+ * `throwOnError: true` directly, see https://comark.dev/plugins/official/math#rendering-math-manually
  *
  * @example
  * ```ts
@@ -70,7 +73,7 @@ export async function renderMath(code: string, displayMode: boolean, config: Mat
  */
 export async function validateMath(code: string): Promise<boolean> {
   try {
-    const katex = (await import('katex')).default
+    const katex = await loadKatex()
     katex.renderToString(code, { throwOnError: true })
     return true
   } catch {
@@ -140,8 +143,8 @@ function mathInlineRule(state: StateInline, silent: boolean, _config: MathConfig
     if (char === 0x24 /* $ */) {
       const hasContent = pos > start + 1
       const notEscaped = pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x5c /* \ */
-      const notPrecededByDollar = pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x24
-      const notFollowedByDollar = pos + 1 >= max || state.src.charCodeAt(pos + 1) !== 0x24
+      const notPrecededByDollar = pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x24 /* $ */
+      const notFollowedByDollar = pos + 1 >= max || state.src.charCodeAt(pos + 1) !== 0x24 /* $ */
 
       if (hasContent && notEscaped && notPrecededByDollar && notFollowedByDollar) {
         foundClose = true
@@ -359,8 +362,8 @@ function markdownItMath(md: MarkdownExit, config: MathConfig = {}) {
  *
  * @example
  * ```ts
+ * import math from '@comark/plugin-katex'
  * import { parseMarkdown } from 'comark'
- * import math from 'comark/plugins/math'
  *
  * const result = await parseMarkdown('Inline $x^2$ and display $$E = mc^2$$', {
  *   plugins: [math()]

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@comark/html": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
     "beautiful-mermaid": "catalog:",
     "katex": "catalog:",
     "shiki": "catalog:"

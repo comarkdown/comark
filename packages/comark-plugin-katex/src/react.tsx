@@ -1,28 +1,5 @@
 import { Suspense, memo, use } from 'react'
-
-let katex: typeof import('katex').default | undefined
-let loading: Promise<unknown> | undefined
-
-function loadKatex(): Promise<unknown> {
-  loading ??= import('katex').then(
-    (module) => (katex = module.default),
-    (error) => {
-      loading = undefined
-      throw error
-    }
-  )
-  return loading
-}
-
-// HTML, `''` when KaTeX can't typeset the formula, or `undefined` before KaTeX loads.
-function typeset(tex: string, displayMode: boolean): string | undefined {
-  if (!katex) return undefined
-  try {
-    return katex.renderToString(tex, { throwOnError: true, displayMode })
-  } catch {
-    return ''
-  }
-}
+import { loadKatex, typesetMath } from './katex.ts'
 
 export interface MathProps {
   content: string
@@ -52,10 +29,10 @@ function waitForKatex(): Promise<boolean> {
 
 // Memoized because streaming re-renders every formula on each chunk.
 const Typeset = memo(function Typeset({ content, isInline }: { content: string; isInline: boolean }) {
-  let html = typeset(content, !isInline)
+  let html = typesetMath(content, !isInline)
   if (html === undefined) {
     use(waitForKatex())
-    html = typeset(content, !isInline)
+    html = typesetMath(content, !isInline)
   }
   if (!html)
     return (
@@ -86,6 +63,19 @@ function Source({ content, isInline }: { content: string; isInline: boolean }) {
   return isInline ? <span className="math inline">{content}</span> : <div className="math block">{content}</div>
 }
 
+/**
+ * React component for `math` nodes. Typesets with KaTeX, which loads on first use.
+ *
+ * @example
+ * ```tsx
+ * import { Markdown } from '@comark/react'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/react'
+ * import '@comark/plugin-katex/katex.css'
+ *
+ * <Markdown plugins={[math()]} components={{ math: Math }}>{content}</Markdown>
+ * ```
+ */
 export function Math({ content, className = '' }: MathProps) {
   const isInline = className.includes('inline')
 

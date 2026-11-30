@@ -1,28 +1,5 @@
 import { defineAsyncComponent, defineComponent, h, onMounted, onServerPrefetch, ref } from 'vue'
-
-let katex: typeof import('katex').default | undefined
-let loading: Promise<unknown> | undefined
-
-function loadKatex(): Promise<unknown> {
-  loading ??= import('katex').then(
-    (module) => (katex = module.default),
-    (error) => {
-      loading = undefined
-      throw error
-    }
-  )
-  return loading
-}
-
-// HTML, `''` when KaTeX can't typeset the formula, or `undefined` before KaTeX loads.
-function typeset(tex: string, displayMode: boolean): string | undefined {
-  if (!katex) return undefined
-  try {
-    return katex.renderToString(tex, { throwOnError: true, displayMode })
-  } catch {
-    return ''
-  }
-}
+import { getKatex, loadKatex, typesetMath } from './katex.ts'
 
 const Typeset = defineComponent({
   name: 'Math',
@@ -42,7 +19,7 @@ const Typeset = defineComponent({
   },
   setup(props) {
     // KaTeX failed to load earlier: retry, and typeset once it loads.
-    const loaded = ref(katex !== undefined)
+    const loaded = ref(getKatex() !== undefined)
     if (!loaded.value) {
       const retry = () =>
         loadKatex().then(
@@ -58,13 +35,30 @@ const Typeset = defineComponent({
       const isInline = props.class?.includes('inline')
       const tag = isInline ? 'span' : 'div'
       const className = isInline ? 'math inline' : 'math block'
-      const html = typeset(props.content, !isInline)
+      const html = typesetMath(props.content, !isInline)
       // Unfinished or invalid TeX, and TeX before KaTeX loads, stays readable as its source.
       return html ? h(tag, { class: className, innerHTML: html }) : h(tag, { class: className }, props.content)
     }
   },
 })
 
+/**
+ * Vue component for `math` nodes. Typesets with KaTeX, which loads on first use.
+ *
+ * @example
+ * ```vue
+ * <script setup lang="ts">
+ * import { Markdown } from '@comark/vue'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/vue'
+ * import '@comark/plugin-katex/katex.css'
+ * </script>
+ *
+ * <template>
+ *   <Markdown :plugins="[math()]" :components="{ math: Math }">{{ content }}</Markdown>
+ * </template>
+ * ```
+ */
 export const Math = defineAsyncComponent({
   loader: () =>
     loadKatex().then(

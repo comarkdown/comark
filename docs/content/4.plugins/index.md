@@ -6,7 +6,7 @@ navigation: false
 
 Comark has two compatible extension layers. Comark plugins can transform source text, tokens, the parsed document, or rendered output through typed lifecycle hooks. You can also reuse parser plugins written for markdown-it through markdown-exit, Comark's markdown-it-compatible parser.
 
-All built-in plugins ship in the core `comark` package. You install optional peer dependencies only for the plugins you use.
+All built-in plugins ship in the core `comark` package. Official plugins ship as their own packages, so the dependency they need arrives with them.
 
 ## Default plugins
 
@@ -74,7 +74,7 @@ const result = await parseMarkdown(content, {
 
 See the [`registerDefaultPlugins` and `plugins` options](/reference/parse#options) on the Parse API.
 
-## Plugins
+## Built-in plugins
 
 Register optional plugins through the `plugins` option.
 
@@ -111,10 +111,6 @@ Register optional plugins through the `plugins` option.
   Render JSON Render specs as UI components from `json-render` or `yaml-render` code blocks
   ::
 
-  ::card{icon="i-lucide-calculator" title="Mathematics" to="/plugins/built-in/math"}
-  Render inline and display LaTeX math formulas with KaTeX
-  ::
-
   ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/built-in/mermaid"}
   Render diagrams from `mermaid` code blocks
   ::
@@ -147,6 +143,16 @@ Register optional plugins through the `plugins` option.
   Build a nested table of contents from document headings
   ::
 
+::
+
+## Official plugins
+
+Official plugins live in their own `@comark/plugin-*` package, which declares the dependency it needs. Install the plugin package and its dependency comes with it.
+
+::card-group{cols="2"}
+  ::card{icon="i-lucide-calculator" title="Mathematics" to="/plugins/official/math"}
+  Render inline and display LaTeX math formulas with KaTeX
+  ::
 ::
 
 ## Guides

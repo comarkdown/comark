@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Math } from '../src/plugins/math'
+import { Math } from '@comark/plugin-katex/html'
 import { Mermaid } from '../src/plugins/mermaid'
 
 describe('@comark/html plugin fallback escaping', () => {

@@ -10,10 +10,10 @@
   },
   "dependencies": {
     "@comark/ansi": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
     "@xterm/addon-fit": "catalog:",
     "@xterm/xterm": "catalog:",
     "comark": "workspace:*",
-    "katex": "catalog:",
     "shiki": "catalog:"
   },
   "devDependencies": {

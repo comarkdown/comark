@@ -11,7 +11,7 @@ it('shows the TeX source and stops loading KaTeX after a failed load in StrictMo
     attempts++
     throw new Error('Failed to fetch dynamically imported module')
   })
-  const { Math } = await import('../src/plugins/math')
+  const { Math } = await import('@comark/plugin-katex/react')
   const container = document.createElement('div')
   const root = createRoot(container)
 

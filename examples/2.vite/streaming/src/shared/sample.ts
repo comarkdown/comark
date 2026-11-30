@@ -25,6 +25,14 @@ const stream = createStreamRenderer()
 const nodes = stream.render(doc.nodes, { streaming: true, effects: [fade(), caret()] })
 \`\`\`
 
+## Math
+
+Inline math streams too: $E = mc^2$. Display math stays open until its closer arrives:
+
+$$
+\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}
+$$
+
 1. Type anything in the editor on the left.
 2. Tune the chunk size and delay.
 3. Compare how each framework shows the same partial document.
