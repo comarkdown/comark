@@ -218,13 +218,22 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
  * ```
  */
 export const Footnote: ConditionalNodeHandler = {
+  // Only the shapes `post()` emits, so other nodes with these classes render as usual.
   match: (node) => {
-    return node[1].class === 'footnotes' || node[1].class === 'footnote-ref'
+    if (node[1].class === 'footnotes') {
+      return (
+        node[0] === 'section' && node.some((n) => Array.isArray(n) && n[0] === 'ol' && n[1]?.class === 'footnotes-list')
+      )
+    }
+    if (node[1].class === 'footnote-ref') {
+      const link = node[2]
+      return node[0] === 'sup' && Array.isArray(link) && link[0] === 'a' && String(link[1]?.id).startsWith('fnref-')
+    }
+    return false
   },
   handler: (node) => {
     if (node[1].class === 'footnotes') {
       const ol = node.find((n) => Array.isArray(n) && n[0] === 'ol') as ElementNode
-      if (!ol) return ''
       let result = ''
       for (let i = 2; i < ol.length; i++) {
         const key = String(((ol[i] as ElementNode)[1] as ElementNodeAttributes)?.id)?.replace('fn-', '')

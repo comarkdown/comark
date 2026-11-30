@@ -281,6 +281,16 @@ describe('footnotes plugin', () => {
 })
 
 describe('footnotes stringify', () => {
+  it.each([
+    'A <span class="footnote-ref">ordinary text</span> B',
+    'A [ordinary text]{.footnote-ref} B',
+    '::section{.footnotes}\nhi\n::',
+    '::section{.footnotes}\n1. item\n::',
+  ])('should leave non-footnote nodes with footnote classes unchanged: %s', async (md) => {
+    const doc = await parseMarkdown(md)
+    expect(await renderMarkdown(doc, { components: { footnotes: Footnote } })).toBe(await renderMarkdown(doc))
+  })
+
   it('should render footnotes back to markdown syntax', async () => {
     const md = `Hello world[^1]
 
