@@ -54,7 +54,13 @@ export async function li(node: ElementNode, state: State) {
       }
 
       if (loose && (tag === 'ul' || tag === 'ol')) {
-        result = result.trimEnd() + '\n\n'
+        // The list handler opens with its own line breaks, so trim them to keep a single blank line.
+        let list = await state.one(child, state, node)
+        let from = 0
+        while (list.charCodeAt(from) === 10) from++
+        list = list.slice(from)
+        result = result.trimEnd() + '\n\n' + list
+        continue
       }
 
       if (result && (tag === 'p' || (tag === null && !hasInlineContent))) {

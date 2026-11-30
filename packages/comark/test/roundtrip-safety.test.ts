@@ -165,6 +165,11 @@ describe('lists, emphasis and headings', () => {
     ['adjacent bullet lists', '- a\n- b\n\n+ c\n\n* d\n'],
     ['adjacent ordered lists', '1. a\n\n1) b\n'],
     ['adjacent nested lists', '- a\n  - b\n\n  * c\n'],
+    ['text after a code block in a tight list item', '- before\n  ~~~\n  code\n  ~~~\n  after\n'],
+    [
+      'a component after a code block in a tight list item',
+      '- intro\n  ~~~\n  code\n  ~~~\n  ::box\n  # Title\n  ::\n',
+    ],
     ['a list nested under item 10', '10. ten\n    - nested\n'],
     [
       'a list nested under the tenth item',
@@ -180,6 +185,14 @@ describe('lists, emphasis and headings', () => {
   ])('keeps %s', async (_, md) => {
     const { t1, t2 } = await roundTrip(md)
     expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['- a\n\n  - b\n', '- a\n\n  - b'],
+    ['- a\n\n  3. b\n', '- a\n\n  3. b'],
+  ])('keeps one blank line before the nested list in %j', async (md, expected) => {
+    const { rendered } = await roundTrip(md)
+    expect(rendered).toBe(expected)
   })
 
   it('keeps adjacent lists apart when a transformNode hook copies them', async () => {

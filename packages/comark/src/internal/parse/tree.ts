@@ -60,24 +60,30 @@ function makeHtmlAttrs(attrs: Record<string, unknown>, block: boolean): Record<s
   }
 }
 
-/**
- * Tokens a tight list item paragraph may sit next to and still drop its `<p>`, as CommonMark renders it.
- * Next to a component or raw HTML the `<p>` stays: without it, `renderMarkdown` reads a sibling component as inline.
- */
+/** Blocks that may follow a tight list item's leading paragraph without keeping its `<p>`. */
 const tightSiblings = new Set([
-  'list_item_open',
-  'list_item_close',
   'bullet_list_open',
-  'bullet_list_close',
   'ordered_list_open',
-  'ordered_list_close',
   'fence',
   'code_block',
   'blockquote_open',
-  'blockquote_close',
   'table_open',
-  'table_close',
 ])
+
+/**
+ * Whether the hidden paragraph opening a list item can drop its `<p>`, as CommonMark renders it.
+ * Every later block in the item must be in {@link tightSiblings}: `renderMarkdown` reads a component next to item text as inline, and text after a block would lose its indentation.
+ */
+function isTightLeadParagraph(tokens: Token[], start: number, next: number): boolean {
+  if (tokens[start - 1]?.type !== 'list_item_open') return false
+  const level = tokens[start].level
+  for (let i = next; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.level < level) return true
+    if (token.level === level && token.nesting !== -1 && !tightSiblings.has(token.type)) return false
+  }
+  return true
+}
 
 function appendNodes(target: Node[], items: readonly Node[]): void {
   for (let i = 0; i < items.length; i++) target.push(items[i])
@@ -583,9 +589,8 @@ const processors: Record<string, Processor> = {
     } else if (
       tokens[start].hidden &&
       state.autoUnwrap &&
-      tightSiblings.has(tokens[start - 1]?.type as string) &&
-      tightSiblings.has((tokens[nextIndex]?.type as string) ?? 'list_item_close') &&
-      Object.keys((result.node as ElementNode)[1]).length === 0
+      Object.keys((result.node as ElementNode)[1]).length === 0 &&
+      isTightLeadParagraph(tokens, start, nextIndex)
     ) {
       ;(result.node as ElementNode)[0] = 'fragment'
     }
