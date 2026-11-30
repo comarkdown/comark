@@ -1,9 +1,24 @@
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-08-10',
 
   // Develop against a local checkout of the layer:
   // COMARK_DOCS_LAYER=../../comark-docs pnpm dev
   extends: [process.env.COMARK_DOCS_LAYER || 'comark-docs'],
+
+  // The pinned comark-docs layer still imports the Mermaid and Rangi plugins from
+  // the removed `comark/plugins/*` and `@comark/vue/plugins/mermaid` entries.
+  // Point them at the plugin packages until the layer imports them directly.
+  alias: {
+    'comark/plugins/mermaid': fileURLToPath(
+      new URL('../packages/comark-plugin-beautiful-mermaid/src/index.ts', import.meta.url)
+    ),
+    'comark/plugins/rangi': fileURLToPath(new URL('../packages/comark-plugin-rangi/src/index.ts', import.meta.url)),
+    '@comark/vue/plugins/mermaid': fileURLToPath(
+      new URL('../packages/comark-plugin-beautiful-mermaid/src/vue.ts', import.meta.url)
+    ),
+  },
 
   modules: ['@vercel/analytics', '@vercel/speed-insights'],
 
