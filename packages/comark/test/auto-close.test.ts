@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { autoCloseMarkdown } from '../src/auto-close'
 import { parseMarkdown } from '../src/index'
+import type { MarkdownDocument } from '../src/types'
+import { textContent } from '../src/utils'
 
 const inlines = `
 _test → _test_
@@ -683,6 +685,89 @@ describe('link', () => {
     const input = '[`foo'
     const expected = '[`foo](comark:incomplete-link)'
     expect(autoCloseMarkdown(input)).toBe(expected)
+  })
+})
+
+describe('link destination', () => {
+  const WIKI = 'https://en.wikipedia.org/wiki/Pi_(constant)'
+
+  /** Text the reader sees, so raw link syntax shows up as text. */
+  const visibleText = (nodes: MarkdownDocument['nodes']): string => textContent(['comark-test', {}, ...nodes])
+
+  it('keeps the link open while the destination has balanced parentheses', () => {
+    expect(autoCloseMarkdown(`See [Pi](${WIKI}`)).toBe('See [Pi](comark:incomplete-link)')
+    expect(autoCloseMarkdown(`See [Pi](${WIKI})`)).toBe(`See [Pi](${WIKI})`)
+    expect(autoCloseMarkdown('[a](http://x.com/a_(b_(c))')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com/a_(b_(c)))')).toBe('[a](http://x.com/a_(b_(c)))')
+  })
+
+  it('does not end the link at an escaped parenthesis', () => {
+    expect(autoCloseMarkdown('[a](http://x.com/a\\)')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com/a\\))')).toBe('[a](http://x.com/a\\))')
+  })
+
+  it('does not end an angle destination at a parenthesis inside it', () => {
+    expect(autoCloseMarkdown('[a](<http://x.com/a)b')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](<http://x.com/a)b>')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](<http://x.com/a)b>)')).toBe('[a](<http://x.com/a)b>)')
+  })
+
+  it('waits for the closing parenthesis after a title', () => {
+    expect(autoCloseMarkdown('[a](http://x.com "the (old) one"')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com "the (old) one")')).toBe('[a](http://x.com "the (old) one")')
+    expect(autoCloseMarkdown("[a](http://x.com 'the old one'")).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown("[a](http://x.com 'the old one')")).toBe("[a](http://x.com 'the old one')")
+    expect(autoCloseMarkdown('[a](http://x.com (the old one)')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com (the old one))')).toBe('[a](http://x.com (the old one))')
+  })
+
+  it('allows whitespace between the parts, but not a blank line', () => {
+    expect(autoCloseMarkdown('[a]( http://x.com )')).toBe('[a]( http://x.com )')
+    expect(autoCloseMarkdown('[a](http://x.com\n"title")')).toBe('[a](http://x.com\n"title")')
+    expect(autoCloseMarkdown('[a](http://x.com\n\n"title")')).toBe('[a](http://x.com\n\n"title")')
+  })
+
+  it('scans a destination longer than any normal link, like a data URI', () => {
+    // A data URI is one very long destination; the scan budget is per document,
+    // not per link, so it still reads to the closing `)`.
+    const uri = 'data:image/png;base64,' + 'iVBORw0KGgoAAAANSUhEUg'.repeat(200)
+    const complete = `Text ![img](${uri}) after.`
+    expect(autoCloseMarkdown(complete)).toBe(complete)
+    expect(autoCloseMarkdown(`Text ![img](${uri}`, { dropTrailingOpeners: true })).toBe(
+      'Text ![img](comark:incomplete-image)'
+    )
+    expect(autoCloseMarkdown(`Text [a](${uri}`)).toBe('Text [a](comark:incomplete-link)')
+  })
+
+  it('leaves a flood of unclosed destinations as prose instead of rescanning it', () => {
+    // One heal scans at most `LINK_SCAN_PASSES` documents worth of destinations,
+    // so text that is nothing but `](` stays linear and is left alone.
+    const flood = '[a](b_('.repeat(2000)
+    expect(autoCloseMarkdown(flood)).toBe(flood)
+  })
+
+  it('is idempotent and drops just the label in text-only mode', () => {
+    const healed = autoCloseMarkdown(`See [Pi](${WIKI}`)
+    expect(autoCloseMarkdown(healed)).toBe(healed)
+    expect(autoCloseMarkdown(`See [Pi](${WIKI}`, { linkMode: 'text-only' })).toBe('See Pi')
+    expect(autoCloseMarkdown('[a](http://x.com "the old one"', { linkMode: 'text-only' })).toBe('a')
+  })
+
+  it('never shows raw link syntax while a link streams in', async () => {
+    const documents = [
+      `Pi is about 3.14 ([source](${WIKI})).`,
+      'Read [the guide](https://example.com/docs_(v2)/intro) first.',
+      '[a](http://x.com/a_(b_(c))) and [b](<http://y.com/x)y>) done',
+      '[a](http://x.com (the old one)) and [c](http://x.com/t "the (old) one") ok',
+    ]
+    for (const doc of documents) {
+      for (let end = 1; end <= doc.length; end++) {
+        const prefix = doc.slice(0, end)
+        const closed = autoCloseMarkdown(prefix, { dropTrailingOpeners: true })
+        const text = visibleText((await parseMarkdown(closed, { autoClose: false })).nodes)
+        expect(text, prefix).not.toContain('](')
+      }
+    }
   })
 })
 describe('attributes scope', () => {

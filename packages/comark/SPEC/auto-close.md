@@ -1067,6 +1067,97 @@ An empty label stays literal (SPEC principle 5 — nothing to wrap):
 
 ---
 
+## Link destinations with parentheses, angles and titles
+
+A `)` does not end a link early: a bare destination may hold balanced or
+backslash-escaped parentheses, a `<...>` destination ends at `>`, and an
+optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
+
+```diff
+- Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)
++ Visit [Pi](auto-close:incomplete-link)
+```
+
+```diff
+- Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)) for the value.
++ Visit [Pi](https://en.wikipedia.org/wiki/Pi_(constant)) for the value.
+```
+
+```diff
+- [a](http://x.com/a_(b_(c))
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com/a_(b_(c)))
++ [a](http://x.com/a_(b_(c)))
+```
+
+```diff
+- [a](http://x.com/a\)
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com/a\))
++ [a](http://x.com/a\))
+```
+
+```diff
+- [a](<http://x.com/a)b>)
++ [a](<http://x.com/a)b>)
+```
+
+```diff
+- [a](<http://x.com/a)b>
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com "the old one"
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com "the old one") ok
++ [a](http://x.com "the old one") ok
+```
+
+```diff
+- [a](http://x.com (the old one)
++ [a](auto-close:incomplete-link)
+```
+
+```diff
+- [a](http://x.com (the old one)) ok
++ [a](http://x.com (the old one)) ok
+```
+
+Whitespace may surround the parts (one line ending at most), and a destination
+that does not end at `)` is prose, as before:
+
+```diff
+- [a]( http://x.com ) ok
++ [a]( http://x.com ) ok
+```
+
+```diff
+- [a](http://x.com\n"title") ok
++ [a](http://x.com\n"title") ok
+```
+
+```diff
+- [a](see the docs here
++ [a](see the docs here
+```
+
+```diff opts="linkMode: 'text-only'"
+- See [Pi](https://en.wikipedia.org/wiki/Pi_(constant)
++ See Pi
+```
+
+---
+
 ## Links (text-only mode)
 
 ```diff opts="linkMode: 'text-only'"

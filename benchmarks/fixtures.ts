@@ -286,6 +286,28 @@ export function toStreamChunks(markdown: string, count: number): string[] {
   return chunks
 }
 
+/**
+ * A chat answer whose links carry what the inline-link scanner must read past:
+ * balanced parentheses in the destination, `<...>` destinations, and titles.
+ * Every `](` here costs a destination scan, so a super-linear scan shows up.
+ */
+export const linkSyntaxMarkdown = `# Sources
+
+Pi is about 3.14 ([Wikipedia](https://en.wikipedia.org/wiki/Pi_(constant))), and the
+[guide](https://example.com/docs_(v2)/intro) covers the same ground.
+
+See [the spec](https://spec.commonmark.org/0.31.2/#links "CommonMark 0.31.2") and
+[a note](<https://example.com/a_(b)> "with a title") for the rest.
+
+![plot](https://example.com/img_(1).png) shows the curve.
+
+${Array.from(
+  { length: 12 },
+  (_, i) =>
+    `Step ${i + 1} links to [module ${i + 1}](https://example.com/mod_${i}(v2)/index) and [its notes](https://example.com/notes/${i} "Notes ${i + 1}").`
+).join('\n\n')}
+`
+
 /** Markdown exercising the optional (non-default) plugins. */
 export const pluginMarkdown = `${mediumMarkdown}
 ## Extras :rocket: :tada:
