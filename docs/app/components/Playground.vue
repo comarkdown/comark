@@ -7,7 +7,7 @@ import binding from '@comark/vue/plugins/binding'
 import emoji from '@comark/vue/plugins/emoji'
 import mermaid from '@comark/vue/plugins/mermaid'
 import jsonRender from '@comark/vue/plugins/json-render'
-import footnotes from '@comark/vue/plugins/footnotes'
+import footnotes, { Footnote } from '@comark/vue/plugins/footnotes'
 import punctuation from '@comark/vue/plugins/punctuation'
 import breaks from '@comark/vue/plugins/breaks'
 import titleDescription from '@comark/vue/plugins/title-description'
@@ -391,7 +391,9 @@ function resetComark(): void {
 const formattedOutput = ref<string>('')
 
 watchEffect(async () => {
-  formattedOutput.value = document.value ? await renderMarkdown(document.value as any) : ''
+  formattedOutput.value = document.value
+    ? await renderMarkdown(document.value as any, { components: { footnotes: Footnote } })
+    : ''
 })
 
 const formattedOutputModel = computed({
