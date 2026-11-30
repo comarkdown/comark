@@ -47,8 +47,7 @@ console.log(greeting)
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -91,14 +90,13 @@ console.log(greeting)
               "style": "color:#9ECBFF"
             },
             " \"Hello, World!\""
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -131,8 +129,8 @@ console.log(greeting)
 ## HTML
 
 ```html
-<pre data-language="typescript" data-filename="filename" data-highlights="[1,2]" data-meta="some meta" class="shiki shiki-themes github-dark dark:github-dark" style="background-color:#24292e;color:#e1e4e8"><code class="language-typescript"><span class="line highlight" style="display: inline-block"><span style="color:#F97583">const</span><span style="color:#79B8FF"> greeting</span><span style="color:#F97583">:</span><span style="color:#79B8FF"> string</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "Hello, World!"</span></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#E1E4E8">console.</span><span style="color:#B392F0">log</span><span style="color:#E1E4E8">(greeting)</span></span></code></pre>
+<pre data-language="typescript" data-filename="filename" data-highlights="[1,2]" data-meta="some meta" class="shiki shiki-themes github-dark dark:github-dark" style="background-color:#24292e;color:#e1e4e8"><code class="language-typescript"><span class="line highlight"><span style="color:#F97583">const</span><span style="color:#79B8FF"> greeting</span><span style="color:#F97583">:</span><span style="color:#79B8FF"> string</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "Hello, World!"</span>
+</span><span class="line highlight"><span style="color:#E1E4E8">console.</span><span style="color:#B392F0">log</span><span style="color:#E1E4E8">(greeting)</span></span></code></pre>
 ```
 
 ## Markdown

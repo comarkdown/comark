@@ -199,16 +199,11 @@ function createHighlighter(options: PierreHighlightsOptions): (tree: MarkdownDoc
     codeNode[1] = codeEl[1]
     for (let i = 0; i < lines.length; i++) {
       const highlighted = highlights !== null && highlights.has(i + 1)
-      // TODO: (enforcing default style) once we unify all ecosystem styles we can remove `style`
-      const line: ElementNode = [
-        'span',
-        highlighted
-          ? { class: 'line highlight', style: 'display: inline-block' }
-          : { class: 'line', style: 'display: inline' },
-      ]
+      const line: ElementNode = ['span', { class: highlighted ? 'line highlight' : 'line' }]
       appendSpans(line, lines[i])
+      // The newline lives inside its line, so `.line { display: block }` neither doubles nor drops line breaks.
+      if (i < lines.length - 1) line.push('\n')
       codeNode.push(line)
-      if (i < lines.length - 1) codeNode.push('\n')
     }
     return ['pre', preAttrs, codeNode]
   }

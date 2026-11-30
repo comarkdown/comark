@@ -274,12 +274,12 @@ function buildCodeChildren(lines: Node[][], highlights: number[] | undefined, wr
       // eslint-disable-next-line unicorn/no-new-array -- pre-allocated for perf
       const lineEl = new Array(lineNodes.length + 2) as ElementNode
       lineEl[0] = 'span'
-      lineEl[1] = {
-        class: className,
-        style: isHighlighted ? 'display: inline-block' : 'display: inline',
-      }
+      lineEl[1] = { class: className }
       for (let j = 0; j < lineNodes.length; j++) lineEl[j + 2] = lineNodes[j]
+      // The newline lives inside its line, so `.line { display: block }` neither doubles nor drops line breaks.
+      if (i < lines.length - 1) lineEl.push('\n')
       children.push(lineEl)
+      continue
     } else if (lineNodes.length === 0) {
       // empty
     } else if (lineNodes.length === 1) {

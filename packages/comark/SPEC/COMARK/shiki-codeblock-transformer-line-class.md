@@ -41,8 +41,7 @@ const b = 2
         [
           "span",
           {
-            "class": "line added",
-            "style": "display: inline"
+            "class": "line added"
           },
           [
             "span",
@@ -71,14 +70,13 @@ const b = 2
               "style": "color:#79B8FF"
             },
             " 1"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -118,8 +116,8 @@ const b = 2
 ## HTML
 
 ```html
-<pre data-language="ts" class="shiki shiki-themes github-dark dark:github-dark"><code class="language-ts"><span class="line added" style="display: inline"><span style="color:#F97583">const</span><span style="color:#79B8FF"> a</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 1</span></span>
-<span class="line" style="display: inline"><span style="color:#F97583">const</span><span style="color:#79B8FF"> b</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 2</span></span></code></pre>
+<pre data-language="ts" class="shiki shiki-themes github-dark dark:github-dark"><code class="language-ts"><span class="line added"><span style="color:#F97583">const</span><span style="color:#79B8FF"> a</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 1</span>
+</span><span class="line"><span style="color:#F97583">const</span><span style="color:#79B8FF"> b</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 2</span></span></code></pre>
 ```
 
 ## Markdown

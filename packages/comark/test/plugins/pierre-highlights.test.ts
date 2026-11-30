@@ -81,9 +81,18 @@ describe('pierre-highlights plugin', () => {
   })
 
   it('marks the lines selected in the fence info', async () => {
-    const tree = await parseMarkdown('```js {2}\na\nb\nc\n```', { plugins: [pierreHighlights()] })
-    const lines = (find(tree.nodes, 'pre')![2] as ElementNode).filter((child) => Array.isArray(child)) as ElementNode[]
-    expect(lines.map((line) => line[1].class)).toEqual(['line', 'line highlight', 'line'])
+    const tree = await parseMarkdown('```js {2-3}\na\n\nc\n```', { plugins: [pierreHighlights()] })
+    const code = find(tree.nodes, 'pre')![2] as ElementNode
+    const lines = code.slice(2) as ElementNode[]
+    // Newlines live inside lines and display is left to CSS, so `.line { display: block }` can span the row.
+    expect(lines.map((line) => line[1])).toEqual([
+      { class: 'line' },
+      { class: 'line highlight' },
+      { class: 'line highlight' },
+    ])
+    expect(lines[1].slice(2)).toEqual(['\n'])
+    expect(lines.map((line) => line.at(-1) === '\n')).toEqual([true, true, false])
+    expect(textOf(code)).toBe('a\n\nc')
   })
 
   it('keeps an unknown language as plain text under the highlighter class', async () => {

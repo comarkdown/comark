@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import type { MarkdownDocument } from '../../src/types'
+import { afterEach, describe, expect, it } from 'vitest'
+import { parseMarkdown } from '../../src/index'
+import type { ElementNode, MarkdownDocument } from '../../src/types'
 import { renderMarkdown } from '../../src/render'
+import shiki, { resetHighlighter } from '../../src/plugins/shiki'
+import { textContent } from '../../src/utils'
+
+afterEach(resetHighlighter)
 
 describe('shiki code block round-trip', () => {
   // The highlight plugin's injected attrs have no markdown form, so a
@@ -47,4 +52,32 @@ describe('shiki code block round-trip', () => {
     expect(md).not.toContain('::pre')
     expect(md).toContain('```bash\nnpx install\n```')
   })
+})
+
+describe('shiki line layout', () => {
+  // Each line carries its own newline and no inline `display`, so site CSS such as `.line { display: block }` can
+  // stretch a highlighted line across the row without doubling line breaks.
+  for (const [name, transformers] of [
+    ['token fast path', undefined],
+    ['transformer path', [{ name: 'noop' }]],
+  ] as const) {
+    it(`keeps newlines inside lines and leaves display to CSS (${name})`, async () => {
+      const document = await parseMarkdown('```js {2-3}\nconst a = 1\nconst b = 2\n\nconst d = 4\n```', {
+        plugins: [shiki({ transformers: transformers as any })],
+      })
+      const code = (document.nodes[0] as ElementNode)[2] as ElementNode
+      const lines = code.slice(2) as ElementNode[]
+
+      expect(lines.every((line) => Array.isArray(line))).toBe(true)
+      expect(lines.map((line) => line[1])).toEqual([
+        { class: 'line' },
+        { class: 'line highlight' },
+        { class: 'line highlight' },
+        { class: 'line' },
+      ])
+      expect(lines.map((line) => line.at(-1) === '\n')).toEqual([true, true, true, false])
+      expect(lines[2].slice(2)).toEqual(['\n'])
+      expect(textContent(code)).toBe('const a = 1\nconst b = 2\n\nconst d = 4')
+    })
+  }
 })
