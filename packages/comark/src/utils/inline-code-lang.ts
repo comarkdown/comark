@@ -4,7 +4,8 @@ import type { ElementNodeAttributes } from 'comark'
  * Fragment languages: a name authors write in `{lang="..."}` mapped onto a real
  * grammar plus source that seeds the grammar state and is then discarded.
  * Named after the `@nuxtjs/mdc` conventions so `ts-type` and `vue-html` keep
- * working for sites migrating off it. Shared by the Shiki and rangi plugins.
+ * working for sites migrating off it. Shared by the highlight plugin packages
+ * (`@comark/plugin-shiki`, `@comark/plugin-rangi`, `@comark/plugin-pierre-highlights`).
  */
 export const GRAMMAR_CONTEXTS = new Map<string, { lang: string; grammarContextCode: string }>([
   ['ts-type', { lang: 'typescript', grammarContextCode: 'let a:' }],

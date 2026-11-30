@@ -70,16 +70,19 @@ describe('package bundle size', { timeout: 60_000 }, () => {
 
     expect(report).toMatchInlineSnapshot(`
       {
-        "@comark/angular": "74.5k (59 files)",
-        "@comark/ansi": "40.1k (105 files)",
-        "@comark/html": "15.0k (65 files)",
-        "@comark/nuxt": "10.9k (65 files)",
+        "@comark/angular": "71.9k (45 files)",
+        "@comark/ansi": "38.7k (91 files)",
+        "@comark/html": "13.5k (51 files)",
+        "@comark/nuxt": "9.5k (51 files)",
         "@comark/plugin-beautiful-mermaid": "40.5k (20 files)",
         "@comark/plugin-katex": "41.1k (23 files)",
-        "@comark/react": "42.5k (79 files)",
-        "@comark/svelte": "45.4k (87 files)",
-        "@comark/vue": "54.4k (83 files)",
-        "comark": "494k (173 files)",
+        "@comark/plugin-pierre-highlights": "15.1k (4 files)",
+        "@comark/plugin-rangi": "29.1k (6 files)",
+        "@comark/plugin-shiki": "65.7k (10 files)",
+        "@comark/react": "41.0k (65 files)",
+        "@comark/svelte": "43.8k (73 files)",
+        "@comark/vue": "53.0k (69 files)",
+        "comark": "409k (157 files)",
       }
     `)
   })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { parseMarkdown } from 'comark'
-import shiki from '@comark/vue/plugins/shiki'
-import rangi from '@comark/vue/plugins/rangi'
+import shiki from '@comark/plugin-shiki'
+import rangi from '@comark/plugin-rangi'
 import math from '@comark/plugin-katex'
 import binding from '@comark/vue/plugins/binding'
 import emoji from '@comark/vue/plugins/emoji'
@@ -131,7 +131,7 @@ const pluginDefs = [
     factory: (): ComarkPlugin => ({
       name: 'pierre-highlights',
       async post(state) {
-        const { pierreHighlightsCodeBlocks } = await import('@comark/vue/plugins/pierre-highlights')
+        const { pierreHighlightsCodeBlocks } = await import('@comark/plugin-pierre-highlights')
         state.tree = pierreHighlightsCodeBlocks(state.tree)
       },
     }),

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { codeToTokens } from 'shiki/core'
-import { createMarkdownParser } from '../../src/index'
-import highlight from '../../src/plugins/highlight'
-import type { ElementNode } from '../../src/types'
+import { createMarkdownParser } from 'comark'
+import shiki from '../src/index.ts'
+import type { ElementNode } from 'comark'
 
 vi.mock('shiki/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shiki/core')>()
@@ -11,7 +11,7 @@ vi.mock('shiki/core', async (importOriginal) => {
 
 describe('shiki while streaming', () => {
   it('tokenizes an unchanged fence once while later content streams, without sharing output nodes', async () => {
-    const parse = createMarkdownParser({ plugins: [highlight()] })
+    const parse = createMarkdownParser({ plugins: [shiki()] })
     const source = (tail: string) => `\`\`\`ts\nconst a = 1\n\`\`\`\n\n${tail}`
     const before = vi.mocked(codeToTokens).mock.calls.length
     const first = await parse(source('a'), { streaming: true })

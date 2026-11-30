@@ -8,12 +8,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
     "@nuxt/ui": "catalog:",
     "@shikijs/themes": "catalog:",
     "@vueuse/core": "catalog:",
     "comark": "workspace:*",
-    "shiki": "catalog:",
     "tailwindcss": "catalog:",
     "vue": "catalog:"
   },

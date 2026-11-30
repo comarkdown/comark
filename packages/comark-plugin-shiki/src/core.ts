@@ -1,22 +1,21 @@
 import type { MarkdownDocument } from 'comark'
 import type { ComarkPlugin } from 'comark'
 import type { ShikiPrimitive } from 'shiki'
-import type { ShikiCoreOptions } from '../../internal/shiki.ts'
+import type { ShikiCoreOptions } from './internal/shiki.ts'
 import {
   createShikiPlugin,
   getHighlighter as getCoreHighlighter,
   highlightCodeBlocks as highlightCoreCodeBlocks,
-} from '../../internal/shiki.ts'
+} from './internal/shiki.ts'
 
 export type {
   CodeBlockAttributes,
-  HighlightOptions,
   ShikiCoreOptions,
   ShikiLanguageLoader,
   ShikiOptions,
   ShikiThemeLoader,
-} from '../../internal/shiki.ts'
-export { resetHighlighter } from '../../internal/shiki.ts'
+} from './internal/shiki.ts'
+export { resetHighlighter } from './internal/shiki.ts'
 export { comarkLanguage, comarkLanguages } from './language-comark.ts'
 
 const shiki = createShikiPlugin<ShikiCoreOptions>()

@@ -183,7 +183,7 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
 #code-0
   ```ts [highlight.ts]
   import { parseMarkdown } from 'comark'
-  import shiki from 'comark/plugins/shiki'
+  import shiki from '@comark/plugin-shiki'
   import githubDark from '@shikijs/themes/github-dark'
   import githubLight from '@shikijs/themes/github-light'
 

@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { describe, expect, it } from 'vitest'
 import type { ThemedToken } from 'shiki'
-import { comarkLanguages } from '../../src/plugins/shiki/language-comark'
+import { comarkLanguages } from '../src/language-comark.ts'
 
 const samples = [
   'Bundle :delta{from=412 to=388 unit="kB" better="lower"}, score :delta{from=91 to=88 better="higher"}',

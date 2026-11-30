@@ -1,13 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { codeToTokens } from '@pierre/highlights'
 import githubDark from '@pierre/highlights/themes/github-dark'
-import { createMarkdownParser, parseMarkdown } from '../../src/index'
-import { renderMarkdown } from '../../src/render'
-import pierreHighlights, {
-  pierreHighlightsCodeBlocks,
-  resolvePierreHighlightsLanguage,
-} from '../../src/plugins/pierre-highlights'
-import type { ElementNode, Node } from '../../src/types'
+import { createMarkdownParser, parseMarkdown } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import pierreHighlights, { pierreHighlightsCodeBlocks, resolvePierreHighlightsLanguage } from '../src/index.ts'
+import type { ElementNode, Node } from 'comark'
 
 vi.mock('@pierre/highlights', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@pierre/highlights')>()

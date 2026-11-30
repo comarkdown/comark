@@ -2,7 +2,7 @@ export const content = `# Rangi Highlight Examples
 
 The \`rangi\` plugin provides lightweight syntax highlighting using [rangi](https://github.com/pi0/rangi) — tiny, zero-dependency, fully synchronous, with built-in light/dark themes.
 
-Prefer this when bundle size and cold-start matter. For transformers or Twoslash, use the [Shiki plugin](https://comark.dev/plugins/built-in/shiki) instead.
+Prefer this when bundle size and cold-start matter. For transformers or Twoslash, use the [Shiki plugin](https://comark.dev/plugins/official/shiki) instead.
 
 ## JavaScript
 
@@ -188,8 +188,8 @@ done
 +++ b/src/index.ts
 @@ -1,5 +1,6 @@
  import { parseMarkdown } from 'comark'
--import shiki from 'comark/plugins/shiki'
-+import rangi from 'comark/plugins/rangi'
+-import shiki from '@comark/plugin-shiki'
++import rangi from '@comark/plugin-rangi'
 
  const result = await parseMarkdown(content, {
 -  plugins: [shiki()]

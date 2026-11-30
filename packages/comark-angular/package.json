@@ -64,12 +64,6 @@
   },
   "peerDependencies": {
     "@angular/common": ">=21.0.0 <23.0.0",
-    "@angular/core": ">=21.0.0 <23.0.0",
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    }
+    "@angular/core": ">=21.0.0 <23.0.0"
   }
 }

@@ -10,7 +10,7 @@ This example builds a split-pane live Markdown editor in Vite using `@comark/htm
 
 ```ts
 import { createHtmlRenderer } from '@comark/html'
-import shiki from '@comark/html/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import math from '@comark/plugin-katex'
 import { Math } from '@comark/plugin-katex/html'
 import mermaid from '@comark/plugin-beautiful-mermaid'

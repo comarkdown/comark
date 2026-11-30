@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import javascript from 'shiki/dist/langs/javascript.mjs'
 import githubDark from 'shiki/dist/themes/github-dark.mjs'
 import githubLight from 'shiki/dist/themes/github-light.mjs'
-import { parseMarkdown } from '../../src/index'
-import type { ElementNode } from '../../src/types'
-import shiki, { resetHighlighter } from '../../src/plugins/shiki/core'
+import { parseMarkdown } from 'comark'
+import type { ElementNode } from 'comark'
+import shiki, { resetHighlighter } from '../src/core.ts'
 
 afterEach(resetHighlighter)
 

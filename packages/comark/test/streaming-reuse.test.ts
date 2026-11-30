@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createMarkdownParser } from '../src/index'
+import shiki from '../../comark-plugin-shiki/src/index.ts'
 import breaks from '../src/plugins/breaks'
 import externalLinks from '../src/plugins/external-links'
 import headingLinks from '../src/plugins/heading-links'
-import highlight from '../src/plugins/highlight'
 import jsonRender from '../src/plugins/json-render'
 import security from '../src/plugins/security'
 import { extractReusableNodes } from '../src/internal/parse/utils'
@@ -201,7 +201,7 @@ describe('security plugin with reused streaming nodes', () => {
     })
 
     const parse = createMarkdownParser({
-      plugins: [highlight(), headingLinks(), externalLinks({ target: '_blank' }), breaks(), jsonRender()],
+      plugins: [shiki(), headingLinks(), externalLinks({ target: '_blank' }), breaks(), jsonRender()],
     })
 
     const first = [

@@ -55,13 +55,5 @@
     "@comark/plugin-beautiful-mermaid": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
     "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    }
   }
 }

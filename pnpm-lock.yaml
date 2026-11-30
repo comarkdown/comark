@@ -511,6 +511,15 @@ importers:
       '@comark/html':
         specifier: workspace:*
         version: link:packages/comark-html
+      '@comark/plugin-pierre-highlights':
+        specifier: workspace:*
+        version: link:packages/comark-plugin-pierre-highlights
+      '@comark/plugin-rangi':
+        specifier: workspace:*
+        version: link:packages/comark-plugin-rangi
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:packages/comark-plugin-shiki
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -589,6 +598,15 @@ importers:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../packages/comark-plugin-katex
+      '@comark/plugin-pierre-highlights':
+        specifier: workspace:*
+        version: link:../packages/comark-plugin-pierre-highlights
+      '@comark/plugin-rangi':
+        specifier: workspace:*
+        version: link:../packages/comark-plugin-rangi
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../packages/comark-vue
@@ -656,6 +674,9 @@ importers:
       '@astrojs/react':
         specifier: 'catalog:'
         version: 7.1.9(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/react':
         specifier: workspace:*
         version: link:../../../packages/comark-react
@@ -677,9 +698,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -693,6 +711,9 @@ importers:
 
   examples/1.frameworks/nextjs:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/react':
         specifier: workspace:*
         version: link:../../../packages/comark-react
@@ -708,9 +729,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@tailwindcss/postcss':
         specifier: 'catalog:'
@@ -730,18 +748,21 @@ importers:
 
   examples/1.frameworks/nuxt:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
       '@nuxt/ui':
         specifier: 'catalog:'
         version: 4.12.2(b808bb2ef62b73161d326ec147bd26dc)
+      '@shikijs/langs':
+        specifier: 'catalog:'
+        version: 4.6.0
       nuxt:
         specifier: 'catalog:'
         version: 4.6.4(4c7fc80ed341bae20046b1e202abb8de)
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -807,6 +828,9 @@ importers:
       '@comark/angular':
         specifier: workspace:*
         version: link:../../../packages/comark-angular/dist
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@shikijs/langs':
         specifier: 'catalog:'
         version: 4.6.0
@@ -816,9 +840,6 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       tslib:
         specifier: 'catalog:'
         version: 2.9.1
@@ -859,6 +880,9 @@ importers:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../../../packages/comark-plugin-katex
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@xterm/addon-fit':
         specifier: 'catalog:'
         version: 0.11.0
@@ -868,9 +892,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../../../packages/comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -890,12 +911,12 @@ importers:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../../../packages/comark-plugin-katex
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       katex:
         specifier: 'catalog:'
         version: 0.19.1
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -906,6 +927,9 @@ importers:
 
   examples/2.vite/react:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/react':
         specifier: workspace:*
         version: link:../../../packages/comark-react
@@ -961,6 +985,9 @@ importers:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../../../packages/comark-plugin-katex
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/react':
         specifier: workspace:*
         version: link:../../../packages/comark-react
@@ -985,9 +1012,6 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
@@ -1040,6 +1064,9 @@ importers:
 
   examples/2.vite/svelte:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/svelte':
         specifier: workspace:*
         version: link:../../../packages/comark-svelte
@@ -1074,6 +1101,9 @@ importers:
 
   examples/2.vite/vue:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1081,9 +1111,6 @@ importers:
         specifier: 'catalog:'
         version: 4.12.2(bec56cf0bac898536189adfc87b13982)
       '@shikijs/langs':
-        specifier: 'catalog:'
-        version: 4.6.0
-      shiki:
         specifier: 'catalog:'
         version: 4.6.0
       tailwindcss:
@@ -1145,12 +1172,15 @@ importers:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../../../packages/comark-plugin-katex
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
 
   examples/3.cli/perf-trace:
     dependencies:
+      '@comark/plugin-rangi':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-rangi
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1169,9 +1199,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../../../packages/comark
-      rangi:
-        specifier: 'catalog:'
-        version: 2.2.0
 
   examples/3.plugins/react-vite-math:
     dependencies:
@@ -1249,6 +1276,9 @@ importers:
 
   examples/3.plugins/vue-vite-binding:
     dependencies:
+      '@comark/plugin-rangi':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-rangi
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1296,6 +1326,9 @@ importers:
 
   examples/3.plugins/vue-vite-highlight:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1308,9 +1341,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../../../packages/comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       vue:
         specifier: 'catalog:'
         version: 3.5.45(typescript@6.0.3)
@@ -1330,6 +1360,9 @@ importers:
 
   examples/3.plugins/vue-vite-json-render:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1345,9 +1378,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../../../packages/comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1454,6 +1484,9 @@ importers:
 
   examples/3.plugins/vue-vite-rangi:
     dependencies:
+      '@comark/plugin-rangi':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-rangi
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1482,6 +1515,9 @@ importers:
 
   examples/3.plugins/vue-vite-twoslash:
     dependencies:
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
@@ -1503,9 +1539,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../../../packages/comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1564,16 +1597,10 @@ importers:
       markdown-exit:
         specifier: 'catalog:'
         version: 2.1.3
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@json-render/core':
         specifier: 'catalog:'
         version: 0.23.1(zod@4.6.7)
-      '@pierre/highlights':
-        specifier: 'catalog:'
-        version: 0.5.1
       '@shikijs/twoslash':
         specifier: 'catalog:'
         version: 4.6.0(supports-color@10.2.2)(typescript@6.0.3)
@@ -1586,9 +1613,9 @@ importers:
       hast-util-to-string:
         specifier: 'catalog:'
         version: 3.0.1
-      rangi:
+      shiki:
         specifier: 'catalog:'
-        version: 2.2.0
+        version: 4.6.0
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -1607,9 +1634,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -1669,13 +1693,16 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../comark-plugin-katex
+      '@comark/plugin-shiki':
+        specifier: workspace:*
+        version: link:../comark-plugin-shiki
+      shiki:
+        specifier: 'catalog:'
+        version: 4.6.0
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -1685,9 +1712,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
@@ -1807,7 +1831,36 @@ importers:
         specifier: 'catalog:'
         version: 3.5.45(typescript@6.0.3)
 
-  packages/comark-react:
+  packages/comark-plugin-pierre-highlights:
+    dependencies:
+      '@pierre/highlights':
+        specifier: 'catalog:'
+        version: 0.5.1
+      comark:
+        specifier: workspace:*
+        version: link:../comark
+    devDependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/comark-plugin-rangi:
+    dependencies:
+      comark:
+        specifier: workspace:*
+        version: link:../comark
+      rangi:
+        specifier: 'catalog:'
+        version: 2.2.0
+    devDependencies:
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/comark-plugin-shiki:
     dependencies:
       comark:
         specifier: workspace:*
@@ -1815,6 +1868,19 @@ importers:
       shiki:
         specifier: 'catalog:'
         version: 4.6.0
+    devDependencies:
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/comark-react:
+    dependencies:
+      comark:
+        specifier: workspace:*
+        version: link:../comark
     devDependencies:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
@@ -1852,9 +1918,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
@@ -1892,9 +1955,6 @@ importers:
       comark:
         specifier: workspace:*
         version: link:../comark
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
     devDependencies:
       '@comark/plugin-katex':
         specifier: workspace:*

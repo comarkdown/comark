@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
-import { renderMarkdown } from '../../src/render'
-import rangi, { comarkLanguages, rangiCodeBlocks, resolveRangiLanguage, tokenizeCode } from '../../src/plugins/rangi'
-import comarkLanguage, { comarkLanguages as languageAliases } from '../../src/plugins/rangi/language-comark'
-import type { ElementNode, MarkdownDocument, Node } from '../../src/types'
+import { parseMarkdown } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import rangi, { comarkLanguages, rangiCodeBlocks, resolveRangiLanguage, tokenizeCode } from '../src/index.ts'
+import comarkLanguage, { comarkLanguages as languageAliases } from '../src/language-comark.ts'
+import type { ElementNode, MarkdownDocument, Node } from 'comark'
 
 function findPre(nodes: Node[]): ElementNode | undefined {
   for (const node of nodes) {

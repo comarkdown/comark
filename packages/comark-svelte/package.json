@@ -84,12 +84,6 @@
     "vitest-browser-svelte": "catalog:"
   },
   "peerDependencies": {
-    "shiki": "catalog:",
     "svelte": "^5.57.1"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    }
   }
 }

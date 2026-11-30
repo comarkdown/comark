@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseMarkdown } from 'comark'
 import type { MarkdownDocument } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 export interface PostMeta {
   slug: string

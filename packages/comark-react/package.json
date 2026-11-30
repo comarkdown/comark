@@ -71,12 +71,6 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^19.3.0",
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    }
+    "react": "^19.3.0"
   }
 }

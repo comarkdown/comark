@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { content } from './content'
 import { Markdown } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'

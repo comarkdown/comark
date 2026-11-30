@@ -1,6 +1,6 @@
 # Syntax highlighting with Shiki in Vue and Vite
 
-This example highlights fenced code blocks in Vue and Vite using `@comark/vue/plugins/shiki`, direct theme and grammar imports, and a light/dark theme toggle.
+This example highlights fenced code blocks in Vue and Vite using `@comark/plugin-shiki`, direct theme and grammar imports, and a light/dark theme toggle.
 
 ## Features
 
@@ -14,7 +14,7 @@ This example highlights fenced code blocks in Vue and Vite using `@comark/vue/pl
 ### 1. Install dependencies
 
 ```bash
-npm install shiki @shikijs/themes @shikijs/langs
+npm install @comark/plugin-shiki @shikijs/themes @shikijs/langs
 ```
 
 ### 2. Import themes and languages
@@ -22,7 +22,7 @@ npm install shiki @shikijs/themes @shikijs/langs
 Import themes and languages directly from `@shikijs/themes` and `@shikijs/langs`:
 
 ```ts
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 import javascript from '@shikijs/langs/javascript'
@@ -79,17 +79,17 @@ print('Hello, Python!')
 ## Configuration options
 
 ```ts
-import type { BundledLanguage, BundledTheme } from 'shiki'
+import type { ShikiOptions } from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
+import python from '@shikijs/langs/python'
+import rust from '@shikijs/langs/rust'
 
-interface ShikiOptions {
-  // Themes imported from @shikijs/themes
-  themes?: Record<string, BundledTheme>
-
-  // Languages imported from @shikijs/langs
-  languages?: BundledLanguage[]
-
+const options: ShikiOptions = {
+  themes: { light: githubLight, dark: githubDark },
+  languages: [python, rust],
   // Add inline background and foreground styles to <pre> elements
-  preStyles?: boolean
+  preStyles: false,
 }
 ```
 
@@ -103,7 +103,7 @@ pnpm dev:highlight
 
 ## Learn more
 
-- [Shiki plugin documentation](https://comark.dev/plugins/built-in/shiki)
+- [Shiki plugin documentation](https://comark.dev/plugins/official/shiki)
 - [Shiki themes](https://shiki.style/themes)
 - [Shiki languages](https://shiki.style/languages)
 - [Comark documentation](https://comark.dev)

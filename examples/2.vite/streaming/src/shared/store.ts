@@ -1,4 +1,4 @@
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import katex from '@comark/plugin-katex'
 import type { ComarkPlugin } from 'comark'
 import { caret, fade, pace, typewriter, type StreamEffect } from 'comark/effects'

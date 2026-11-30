@@ -13,7 +13,7 @@ links:
     variant: soft
   - label: Shiki
     icon: i-lucide-code
-    to: /plugins/built-in/shiki
+    to: /plugins/official/shiki
     color: neutral
     variant: soft
   - label: rangi
@@ -23,23 +23,29 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/rangi` plugin highlights code blocks and language-tagged inline code with [`rangi`](https://github.com/pi0/rangi), a tiny, zero-dependency synchronous highlighter (~13 kB with all languages, or ~1.5 kB core). Prefer it when bundle size and cold-start speed matter more than TextMate grammar depth.
+The `@comark/plugin-rangi` plugin highlights code blocks and language-tagged inline code with [`rangi`](https://github.com/pi0/rangi), a tiny, zero-dependency synchronous highlighter (~13 kB with all languages, or ~1.5 kB core). Prefer it when bundle size and cold-start speed matter more than TextMate grammar depth.
 
-`rangi` is a peer dependency:
+`rangi` ships as a dependency of `@comark/plugin-rangi`, so the plugin works on its own:
+
+```bash [terminal]
+npm install @comark/plugin-rangi
+```
+
+The examples below import themes from `rangi/themes`, which needs `rangi` installed directly:
 
 ```bash [terminal]
 npm install rangi
 ```
 
 ::tip
-Use [`comark/plugins/shiki`](/plugins/built-in/shiki) when you need transformers, Twoslash, or the full VS Code grammar set. Use `rangi` for a faster, smaller highlighter with built-in light/dark themes.
+Use [`@comark/plugin-shiki`](/plugins/official/shiki) when you need transformers, Twoslash, or the full VS Code grammar set. Use `rangi` for a faster, smaller highlighter with built-in light/dark themes.
 ::
 
 ## Usage
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import rangi from 'comark/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 
 const result = await parseMarkdown(content, {
   plugins: [rangi()]
@@ -53,7 +59,7 @@ With framework components:
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import rangi from '@comark/vue/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { github } from 'rangi/themes'
 </script>
 
@@ -66,7 +72,7 @@ import { github } from 'rangi/themes'
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import rangi from '@comark/react/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { github } from 'rangi/themes'
 
 <Markdown plugins={[rangi({ theme: github })]}>
@@ -77,7 +83,7 @@ import { github } from 'rangi/themes'
 ```svelte [Svelte]
 <script>
   import { Markdown } from '@comark/svelte'
-  import rangi from '@comark/svelte/plugins/rangi'
+  import rangi from '@comark/plugin-rangi'
   import { github } from 'rangi/themes'
   let { content } = $props()
 </script>
@@ -132,7 +138,7 @@ The grammar also has a dedicated entry when you want Comark highlighting with ra
 
 ```typescript
 import { tokenize } from 'rangi'
-import { comarkLanguages } from 'comark/plugins/rangi/language-comark'
+import { comarkLanguages } from '@comark/plugin-rangi/language-comark'
 
 const tokens = tokenize(source, {
   lang: 'comark',
@@ -140,7 +146,7 @@ const tokens = tokenize(source, {
 })
 ```
 
-`comark/plugins/rangi/language-comark` contains only the rangi grammar and does not import Shiki. Its default export is the individual `comarkLanguage` definition; `comarkLanguages` maps it to all four supported aliases.
+`@comark/plugin-rangi/language-comark` contains only the rangi grammar and does not import the plugin runtime. Its default export is the individual `comarkLanguage` definition; `comarkLanguages` maps it to all four supported aliases.
 
 ### Language aliases
 
@@ -274,7 +280,7 @@ rangi({ inlineCode: false })
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import rangi from 'comark/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 
 const result = await parseMarkdown(content, {
   plugins: [rangi()]
@@ -293,7 +299,7 @@ rangi({ theme: github })
 
 ```typescript
 import { createHtmlRenderer } from '@comark/html'
-import rangi from '@comark/html/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { githubDark } from 'rangi/themes'
 
 const renderHtml = createHtmlRenderer({

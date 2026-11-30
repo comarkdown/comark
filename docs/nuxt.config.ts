@@ -58,8 +58,12 @@ export default defineNuxtConfig({
     '/play/recipe': { redirect: '/play?example=recipe' },
     '/play/nuxt-ui': { redirect: '/play?example=nuxt-ui' },
     '/play/all-features': { redirect: '/play?example=basic' },
-    '/plugins/built-in/highlight': { redirect: '/plugins/built-in/shiki' },
-    '/plugins/built-in/syntax-highlight': { redirect: '/plugins/built-in/shiki' },
+    '/plugins/built-in/highlight': { redirect: '/plugins/official/shiki' },
+    '/plugins/built-in/syntax-highlight': { redirect: '/plugins/official/shiki' },
+    // Syntax highlighters are official plugins in their own packages
+    '/plugins/built-in/shiki': { redirect: '/plugins/official/shiki' },
+    '/plugins/built-in/rangi': { redirect: '/plugins/official/rangi' },
+    '/plugins/built-in/pierre-highlights': { redirect: '/plugins/official/pierre-highlights' },
     '/plugins/built-in/headings': { redirect: '/plugins/built-in/title-description' },
     // The math plugin is an official plugin in its own package
     '/plugins/built-in/math': { redirect: '/plugins/official/math' },

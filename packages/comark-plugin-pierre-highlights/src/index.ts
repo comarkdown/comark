@@ -4,8 +4,7 @@ import { codeToTokens, isSupportedLanguage } from '@pierre/highlights'
 import defaultLight from '@pierre/highlights/themes/material-theme-lighter'
 import defaultDark from '@pierre/highlights/themes/material-theme-palenight'
 import { defineComarkPlugin } from 'comark'
-import { TREE_WALK_MAX_DEPTH } from 'comark/utils'
-import { GRAMMAR_CONTEXTS, inlineCodeLanguage } from '../internal/inline-code-lang.ts'
+import { GRAMMAR_CONTEXTS, TREE_WALK_MAX_DEPTH, inlineCodeLanguage } from 'comark/utils'
 
 export type { Theme as PierreHighlightsTheme } from '@pierre/highlights'
 

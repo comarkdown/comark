@@ -349,3 +349,9 @@ export type { SanitizeDataOptions } from '../internal/sanitize.ts'
 // Bracket math scanners, shared by `autoCloseMarkdown()` and the math plugin so
 // `\(...\)` and `\[...\]` are read the same way in both.
 export { findBracketClose, isBracketMath } from '../internal/bracket-math.ts'
+
+// Fragment grammars and inline-code language detection, shared by the highlight
+// plugins (`@comark/plugin-shiki`, `@comark/plugin-rangi`,
+// `@comark/plugin-pierre-highlights`) so inline `` `code`{lang="..."} `` is read
+// the same way in all of them.
+export { GRAMMAR_CONTEXTS, inlineCodeLanguage } from './inline-code-lang.ts'

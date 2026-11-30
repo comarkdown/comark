@@ -12,8 +12,8 @@
     "@comark/html": "workspace:*",
     "@comark/plugin-beautiful-mermaid": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
-    "katex": "catalog:",
-    "shiki": "catalog:"
+    "@comark/plugin-shiki": "workspace:*",
+    "katex": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",

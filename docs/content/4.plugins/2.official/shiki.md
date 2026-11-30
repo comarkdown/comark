@@ -23,20 +23,16 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/shiki` plugin highlights code blocks and language-tagged inline code using [Shiki](https://shiki.style/). It supports custom themes, line highlighting, transformers, and dual light/dark palettes.
+The `@comark/plugin-shiki` plugin highlights code blocks and language-tagged inline code using [Shiki](https://shiki.style/). It supports custom themes, line highlighting, transformers, and dual light/dark palettes.
 
-::note
-`comark/plugins/highlight` is a **deprecated alias** of `comark/plugins/shiki` and will be removed in the next major version. Prefer `import shiki from 'comark/plugins/shiki'`.
-::
-
-For a lighter alternative without TextMate grammars, see [`comark/plugins/rangi`](/plugins/built-in/rangi).
+For a lighter alternative without TextMate grammars, see [`@comark/plugin-rangi`](/plugins/official/rangi).
 
 ## Installation
 
-`shiki` is a peer dependency. Install it alongside Comark:
+`shiki` ships as a dependency of `@comark/plugin-shiki`, so there is nothing else to install:
 
 ```bash [terminal]
-npm install shiki
+npm install @comark/plugin-shiki
 ```
 
 For explicit theme and language imports (recommended for tree-shaking and required for the `core` entry), install the standalone packages too:
@@ -47,12 +43,12 @@ npm install @shikijs/themes @shikijs/langs
 
 | Package | When you need it |
 |---|---|
-| `shiki` | Always (peer dependency of the plugin) |
+| `@comark/plugin-shiki` | Always |
 | [`@shikijs/themes`](https://www.npmjs.com/package/@shikijs/themes) | Importing themes such as `@shikijs/themes/github-dark` |
 | [`@shikijs/langs`](https://www.npmjs.com/package/@shikijs/langs) | Importing languages such as `@shikijs/langs/typescript` |
 
 ::tip
-The standard entry ships Material themes and a default language set, so you can call `shiki()` with no options after installing only `shiki`. Install `@shikijs/themes` and `@shikijs/langs` when you pass custom `themes` or `languages`, or when you use `comark/plugins/shiki/core`.
+The standard entry ships Material themes and a default language set, so you can call `shiki()` with no options after installing only `@comark/plugin-shiki`. Install `@shikijs/themes` and `@shikijs/langs` when you pass custom `themes` or `languages`, or when you use `@comark/plugin-shiki/core`.
 ::
 
 ## Usage
@@ -63,7 +59,7 @@ Calling `shiki()` with no options registers Material light and dark themes along
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const result = await parseMarkdown(content, {
   plugins: [shiki()]
@@ -74,7 +70,7 @@ Override themes (import from `@shikijs/themes`):
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 
@@ -92,10 +88,10 @@ const result = await parseMarkdown(content, {
 
 ### Core entry (minimal bundle)
 
-To exclude the default theme and language chunks from your bundle, import from `comark/plugins/shiki/core`. Both `themes` and `languages` are **required** (`ShikiCoreOptions`), and there are no `registerDefault*` flags:
+To exclude the default theme and language chunks from your bundle, import from `@comark/plugin-shiki/core`. Both `themes` and `languages` are **required** (`ShikiCoreOptions`), and there are no `registerDefault*` flags:
 
 ```typescript
-import shiki from 'comark/plugins/shiki/core'
+import shiki from '@comark/plugin-shiki/core'
 import javascript from '@shikijs/langs/javascript'
 import typescript from '@shikijs/langs/typescript'
 import githubLight from '@shikijs/themes/github-light'
@@ -109,15 +105,13 @@ const plugins = [
 ]
 ```
 
-Framework packages expose the same nested entry, for example `@comark/vue/plugins/shiki/core` and `@comark/react/plugins/shiki/core`.
-
 The Comark TextMate grammar can also be imported independently from the plugin-owned language entry:
 
 ```typescript
-import comarkLanguages, { comarkLanguage } from 'comark/plugins/shiki/language-comark'
+import comarkLanguages, { comarkLanguage } from '@comark/plugin-shiki/language-comark'
 ```
 
-The default export includes the Comark grammar and its Markdown, YAML, and HTML dependencies, ready to pass to Shiki. This entry does not import Rangi. The grammar supports inline and block component attributes, including braces inside quoted values such as `:badge{title="a}b"}`.
+The default export includes the Comark grammar and its Markdown, YAML, and HTML dependencies, ready to pass to Shiki. This entry imports only the grammar and those registrations, not the plugin runtime. The grammar supports inline and block component attributes, including braces inside quoted values such as `:badge{title="a}b"}`.
 
 With framework components:
 
@@ -126,7 +120,7 @@ With framework components:
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 
@@ -156,7 +150,7 @@ html.dark .shiki :deep(span) {
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import shiki from '@comark/react/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 
@@ -288,7 +282,7 @@ Set `preStyles: true` to add inline background and foreground colors to `<pre>` 
 ### `shiki(options?)` (standard entry)
 
 ```typescript
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 // shiki(options?: ShikiOptions): ComarkPlugin
 ```
 
@@ -297,7 +291,7 @@ Returns a `ComarkPlugin` with bundled Material themes and the default language s
 ### `shiki(options)` (core entry)
 
 ```typescript
-import shiki from 'comark/plugins/shiki/core'
+import shiki from '@comark/plugin-shiki/core'
 // shiki(options: ShikiCoreOptions): ComarkPlugin
 ```
 
@@ -309,8 +303,8 @@ Returns a `ComarkPlugin` with **no** bundled themes or languages. `themes` and `
 
 Each entry point has its own options type:
 
-- **`ShikiOptions`** (`comark/plugins/shiki`): `themes` and `languages` are optional, with `registerDefaultThemes` and `registerDefaultLanguages` flags.
-- **`ShikiCoreOptions`** (`comark/plugins/shiki/core`): `themes` and `languages` are **required**, with nothing bundled by default.
+- **`ShikiOptions`** (`@comark/plugin-shiki`): `themes` and `languages` are optional, with `registerDefaultThemes` and `registerDefaultLanguages` flags.
+- **`ShikiCoreOptions`** (`@comark/plugin-shiki/core`): `themes` and `languages` are **required**, with nothing bundled by default.
 
 ### Standard (`ShikiOptions`)
 
@@ -427,7 +421,7 @@ shiki({
 
 ### `registerDefaultThemes`
 
-Standard entry only. When `true`, registers `material-theme-lighter` (light) and `material-theme-palenight` (dark). Set it to `false` to skip loading those themes at runtime. To keep their import chunks out of a consumer bundle entirely, use `comark/plugins/shiki/core` instead.
+Standard entry only. When `true`, registers `material-theme-lighter` (light) and `material-theme-palenight` (dark). Set it to `false` to skip loading those themes at runtime. To keep their import chunks out of a consumer bundle entirely, use `@comark/plugin-shiki/core` instead.
 
 ```typescript
 shiki({
@@ -446,7 +440,7 @@ shiki({
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 
@@ -457,14 +451,14 @@ const result = await parseMarkdown(content, {
 
 ### Minimal bundle
 
-Install the standalone Shiki packages, use `comark/plugins/shiki/core` (`ShikiCoreOptions`), and import only the grammars and themes you use. Both `languages` and `themes` are required, and no defaults are bundled:
+Install the standalone Shiki packages, use `@comark/plugin-shiki/core` (`ShikiCoreOptions`), and import only the grammars and themes you use. Both `languages` and `themes` are required, and no defaults are bundled:
 
 ```bash [terminal]
-npm install shiki @shikijs/langs @shikijs/themes
+npm install @comark/plugin-shiki @shikijs/langs @shikijs/themes
 ```
 
 ```typescript
-import shiki from 'comark/plugins/shiki/core'
+import shiki from '@comark/plugin-shiki/core'
 import javascript from '@shikijs/langs/javascript'
 import typescript from '@shikijs/langs/typescript'
 import githubDark from '@shikijs/themes/github-dark'

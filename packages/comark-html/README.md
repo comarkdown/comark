@@ -67,7 +67,7 @@ const html = await renderHtml(`::alert{type="warning"}\nHeads up!\n::`, {
 
 ```ts
 import { renderHtml } from '@comark/html'
-import shiki from '@comark/html/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 

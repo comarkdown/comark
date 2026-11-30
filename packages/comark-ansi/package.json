@@ -54,14 +54,8 @@
   },
   "devDependencies": {
     "@comark/plugin-katex": "workspace:*",
+    "@comark/plugin-shiki": "workspace:*",
+    "shiki": "catalog:",
     "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    }
   }
 }

@@ -278,7 +278,7 @@ interface MarkdownDocument {
 ```typescript
 import { parseMarkdown } from 'comark'
 import { renderHtmlFromDocument } from '@comark/html'
-import shiki from '@comark/html/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 async function processMarkdownFile(filePath: string) {
   const content = await readFile(filePath, 'utf-8')

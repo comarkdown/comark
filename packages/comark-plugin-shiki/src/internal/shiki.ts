@@ -1,11 +1,11 @@
 import type { LanguageRegistration, ShikiTransformer, ShikiPrimitive, ThemeRegistration, ThemedToken } from 'shiki'
 import type { ElementNode, Node, MarkdownDocument, ElementNodeAttributes } from 'comark'
-import { defineComarkPlugin } from '../utils/helpers.ts'
+import { defineComarkPlugin } from 'comark'
+import { GRAMMAR_CONTEXTS, inlineCodeLanguage } from 'comark/utils'
 import { createShikiPrimitive } from 'shiki'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { codeToHast, codeToTokens, getTokenStyleObject, stringifyTokenStyle } from 'shiki/core'
-import comarkLanguages from '../plugins/shiki/language-comark.ts'
-import { GRAMMAR_CONTEXTS, inlineCodeLanguage } from './inline-code-lang.ts'
+import comarkLanguages from '../language-comark.ts'
 
 export interface ShikiCoreOptions {
   /**
@@ -45,7 +45,7 @@ export interface ShikiCoreOptions {
 }
 
 /**
- * Options for the standard `comark/plugins/shiki` entry.
+ * Options for the standard `@comark/plugin-shiki` entry.
  * Themes and languages are optional; defaults ship with that entry.
  */
 export interface ShikiOptions extends Omit<ShikiCoreOptions, 'languages' | 'themes'> {
@@ -75,11 +75,6 @@ export interface ShikiOptions extends Omit<ShikiCoreOptions, 'languages' | 'them
     dark?: ThemeRegistration
   }
 }
-
-/**
- * @deprecated Use {@link ShikiOptions}. Kept for the deprecated `highlight` plugin alias.
- */
-export type HighlightOptions = ShikiOptions
 
 export interface CodeBlockAttributes {
   language?: string

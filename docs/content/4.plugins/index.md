@@ -111,10 +111,6 @@ Register optional plugins through the `plugins` option.
   Render JSON Render specs as UI components from `json-render` or `yaml-render` code blocks
   ::
 
-  ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/official/mermaid"}
-  Render diagrams from `mermaid` code blocks
-  ::
-
   ::card{icon="i-lucide-quote" title="Punctuation" to="/plugins/built-in/punctuation"}
   Convert plain-text quotes, dashes, and symbols into typographic Unicode characters
   ::
@@ -125,18 +121,6 @@ Register optional plugins through the `plugins` option.
 
   ::card{icon="i-lucide-file-text" title="Summary extraction" to="/plugins/built-in/summary"}
   Extract content excerpts before a `<!-- more -->` comment
-  ::
-
-  ::card{icon="i-lucide-code" title="Shiki" to="/plugins/built-in/shiki"}
-  Highlight code blocks and inline code with Shiki themes and transformers
-  ::
-
-  ::card{icon="i-lucide-zap" title="Rangi" to="/plugins/built-in/rangi"}
-  Highlight code with Rangi (~13 kB with all languages, dual themes)
-  ::
-
-  ::card{icon="i-lucide-cpu" title="Pierre" to="/plugins/built-in/pierre-highlights"}
-  Highlight code with @pierre/highlights in WebAssembly (152 languages, Shiki-compatible output)
   ::
 
   ::card{icon="i-lucide-list" title="Table of contents" to="/plugins/built-in/toc"}
@@ -156,6 +140,18 @@ Official plugins live in their own `@comark/plugin-*` package, which declares th
 
   ::card{icon="i-simple-icons-mermaid" title="Mermaid diagrams" to="/plugins/official/mermaid"}
   Render diagrams from `mermaid` code blocks with beautiful-mermaid
+  ::
+
+  ::card{icon="i-lucide-code" title="Shiki" to="/plugins/official/shiki"}
+  Highlight code blocks and inline code with Shiki themes and transformers
+  ::
+
+  ::card{icon="i-lucide-zap" title="Rangi" to="/plugins/official/rangi"}
+  Highlight code with Rangi (~13 kB with all languages, dual themes)
+  ::
+
+  ::card{icon="i-lucide-cpu" title="Pierre" to="/plugins/official/pierre-highlights"}
+  Highlight code with @pierre/highlights in WebAssembly (152 languages, Shiki-compatible output)
   ::
 ::
 

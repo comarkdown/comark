@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { build, type Rolldown } from 'vite'
 import { describe, expect, it } from 'vitest'
 
-const packageDir = fileURLToPath(new URL('../..', import.meta.url))
+const packageDir = fileURLToPath(new URL('..', import.meta.url))
 
 async function bundledModules(entry: string, filter: (id: string) => boolean): Promise<string[]> {
   const entryId = join(packageDir, '.shiki-bundle-test.ts')
@@ -49,42 +49,26 @@ async function bundledLanguages(entry: string): Promise<string[]> {
   return bundledModules(entry, (id) => id.includes('@shikijs/langs/dist/'))
 }
 
-function isHighlighterModule(id: string, highlighter: 'rangi' | 'shiki'): boolean {
-  if (highlighter === 'rangi') {
-    return id.includes('/node_modules/rangi/') || id.includes('/node_modules/.pnpm/rangi@')
-  }
-  return (
-    id.includes('/node_modules/shiki/') ||
-    id.includes('/node_modules/@shikijs/') ||
-    id.includes('/node_modules/.pnpm/shiki@') ||
-    id.includes('/node_modules/.pnpm/@shikijs+')
-  )
+function isRangiModule(id: string): boolean {
+  return id.includes('/node_modules/rangi/') || id.includes('/node_modules/.pnpm/rangi@')
 }
 
 describe('shiki consumer bundle', { timeout: 30_000 }, () => {
-  it('keeps the standalone language entries isolated by highlighter', async () => {
-    const shikiModulesInRangi = await bundledModules(
+  it('keeps the Comark grammar entry free of the rangi highlighter', async () => {
+    const rangiModules = await bundledModules(
       `
-        import comarkLanguage from 'comark/plugins/rangi/language-comark'
-        console.log(comarkLanguage)
-      `,
-      (id) => isHighlighterModule(id, 'shiki')
-    )
-    const rangiModulesInShiki = await bundledModules(
-      `
-        import comarkLanguages from 'comark/plugins/shiki/language-comark'
+        import comarkLanguages from './src/language-comark.ts'
         console.log(comarkLanguages)
       `,
-      (id) => isHighlighterModule(id, 'rangi')
+      isRangiModule
     )
 
-    expect(shikiModulesInRangi).toEqual([])
-    expect(rangiModulesInShiki).toEqual([])
+    expect(rangiModules).toEqual([])
   })
 
   it('only bundles explicitly imported themes from the core entry', async () => {
     const themes = await bundledThemes(`
-      import shiki from 'comark/plugins/shiki/core'
+      import shiki from './src/core.ts'
       import javascript from 'shiki/dist/langs/javascript.mjs'
       import githubLight from 'shiki/dist/themes/github-light.mjs'
       import githubDark from 'shiki/dist/themes/github-dark.mjs'
@@ -99,7 +83,7 @@ describe('shiki consumer bundle', { timeout: 30_000 }, () => {
 
   it('only bundles explicitly imported languages from the core entry', async () => {
     const languages = await bundledLanguages(`
-      import shiki from 'comark/plugins/shiki/core'
+      import shiki from './src/core.ts'
       import javascript from 'shiki/dist/langs/javascript.mjs'
       import githubDark from 'shiki/dist/themes/github-dark.mjs'
       console.log(shiki({
@@ -124,7 +108,7 @@ describe('shiki consumer bundle', { timeout: 30_000 }, () => {
 
   it('keeps Material themes in the default entry', async () => {
     const themes = await bundledThemes(`
-      import shiki from 'comark/plugins/shiki'
+      import shiki from './src/index.ts'
       console.log(shiki())
     `)
 
@@ -133,7 +117,7 @@ describe('shiki consumer bundle', { timeout: 30_000 }, () => {
 
   it('keeps default languages in the default entry', async () => {
     const languages = await bundledLanguages(`
-      import shiki from 'comark/plugins/shiki'
+      import shiki from './src/index.ts'
       console.log(shiki())
     `)
 

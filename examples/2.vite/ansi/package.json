@@ -11,10 +11,10 @@
   "dependencies": {
     "@comark/ansi": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
+    "@comark/plugin-shiki": "workspace:*",
     "@xterm/addon-fit": "catalog:",
     "@xterm/xterm": "catalog:",
-    "comark": "workspace:*",
-    "shiki": "catalog:"
+    "comark": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

@@ -8,12 +8,12 @@ navigation:
 links:
   - label: Shiki
     icon: i-lucide-code
-    to: /plugins/built-in/shiki
+    to: /plugins/official/shiki
     color: neutral
     variant: soft
   - label: Rangi
     icon: i-lucide-zap
-    to: /plugins/built-in/rangi
+    to: /plugins/official/rangi
     color: neutral
     variant: soft
   - label: '@pierre/highlights'
@@ -23,9 +23,15 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/pierre-highlights` plugin highlights code blocks with [`@pierre/highlights`](https://diffs.com/highlights), a synchronous highlighter written in WebAssembly. It ships 152 language lexers in one wasm module and renders the same tree as the [Shiki plugin](/plugins/built-in/shiki): `<span class="line">` lines, inline colors, and `--shiki-dark` variables, so existing Shiki styles keep working.
+The `@comark/plugin-pierre-highlights` plugin highlights code blocks with [`@pierre/highlights`](https://diffs.com/highlights), a synchronous highlighter written in WebAssembly. It ships 152 language lexers in one wasm module and renders the same tree as the [Shiki plugin](/plugins/official/shiki): `<span class="line">` lines, inline colors, and `--shiki-dark` variables, so existing Shiki styles keep working.
 
-`@pierre/highlights` is a peer dependency:
+`@pierre/highlights` ships as a dependency of `@comark/plugin-pierre-highlights`, so the plugin works on its own:
+
+```bash [terminal]
+npm install @comark/plugin-pierre-highlights
+```
+
+The examples below import themes from `@pierre/highlights/themes`, which needs the package installed directly:
 
 ```bash [terminal]
 npm install @pierre/highlights
@@ -36,14 +42,14 @@ npm install @pierre/highlights
 ::
 
 ::tip
-Pick Highlights for server rendering and streaming, where its speed and quick startup matter most. Use [Shiki](/plugins/built-in/shiki) for transformers, custom grammars, or Comark syntax colors in `comark` fences, and [Rangi](/plugins/built-in/rangi) for the smallest browser bundle.
+Pick Highlights for server rendering and streaming, where its speed and quick startup matter most. Use [Shiki](/plugins/official/shiki) for transformers, custom grammars, or Comark syntax colors in `comark` fences, and [Rangi](/plugins/official/rangi) for the smallest browser bundle.
 ::
 
 ## Usage
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import pierreHighlights from 'comark/plugins/pierre-highlights'
+import pierreHighlights from '@comark/plugin-pierre-highlights'
 
 const result = await parseMarkdown(content, {
   plugins: [pierreHighlights()]
@@ -57,7 +63,7 @@ With framework components:
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import pierreHighlights from '@comark/vue/plugins/pierre-highlights'
+import pierreHighlights from '@comark/plugin-pierre-highlights'
 </script>
 
 <template>
@@ -69,7 +75,7 @@ import pierreHighlights from '@comark/vue/plugins/pierre-highlights'
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import pierreHighlights from '@comark/react/plugins/pierre-highlights'
+import pierreHighlights from '@comark/plugin-pierre-highlights'
 
 <Markdown plugins={[pierreHighlights()]}>
   {content}
@@ -79,7 +85,7 @@ import pierreHighlights from '@comark/react/plugins/pierre-highlights'
 ```svelte [Svelte]
 <script>
   import { Markdown } from '@comark/svelte'
-  import pierreHighlights from '@comark/svelte/plugins/pierre-highlights'
+  import pierreHighlights from '@comark/plugin-pierre-highlights'
   let { content } = $props()
 </script>
 
@@ -155,7 +161,7 @@ Fence info `{2-3,5}` marks the selected lines with the `.highlight` class, the s
 
 ## Styling
 
-Code blocks and inline code get the `shiki pierre-highlights` class, so the dark-mode CSS from the [Shiki plugin](/plugins/built-in/shiki) applies unchanged. It switches to the `--shiki-dark*` variables, which are only emitted with a light and a dark theme; with a single theme the inline colors need no extra CSS:
+Code blocks and inline code get the `shiki pierre-highlights` class, so the dark-mode CSS from the [Shiki plugin](/plugins/official/shiki) applies unchanged. It switches to the `--shiki-dark*` variables, which are only emitted with a light and a dark theme; with a single theme the inline colors need no extra CSS:
 
 ```css
 html.dark .shiki span {

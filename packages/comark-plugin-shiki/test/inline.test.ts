@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
-import { renderMarkdown } from '../../src/render'
-import type { ElementNode, Node } from '../../src/types'
-import shiki from '../../src/plugins/shiki'
-import type { ShikiOptions } from '../../src/plugins/shiki'
+import { parseMarkdown } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import type { ElementNode, Node } from 'comark'
+import shiki from '../src/index.ts'
+import type { ShikiOptions } from '../src/index.ts'
 
 async function inlineCode(source: string, options: ShikiOptions = {}): Promise<ElementNode> {
   const document = await parseMarkdown(source, { plugins: [shiki(options)] })

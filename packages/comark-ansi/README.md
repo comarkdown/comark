@@ -59,7 +59,7 @@ await renderAnsi(content, {
 
 ```ts
 import { renderAnsi } from '@comark/ansi'
-import shiki from '@comark/ansi/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const output = await renderAnsi('```ts\nconsole.log("hi")\n```', {
   plugins: [shiki()],
