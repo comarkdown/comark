@@ -2770,6 +2770,34 @@ Once a frame opens or closes after the word-internal run, a later run no longer 
 + *foo* bar*baz
 ```
 
+An emphasis run that contains a space still closes against its own opener when a
+word character follows the closer, so no stray marker is flushed at EOF:
+
+```diff
+- **a b**c
++ **a b**c
+```
+
+```diff
+- x **a b**c
++ x **a b**c
+```
+
+```diff
+- **a b**c **d e**f
++ **a b**c **d e**f
+```
+
+```diff
+- *a b*c
++ *a b*c
+```
+
+```diff
+- 这是**中 文。**后续文字
++ 这是**中 文。**后续文字
+```
+
 ---
 
 ## Nesting inside blockquotes, links and math
