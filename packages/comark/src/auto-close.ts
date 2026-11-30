@@ -937,8 +937,11 @@ function scanBareDestination(text: string, from: number, len: number): number {
   let depth = 0
   for (let i = from; i < len; i++) {
     const c = text.charCodeAt(i)
-    if (c === 92 /* \ */) i++
-    else if (c === 40 /* ( */) {
+    if (c === 92 /* \ */) {
+      // A space is not escapable (CommonMark §2.4), so the parser ends the
+      // destination there: `foo\ bar` is not a destination and the rest is prose.
+      if (text.charCodeAt(i + 1) !== 32 /* space */) i++
+    } else if (c === 40 /* ( */) {
       if (++depth > MAX_PAREN_DEPTH) return -1
     } else if (c === 41 /* ) */) {
       if (depth-- === 0) return i
@@ -960,8 +963,11 @@ function scanDelimited(text: string, from: number, len: number): number {
   if (close === -1) return -1
   for (let i = from + 1; i < len; i++) {
     const c = text.charCodeAt(i)
-    if (c === 92 /* \ */) i++
-    else if (c === close) return i + 1
+    if (c === 92 /* \ */) {
+      // The title and `<...>` scans mirror the parser, which skips the character
+      // after a backslash unconditionally (even a line ending).
+      i++
+    } else if (c === close) return i + 1
     // `<...>` cannot hold `<` or a line ending; `(...)` cannot hold `(` (CommonMark §6.3).
     else if (open === 60 ? c === 60 || c === 10 : open === 40 && c === 40) return -1
   }

@@ -1123,6 +1123,19 @@ optional `"..."`, `'...'` or `(...)` title sits before the closing `)`.
 + [a](auto-close:incomplete-link)
 ```
 
+A backslash escapes only ASCII punctuation, so `\ ` ends the destination and the
+rest cannot be a title:
+
+```diff
+- [a](foo\ bar "unfinished
++ [a](foo\ bar "unfinished
+```
+
+```diff
+- [a](foo\ bar) ok
++ [a](foo\ bar) ok
+```
+
 Once `>` closes an angle destination, anything but a title or `)` is prose:
 
 ```diff

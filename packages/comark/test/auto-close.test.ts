@@ -741,6 +741,19 @@ describe('link destination', () => {
     expect(autoCloseMarkdown(`Text [a](${uri}`)).toBe('Text [a](comark:incomplete-link)')
   })
 
+  it('never lets a backslash escape a space out of a destination', async () => {
+    // CommonMark §2.4: a backslash escapes ASCII punctuation only, so the space
+    // after `\` ends the destination and the rest cannot be a title.
+    const unfinished = '[a](foo\\ bar "unfinished'
+    expect(autoCloseMarkdown(unfinished)).toBe(unfinished)
+    expect(await closedText(unfinished)).toBe(unfinished)
+    const closed = '[a](foo\\ bar) ok'
+    expect(autoCloseMarkdown(closed)).toBe(closed)
+    // Escaped parentheses stay inside the destination.
+    expect(autoCloseMarkdown('[a](http://x.com/a\\)')).toBe('[a](comark:incomplete-link)')
+    expect(autoCloseMarkdown('[a](http://x.com/a\\))')).toBe('[a](http://x.com/a\\))')
+  })
+
   it('heals only the last of a flood of unclosed destinations', () => {
     // Each later `](` adds parentheses, so a scan stops at `MAX_PAREN_DEPTH` and
     // the flood stays linear; only a destination near the end is still open.
