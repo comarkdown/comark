@@ -518,7 +518,7 @@ Shiki outputs tokens as `<span class="line">` elements inside a `<pre class="shi
 
 ### Line highlight
 
-Each `.line` ends with its own newline and has no inline `display`, so it can be `display: block` without doubling line breaks. Lines set with `{1,3-5}` syntax receive the `.highlight` class:
+Lines set with `{1,3-5}` syntax receive the `.highlight` class:
 
 ```css
 .shiki span.line.highlight {

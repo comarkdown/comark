@@ -325,8 +325,6 @@ html.dark pre.shj {
 
 ### Line highlight
 
-Each `.line` ends with its own newline and has no inline `display`, so it can be `display: block` without doubling line breaks. Lines set with `{1,3-5}` syntax receive the `.highlight` class:
-
 ```css
 .shj span.line.highlight {
   background-color: rgba(255, 255, 0, 0.1);
