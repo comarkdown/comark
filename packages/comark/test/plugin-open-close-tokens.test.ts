@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index.ts'
 
+/** Minimal `==mark==` inline plugin: pushes a `mark_open`/`mark_close` pair with tag `mark`. */
+const markPlugin = (md: any) => {
+  md.inline.ruler.before('emphasis', 'mark', (state: any, silent: boolean) => {
+    const start = state.pos
+    if (state.src.slice(start, start + 2) !== '==') return false
+    const end = state.src.indexOf('==', start + 2)
+    if (end === -1) return false
+    if (!silent) {
+      const open = state.push('mark_open', 'mark', 1)
+      open.markup = '=='
+      const text = state.push('text', '', 0)
+      text.content = state.src.slice(start + 2, end)
+      const close = state.push('mark_close', 'mark', -1)
+      close.markup = '=='
+    }
+    state.pos = end + 2
+    return true
+  })
+}
+
 /** Minimal markdown-it-container stand-in: `::::` fences become a `div` block token pair. */
 const containerPlugin = (md: any) => {
   md.block.ruler.before(
@@ -35,27 +55,26 @@ const containerPlugin = (md: any) => {
   )
 }
 
+/** Block rule where `<<<` opens `foo_open` and closes it with an unrelated token type. */
+const unbalancedBlockPlugin = (md: any) => {
+  md.block.ruler.before(
+    'paragraph',
+    'test_unbalanced',
+    (state: any, startLine: number, endLine: number, silent: boolean) => {
+      const pos = state.bMarks[startLine] + state.tShift[startLine]
+      if (state.src.slice(pos, state.eMarks[startLine]) !== '<<<') return false
+      if (silent) return true
+
+      state.push('foo_open', 'span', 1)
+      state.push('bar_close', 'span', -1)
+      state.line = startLine + 1
+      return true
+    }
+  )
+}
+
 describe('markdown-it plugin open/close tokens', () => {
   it('preserves unknown *_open/*_close plugin token pairs such as mark and ins (#525 case 34)', async () => {
-    const markPlugin = (md: any) => {
-      md.inline.ruler.before('emphasis', 'mark', (state: any, silent: boolean) => {
-        const start = state.pos
-        if (state.src.slice(start, start + 2) !== '==') return false
-        const end = state.src.indexOf('==', start + 2)
-        if (end === -1) return false
-        if (!silent) {
-          const open = state.push('mark_open', 'mark', 1)
-          open.markup = '=='
-          const text = state.push('text', '', 0)
-          text.content = state.src.slice(start + 2, end)
-          const close = state.push('mark_close', 'mark', -1)
-          close.markup = '=='
-        }
-        state.pos = end + 2
-        return true
-      })
-    }
-
     const { nodes } = await parseMarkdown('Hello ==world==!', {
       plugins: [{ name: 'test-mark', markdownItPlugins: [markPlugin] }],
     })
@@ -71,5 +90,39 @@ describe('markdown-it plugin open/close tokens', () => {
     })
 
     expect(nodes).toEqual([['div', { $: { html: 1, block: 1 } }, ['div', {}, 'inside']]])
+  })
+
+  it('keeps unknown inline plugin elements in the paragraph of a block HTML frame', async () => {
+    // `mark` is not in `inlineTags`, so an unmarked node flushes the text around
+    // it into its own `<p>`: `['p', {}, 'Hello '], ['mark', {}, 'world'], ['p', {}, '!']`.
+    const { nodes } = await parseMarkdown('<div>\n\nHello ==world==!\n\n</div>', {
+      plugins: [{ name: 'test-mark', markdownItPlugins: [markPlugin] }],
+    })
+
+    expect(nodes).toEqual([['div', { $: { html: 1, block: 1 } }, 'Hello ', ['mark', {}, 'world'], '!']])
+
+    // Same with an HTML comment between the text: comments stay inline content.
+    const { nodes: withComment } = await parseMarkdown('<div>\n\nHello <!--c--> ==world==!\n\n</div>', {
+      plugins: [{ name: 'test-mark', markdownItPlugins: [markPlugin] }],
+    })
+
+    expect(withComment).toEqual([
+      ['div', { $: { html: 1, block: 1 } }, 'Hello ', [null, {}, 'c'], ' ', ['mark', {}, 'world'], '!'],
+    ])
+  })
+
+  it('does not swallow later blocks when an *_open token has no matching *_close', async () => {
+    // `foo_open` is paired with `bar_close`, so there is no `foo_close` to walk
+    // to: both tokens keep the plain `[tag, attrs]` node and stay siblings.
+    const { nodes } = await parseMarkdown('<<<\n\nOne\n\nTwo\n', {
+      plugins: [{ name: 'test-unbalanced', markdownItPlugins: [unbalancedBlockPlugin] }],
+    })
+
+    expect(nodes).toEqual([
+      ['span', {}],
+      ['span', {}],
+      ['p', {}, 'One'],
+      ['p', {}, 'Two'],
+    ])
   })
 })

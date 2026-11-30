@@ -19,6 +19,13 @@ type ProcessorResult = {
    * matching how parse5 / hast-util-raw places sequential root children.
    */
   siblingOfHtmlStack?: boolean
+  /**
+   * When true, `node` comes from an unknown non-block `*_open` pair (an inline
+   * plugin such as mark or ins). Its tag is not in {@link inlineTags}, so it is
+   * inline content only because the caller says so; it must not flush the
+   * pending `<p>` of a block HTML frame.
+   */
+  inlineContent?: boolean
 }
 
 export interface ProcessorOptions {
@@ -72,11 +79,11 @@ function pushNode(nodes: Node[], node: Node) {
   else nodes.push(node)
 }
 
-function isInlineish(node: Node): boolean {
+function isInlineish(node: Node, inlineContent = false): boolean {
   if (typeof node === 'string') return true
   if (!Array.isArray(node)) return false
   const tag = node[0]
-  return tag === null || inlineTags.has(tag as string)
+  return tag === null || inlineTags.has(tag as string) || inlineContent
 }
 
 function flushPendingInline(frame: HtmlOpenFrame) {
@@ -122,11 +129,11 @@ function deliverBlock(state: ProcessState, node: Node | undefined): Node | undef
 }
 
 /** Nest an inline/finished node into the open HTML frame during processInline. */
-function deliverInline(state: ProcessState, node: Node | undefined): Node | undefined {
+function deliverInline(state: ProcessState, node: Node | undefined, inlineContent = false): Node | undefined {
   if (node === undefined) return undefined
   if (state.htmlStack.length === 0) return node
   const top = state.htmlStack[state.htmlStack.length - 1]
-  if (top.block && isInlineish(node)) {
+  if (top.block && isInlineish(node, inlineContent)) {
     top.pendingInline.push(node)
   } else {
     flushPendingInline(top)
@@ -164,16 +171,33 @@ function tryCommentTag(content: string, state: ProcessState): ProcessorResult | 
   return null
 }
 
+/**
+ * True when a token of `closeType` at `level` follows `start`. Plugins that
+ * push an open token without a matching close would otherwise make the
+ * fallback below swallow every remaining token in the array.
+ */
+function hasCloseToken(tokens: Token[], start: number, closeType: string, level: number): boolean {
+  for (let i = start + 1; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type === closeType && token.level === level) return true
+  }
+  return false
+}
+
 function processToken(tokens: Token[], i: number, state: ProcessState): ProcessorResult | undefined {
   const token = tokens[i]
   const processor = processors[token.type]
   if (processor) return processor(tokens, i, state)
   if (token.nesting === 1 && token.tag && token.type.endsWith('_open')) {
     const closeType = `${token.type.slice(0, -5)}_close`
+    if (!hasCloseToken(tokens, i, closeType, token.level)) return undefined
     // Inline pairs (mark, ins) keep the surrounding HTML stack; block
     // containers (markdown-it-container, deflist) own an HTML scope like
     // blockquote and lists, so open tags inside cannot capture their siblings.
-    return openCloseToken(closeType, '', token.block === true)(tokens, i, state)
+    const result = openCloseToken(closeType, '', token.block === true)(tokens, i, state)
+    // Every token a block state pushes sets `block`, so a false one comes from an
+    // inline plugin (mark, ins): mark the node as inline content of an HTML frame.
+    return token.block === true ? result : { ...result, inlineContent: true }
   }
   return undefined
 }
@@ -197,7 +221,8 @@ function processInline(inlineTokens: Token[], state: ProcessState, nestHtml = tr
       i += 1
       continue
     }
-    const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+    const node =
+      nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node, result.inlineContent) : result.node
     if (node !== undefined) pushNode(nodes, node)
     i = result.nextIndex
   }
@@ -249,7 +274,10 @@ function processChildren(
     if (result) {
       // Same nesting rule as processInline: free nodes join the open HTML
       // frame when nestHtml is on (e.g. block children under bare HTML).
-      const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+      const node =
+        nestHtml || state.htmlStack.length > depth
+          ? deliverInline(state, result.node, result.inlineContent)
+          : result.node
       if (node !== undefined) pushNode(children, node)
       i = result.nextIndex
     } else {
