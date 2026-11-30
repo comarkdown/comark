@@ -72,8 +72,8 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
+    "@comark/plugin-beautiful-mermaid": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
-    "@comark/plugin-mermaid": "workspace:*",
     "@sveltejs/package": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
     "@vitest/browser": "catalog:",

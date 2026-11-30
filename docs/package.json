@@ -13,8 +13,8 @@
   "dependencies": {
     "@ai-sdk/gateway": "catalog:",
     "@ai-sdk/vue": "catalog:",
+    "@comark/plugin-beautiful-mermaid": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
-    "@comark/plugin-mermaid": "workspace:*",
     "@comark/vue": "workspace:*",
     "@monaco-editor/loader": "catalog:",
     "@nuxtlabs/monarch-mdc": "catalog:",

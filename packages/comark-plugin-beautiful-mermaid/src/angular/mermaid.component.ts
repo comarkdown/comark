@@ -18,7 +18,7 @@ import { renderMermaidSVG, THEMES, type DiagramColors } from 'beautiful-mermaid'
  *
  * @example
  * ```typescript
- * import { Mermaid } from '@comark/plugin-mermaid/angular'
+ * import { Mermaid } from '@comark/plugin-beautiful-mermaid/angular'
  * ```
  */
 @Component({

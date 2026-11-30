@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { parseMarkdown } from 'comark'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/react'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
 
 // `Mermaid` derives its wrapper class from the incoming class string, so the
 // `class` -> `className` renderer remap is observable under SSR alone;

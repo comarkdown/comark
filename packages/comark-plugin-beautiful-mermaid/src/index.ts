@@ -192,7 +192,7 @@ export function searchProps(content: string, index = 0) {
  * @example
  * ```ts
  * import { parseMarkdown } from 'comark'
- * import mermaid from '@comark/plugin-mermaid'
+ * import mermaid from '@comark/plugin-beautiful-mermaid'
  *
  * const result = await parseMarkdown('```mermaid\ngraph TD; A-->B;\n```', {
  *   plugins: [mermaid({ theme: 'github-dark' })]

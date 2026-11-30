@@ -18,8 +18,8 @@ export interface MermaidProps {
  * @example
  * ```tsx
  * import { Markdown } from '@comark/react'
- * import mermaid from '@comark/plugin-mermaid'
- * import { Mermaid } from '@comark/plugin-mermaid/react'
+ * import mermaid from '@comark/plugin-beautiful-mermaid'
+ * import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
  *
  * <Markdown plugins={[mermaid()]} components={{ mermaid: Mermaid }}>{content}</Markdown>
  * ```

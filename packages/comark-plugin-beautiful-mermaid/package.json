@@ -1,7 +1,7 @@
 {
-  "name": "@comark/plugin-mermaid",
+  "name": "@comark/plugin-beautiful-mermaid",
   "version": "0.9.2",
-  "description": "Mermaid diagram plugin for Comark. Renders fenced mermaid code blocks in HTML, ANSI, Vue, React, Svelte and Angular.",
+  "description": "Mermaid diagram plugin for Comark, rendered with beautiful-mermaid. Supports HTML, ANSI, Vue, React, Svelte and Angular.",
   "keywords": [
     "comark",
     "diagram",
@@ -38,8 +38,8 @@
     "./vue": "./dist/vue.js",
     "./react": "./dist/react.js",
     "./angular": {
-      "types": "./dist/angular/types/comark-plugin-mermaid.d.ts",
-      "default": "./dist/angular/fesm2022/comark-plugin-mermaid.mjs"
+      "types": "./dist/angular/types/comark-plugin-beautiful-mermaid.d.ts",
+      "default": "./dist/angular/fesm2022/comark-plugin-beautiful-mermaid.mjs"
     },
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",

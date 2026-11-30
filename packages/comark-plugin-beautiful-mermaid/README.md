@@ -1,9 +1,9 @@
 <img src="https://github.com/comarkdown/comark/blob/main/assets/banner.jpg" width="100%" alt="Comark banner" />
 
-# @comark/plugin-mermaid
+# @comark/plugin-beautiful-mermaid
 
-[![npm version](https://img.shields.io/npm/v/@comark/plugin-mermaid?color=black)](https://npmx.dev/@comark/plugin-mermaid)
-[![npm downloads](https://img.shields.io/npm/dm/@comark/plugin-mermaid?color=black)](https://npm.chart.dev/@comark/plugin-mermaid)
+[![npm version](https://img.shields.io/npm/v/@comark/plugin-beautiful-mermaid?color=black)](https://npmx.dev/@comark/plugin-beautiful-mermaid)
+[![npm downloads](https://img.shields.io/npm/dm/@comark/plugin-beautiful-mermaid?color=black)](https://npm.chart.dev/@comark/plugin-beautiful-mermaid)
 [![CI](https://img.shields.io/github/actions/workflow/status/comarkdown/comark/ci.yml?branch=main&color=black)](https://github.com/comarkdown/comark/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/mermaid)
 [![license](https://img.shields.io/github/license/comarkdown/comark?color=black)](https://github.com/comarkdown/comark/blob/main/LICENSE)
@@ -22,16 +22,16 @@ Mermaid plugin for [Comark](https://comark.dev). Renders fenced ` ```mermaid ` b
 ## Installation
 
 ```bash
-npm install @comark/plugin-mermaid
+npm install @comark/plugin-beautiful-mermaid
 # or
-pnpm add @comark/plugin-mermaid
+pnpm add @comark/plugin-beautiful-mermaid
 ```
 
 ## Usage
 
 ```ts
 import { parseMarkdown } from 'comark'
-import mermaid from '@comark/plugin-mermaid'
+import mermaid from '@comark/plugin-beautiful-mermaid'
 
 const result = await parseMarkdown('```mermaid\ngraph TD; A-->B;\n```', {
   plugins: [mermaid()],
@@ -43,8 +43,8 @@ The plugin stores the diagram source in the node. Rendering needs a `Mermaid` co
 ```vue
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/vue'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'
 </script>
 
 <template>
@@ -54,8 +54,8 @@ import { Mermaid } from '@comark/plugin-mermaid/vue'
 
 ```tsx
 import { Markdown } from '@comark/react'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/react'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
 
 <Markdown plugins={[mermaid()]} components={{ mermaid: Mermaid }}>{content}</Markdown>
 ```
@@ -63,14 +63,14 @@ import { Mermaid } from '@comark/plugin-mermaid/react'
 ```svelte
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import mermaid from '@comark/plugin-mermaid'
-  import { Mermaid } from '@comark/plugin-mermaid/svelte'
+  import mermaid from '@comark/plugin-beautiful-mermaid'
+  import { Mermaid } from '@comark/plugin-beautiful-mermaid/svelte'
 </script>
 
 <Markdown {content} plugins={[mermaid()]} components={{ mermaid: Mermaid }} />
 ```
 
-Each component entry exports only its component, so the plugin always comes from the package root. The Angular adapter (`@comark/plugin-mermaid/angular`) and the HTML and ANSI render functions (`@comark/plugin-mermaid/html`, `@comark/plugin-mermaid/ansi`) follow the same rule.
+Each component entry exports only its component, so the plugin always comes from the package root. The Angular adapter (`@comark/plugin-beautiful-mermaid/angular`) and the HTML and ANSI render functions (`@comark/plugin-beautiful-mermaid/html`, `@comark/plugin-beautiful-mermaid/ansi`) follow the same rule.
 
 ## API
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import { parseMarkdown } from 'comark'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/svelte'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/svelte'
 import MarkdownDocument from '../../src/components/MarkdownDocument.svelte'
 
 /** Strip Svelte SSR hydration comments from rendered HTML */

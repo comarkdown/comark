@@ -24,7 +24,7 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 │   ├── comark-svelte/    # Svelte 5 renderer (@comark/svelte)
 │   ├── comark-angular/   # Angular 21+ renderer (@comark/angular)
 │   ├── comark-plugin-katex/ # Official KaTeX math plugin (@comark/plugin-katex: Vue/React/Svelte/Angular/HTML/ANSI adapters)
-│   ├── comark-plugin-mermaid/ # Official Mermaid diagram plugin (@comark/plugin-mermaid: Vue/React/Svelte/Angular/HTML/ANSI adapters)
+│   ├── comark-plugin-beautiful-mermaid/ # Official Mermaid diagram plugin (@comark/plugin-beautiful-mermaid: Vue/React/Svelte/Angular/HTML/ANSI adapters)
 │   └── comark-nuxt/      # Deprecated @comark/nuxt wrapper around @comark/vue/nuxt
 ├── examples/
 │   ├── 1.frameworks/     # Nuxt, Next.js, Astro, SvelteKit, VitePress
@@ -171,11 +171,11 @@ Official KaTeX math plugin: the `math()` parser plugin, the KaTeX loaders (`load
 - Framework packages are **devDependencies only**: emitted entries keep bare `vue`/`react`/`@angular/core` imports that resolve from the consumer's app, so this package never declares a framework as a peer. `svelte-package` warns that `svelte` is not a dependency; that warning is expected.
 - `comark/utils` re-exports `findBracketClose` and `isBracketMath` from `src/internal/bracket-math.ts`, because the plugin scans brackets the same way `autoCloseMarkdown()` does.
 
-### `@comark/plugin-mermaid` (`packages/comark-plugin-mermaid/`)
+### `@comark/plugin-beautiful-mermaid` (`packages/comark-plugin-beautiful-mermaid/`)
 
 Official Mermaid diagram plugin: the `mermaid()` parser plugin, which turns ` ```mermaid ` fences into `mermaid` AST nodes, and the `Mermaid` component for every framework, with `beautiful-mermaid` as a regular dependency so installing the package is enough.
 
-- Entry points: `.` (parser plugin, `MermaidConfig`, `ThemeNames`), `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`. Each component entry exports only its component, so the plugin comes from the package root: `import mermaid from '@comark/plugin-mermaid'` plus `import { Mermaid } from '@comark/plugin-mermaid/vue'`.
+- Entry points: `.` (parser plugin, `MermaidConfig`, `ThemeNames`), `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`. Each component entry exports only its component, so the plugin comes from the package root: `import mermaid from '@comark/plugin-beautiful-mermaid'` plus `import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'`.
 - Built with `tsc` (`tsconfig.build.json` covers every entry except `src/svelte` and `src/angular`), then `svelte-package -i src/svelte -o dist/svelte -p`, then `ng-packagr -p ng-package.json`.
 - ng-packagr sets an entry point's root directory to the folder holding its entry file, so the Angular entry cannot import `src/index.ts`. `src/angular/theme.ts` is a bundled copy of the `ThemeNames` union and must stay in sync; `tsconfig.lib.json` is ng-packagr's project config.
 - Framework packages are **devDependencies only**, as in `@comark/plugin-katex`: emitted entries keep bare `vue`/`react`/`@angular/core` imports that resolve from the consumer's app.
@@ -241,8 +241,8 @@ import binding, { Binding, resolveIfWrapper, selectIfBranch, shouldRenderIf } fr
 import math, { loadKatex, typesetMath } from '@comark/plugin-katex' // parse only
 import { Math as MathVue } from '@comark/plugin-katex/vue' // also /react, /svelte, /angular, /html, /ansi
 import '@comark/plugin-katex/katex.css' // KaTeX stylesheet
-import mermaid, { type MermaidConfig, type ThemeNames } from '@comark/plugin-mermaid' // parse only
-import { Mermaid as MermaidVue } from '@comark/plugin-mermaid/vue' // also /react, /svelte, /angular, /html, /ansi
+import mermaid, { type MermaidConfig, type ThemeNames } from '@comark/plugin-beautiful-mermaid' // parse only
+import { Mermaid as MermaidVue } from '@comark/plugin-beautiful-mermaid/vue' // also /react, /svelte, /angular, /html, /ansi
 
 // Renderers and framework plugin wrappers (plugin function + UI component)
 import { createHtmlRenderer, renderHtml, renderHtmlFromDocument } from '@comark/html'

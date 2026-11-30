@@ -214,8 +214,8 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
   ```vue [Diagram.vue]
   <script setup lang="ts">
   import { Markdown } from '@comark/vue'
-  import mermaid from '@comark/plugin-mermaid'
-  import { Mermaid } from '@comark/plugin-mermaid/vue'
+  import mermaid from '@comark/plugin-beautiful-mermaid'
+  import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'
 
   defineProps<{ content: string }>()
   </script>

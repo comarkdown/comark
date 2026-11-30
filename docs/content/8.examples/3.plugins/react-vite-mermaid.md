@@ -15,7 +15,7 @@ defaultValue: src/App.tsx
 ---
 ::
 
-This example renders fenced `mermaid` code blocks as SVG diagrams in React and Vite using `@comark/plugin-mermaid`.
+This example renders fenced `mermaid` code blocks as SVG diagrams in React and Vite using `@comark/plugin-beautiful-mermaid`.
 
 ## Features
 
@@ -27,14 +27,14 @@ This example renders fenced `mermaid` code blocks as SVG diagrams in React and V
 
 1. Install the plugin:
    ```bash
-   npm install @comark/react @comark/plugin-mermaid
+   npm install @comark/react @comark/plugin-beautiful-mermaid
    ```
 
 2. Import the `mermaid` plugin and `Mermaid` component:
    ```tsx
    import { MarkdownClient } from '@comark/react'
-   import mermaid from '@comark/plugin-mermaid'
-   import { Mermaid } from '@comark/plugin-mermaid/react'
+   import mermaid from '@comark/plugin-beautiful-mermaid'
+   import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
    ```
 
 3. Pass the plugin and component to `MarkdownClient`:

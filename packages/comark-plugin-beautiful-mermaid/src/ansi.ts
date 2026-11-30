@@ -8,8 +8,8 @@ import { renderMermaidASCII, THEMES } from 'beautiful-mermaid'
  *
  * @example
  * ```typescript
- * import mermaid from '@comark/plugin-mermaid'
- * import { Mermaid } from '@comark/plugin-mermaid/ansi'
+ * import mermaid from '@comark/plugin-beautiful-mermaid'
+ * import { Mermaid } from '@comark/plugin-beautiful-mermaid/ansi'
  * import { createAnsiRenderer } from '@comark/ansi'
  *
  * const renderAnsi = createAnsiRenderer({ plugins: [mermaid()], components: { Mermaid } })

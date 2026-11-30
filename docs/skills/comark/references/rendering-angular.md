@@ -498,8 +498,8 @@ Use `defineMarkdownComponent` or `defineMarkdownDocumentComponent` to create pre
 import { defineMarkdownComponent } from '@comark/angular'
 import math from '@comark/plugin-katex'
 import { Math } from '@comark/plugin-katex/angular'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/angular'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/angular'
 
 export const DocsMarkdown = defineMarkdownComponent({
   plugins: [math(), mermaid()],
@@ -550,8 +550,8 @@ import { AppComponent } from './app.component'
 import { provideMarkdown, provideMarkdownDocument } from '@comark/angular'
 import math from '@comark/plugin-katex'
 import { Math } from '@comark/plugin-katex/angular'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/angular'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/angular'
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -639,8 +639,8 @@ export class AppComponent {
 ```typescript
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
-import mermaid from '@comark/plugin-mermaid'
-import { Mermaid } from '@comark/plugin-mermaid/angular'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/angular'
 
 @Component({
   selector: 'app-root',

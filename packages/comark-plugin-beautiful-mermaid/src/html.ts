@@ -9,8 +9,8 @@ import { escapeHtml } from 'comark/utils'
  *
  * @example
  * ```typescript
- * import mermaid from '@comark/plugin-mermaid'
- * import { Mermaid } from '@comark/plugin-mermaid/html'
+ * import mermaid from '@comark/plugin-beautiful-mermaid'
+ * import { Mermaid } from '@comark/plugin-beautiful-mermaid/html'
  * import { createHtmlRenderer } from '@comark/html'
  *
  * const renderHtml = createHtmlRenderer({
