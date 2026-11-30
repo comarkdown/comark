@@ -785,9 +785,11 @@ function healRegion(text: string, o: Opts): string {
         const from = i + 2
         const limit = Math.min(len, from + Math.max(0, linkBudget))
         const end = scanDestination(text, from, len, limit)
-        // Charge the destination: what it took to read, or the whole window
-        // when the scan gave up and the text fell back to prose.
-        linkBudget -= end > 0 ? end - from : limit - from
+        // Charge the destination for what the scan actually read, whatever the
+        // outcome: a rejected short destination (`[see](also this)`) costs a few
+        // characters, not the whole window, so a handful of them cannot starve
+        // every later link.
+        linkBudget -= Math.max(0, scanReach - from)
         if (end > 0) {
           i = end // complete `[text](url)`
           continue
@@ -923,6 +925,12 @@ const LINK_INVALID = -1
 /** Ran out of text: the link is still being typed. */
 const LINK_OPEN = -2
 
+/**
+ * Furthest index the running destination scan inspected, so the caller can
+ * charge the scan budget for the text actually read.
+ */
+let scanReach = 0
+
 /** Whitespace between link parts: spaces, tabs, and at most one line ending. */
 function skipLinkSpace(text: string, from: number, limit: number): number {
   let i = from
@@ -937,6 +945,7 @@ function skipLinkSpace(text: string, from: number, limit: number): number {
     }
     i++
   }
+  scanReach = i
   return i
 }
 
@@ -953,15 +962,23 @@ function scanBareDestination(text: string, from: number, limit: number): number 
       i++
     } else if (c === 40 /* ( */) {
       // The parser caps nesting here, so deeper text cannot be a destination.
-      if (++depth > MAX_PAREN_DEPTH) return LINK_INVALID
+      if (++depth > MAX_PAREN_DEPTH) {
+        scanReach = i
+        return LINK_INVALID
+      }
     } else if (c === 41 /* ) */) {
-      if (depth === 0) return i
+      if (depth === 0) {
+        scanReach = i
+        return i
+      }
       depth--
     } else if (c <= 32 || c === 127) {
       // The parser ends a destination at whitespace or any control character.
+      scanReach = i
       return depth === 0 ? i : LINK_INVALID
     }
   }
+  scanReach = limit
   return LINK_OPEN
 }
 
@@ -972,11 +989,14 @@ function scanAngleDestination(text: string, from: number, limit: number): number
     if (c === 92 /* \ */) {
       i++
     } else if (c === 62 /* > */) {
+      scanReach = i + 1
       return i + 1
     } else if (c === 60 /* < */ || c === 10 /* \n */) {
+      scanReach = i
       return LINK_INVALID
     }
   }
+  scanReach = limit
   return LINK_OPEN
 }
 
@@ -984,15 +1004,24 @@ function scanAngleDestination(text: string, from: number, limit: number): number
 function scanLinkTitle(text: string, from: number, limit: number): number {
   const open = text.charCodeAt(from)
   const closer = open === 34 /* " */ || open === 39 /* ' */ ? open : open === 40 /* ( */ ? 41 : -1
-  if (closer === -1) return LINK_INVALID
+  if (closer === -1) {
+    scanReach = from
+    return LINK_INVALID
+  }
   for (let i = from + 1; i < limit; i++) {
     const c = text.charCodeAt(i)
     if (c === 92 /* \ */) {
       i++
     } else if (c === closer) {
+      scanReach = i + 1
       return i + 1
+    } else if (open === 40 /* ( */ && c === 40 /* ( */) {
+      // A `(...)` title cannot contain an unescaped `(` (CommonMark §6.3).
+      scanReach = i
+      return LINK_INVALID
     }
   }
+  scanReach = limit
   return LINK_OPEN
 }
 
@@ -1007,21 +1036,20 @@ function scanLinkTitle(text: string, from: number, limit: number): number {
  * be a link at all and must keep flowing as prose.
  */
 function scanDestination(text: string, from: number, len: number, limit: number): number {
+  scanReach = from
   // Running out of text heals; running out of the scan budget cannot be
   // decided, so the text stays prose.
   const unfinished = limit < len ? LINK_INVALID : 0
-  // `](<` always reads as an attempt at a destination, so a broken angle
-  // destination heals instead of leaving `](` in the text. A bare destination
-  // that does not end at `)` is prose (`[see](also this)`), as before.
-  let invalid = LINK_INVALID
 
   let i = skipLinkSpace(text, from, limit)
   if (i >= limit) return unfinished
 
   if (text.charCodeAt(i) === 60 /* < */) {
-    invalid = unfinished
+    // `](<` always reads as an attempt at a destination, so an unclosed or
+    // broken angle destination heals instead of leaving `](` in the text. A
+    // bare destination that does not end at `)` is prose (`[see](also this)`).
     const next = scanAngleDestination(text, i + 1, limit)
-    if (next < 0) return invalid
+    if (next < 0) return unfinished
     i = next
   } else {
     const next = scanBareDestination(text, i, limit)
@@ -1031,16 +1059,19 @@ function scanDestination(text: string, from: number, len: number, limit: number)
     i = next
   }
 
-  i = skipLinkSpace(text, i, limit)
-  if (i >= limit) return unfinished
-  if (text.charCodeAt(i) === 41 /* ) */) return i
+  const spaced = skipLinkSpace(text, i, limit)
+  if (spaced >= limit) return unfinished
+  if (text.charCodeAt(spaced) === 41 /* ) */) return spaced
+  // A title must be separated from the destination by whitespace, so
+  // `](<url>"title")` is prose and `](<url>)` closes at the `)`.
+  if (spaced === i) return LINK_INVALID
 
-  const afterTitle = scanLinkTitle(text, i, limit)
-  if (afterTitle < 0) return afterTitle === LINK_OPEN ? unfinished : invalid
+  const afterTitle = scanLinkTitle(text, spaced, limit)
+  if (afterTitle < 0) return afterTitle === LINK_OPEN ? unfinished : LINK_INVALID
 
   i = skipLinkSpace(text, afterTitle, limit)
   if (i >= limit) return unfinished
-  return text.charCodeAt(i) === 41 /* ) */ ? i : invalid
+  return text.charCodeAt(i) === 41 /* ) */ ? i : LINK_INVALID
 }
 
 /** LIFO closers for everything still open. */
