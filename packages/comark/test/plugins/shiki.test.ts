@@ -81,13 +81,14 @@ describe('shiki line layout', () => {
     })
   }
 
-  it('skips comments a transformer inserts between lines', async () => {
-    const document = await parseMarkdown('```js {2}\na\nb\n```', {
+  it('keeps line newlines across nodes a transformer inserts between lines', async () => {
+    const document = await parseMarkdown('```js {3}\na\nb\nc\n```', {
       plugins: [
         shiki({
           transformers: [
             {
               code(node) {
+                node.children.splice(3, 0, { type: 'element', tagName: 'wbr', properties: {}, children: [] })
                 node.children.splice(1, 0, { type: 'comment', value: 'note' })
               },
             },
@@ -98,9 +99,16 @@ describe('shiki line layout', () => {
     const code = (document.nodes[0] as ElementNode)[2] as ElementNode
     const children = code.slice(2) as ElementNode[]
 
-    expect(children.map((child) => child[0])).toEqual(['span', null, '\n', 'span'])
+    // A comment renders nothing, so line 1 still owns its newline; a `<wbr>` is void and must not take one.
+    expect(children.map((child) => child[0])).toEqual(['span', null, 'span', 'wbr', '\n', 'span'])
+    expect(children[0].at(-1)).toBe('\n')
     expect(children[1]).toEqual([null, {}, 'note'])
-    expect(children[3][1]).toEqual({ class: 'line highlight' })
-    expect(textContent(code)).toBe('a\nb')
+    expect(children[3]).toEqual(['wbr', {}])
+    expect(children.filter((child) => child[0] === 'span').map((line) => line[1].class)).toEqual([
+      'line',
+      'line',
+      'line highlight',
+    ])
+    expect(textContent(code)).toBe('a\nb\nc')
   })
 })

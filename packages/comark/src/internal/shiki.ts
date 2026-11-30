@@ -441,15 +441,19 @@ export async function highlightCodeBlocks(
     for (let c = 0; c < codeChildren.length; c++) {
       const child = codeChildren[c]
       codeChildren[write++] = child
-      // Comments a transformer inserts are not lines: they render no text and must not take the newline.
-      if (Array.isArray(child) && child[0] !== null) {
+      // Only Shiki's `span.line` is a line; comments or elements a transformer inserts must not take the newline.
+      if (Array.isArray(child) && child[0] === 'span' && ` ${child[1].class} `.includes(' line ')) {
         if (highlightSet !== null && highlightSet.has(line)) {
           child[1].class = `${child[1].class ?? ''} highlight`.trim()
         }
         // The newline lives inside its line, so `.line { display: block }` neither doubles nor drops line breaks.
-        if (codeChildren[c + 1] === '\n') {
+        // It may sit after comments a transformer inserted, which render nothing and stay in place.
+        let next = c + 1
+        while (Array.isArray(codeChildren[next]) && codeChildren[next][0] === null) next++
+        if (codeChildren[next] === '\n') {
           child.push('\n')
-          c++
+          for (let k = c + 1; k < next; k++) codeChildren[write++] = codeChildren[k]
+          c = next
         }
         line += 1
       }
