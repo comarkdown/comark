@@ -170,6 +170,12 @@ describe('lists, emphasis and headings', () => {
       'a component after a code block in a tight list item',
       '- intro\n  ~~~\n  code\n  ~~~\n  ::box\n  # Title\n  ::\n',
     ],
+    [
+      'a tight list next to an item that keeps its paragraphs',
+      '- before\n  ~~~\n  code\n  ~~~\n  after\n- sibling\n  - child\n',
+    ],
+    ['a comment between formatted text in a list item', '- **a**<!--x-->**b**\n  - nested\n'],
+    ['a comment between formatted text in a single-paragraph list item', '- **a**<!--x-->**b**\n'],
     ['a list nested under item 10', '10. ten\n    - nested\n'],
     [
       'a list nested under the tenth item',

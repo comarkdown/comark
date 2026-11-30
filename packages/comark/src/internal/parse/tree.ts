@@ -47,6 +47,8 @@ interface ProcessState {
   headingIds?: HeadingIdTracker
   startLine: number
   autoUnwrap: boolean
+  /** Whether each list item's lead paragraph drops its `<p>`, decided once per list. */
+  tightItems: Map<Token, boolean>
   /** Unclosed HTML open tags, outer -> inner. Lives across blocks like the heading id stack. */
   htmlStack: HtmlOpenFrame[]
 }
@@ -72,17 +74,41 @@ const tightSiblings = new Set([
 
 /**
  * Whether the hidden paragraph opening a list item can drop its `<p>`, as CommonMark renders it.
- * Every later block in the item must be in {@link tightSiblings}: `renderMarkdown` reads a component next to item text as inline, and text after a block would lose its indentation.
+ * The answer holds for the whole list: a `<p>` kept in one item makes `renderMarkdown` write the list loose.
+ * An item qualifies when a leading paragraph is its only paragraph and its other blocks are in {@link tightSiblings}.
+ * Otherwise `renderMarkdown` would read a component next to item text as inline, or drop the indentation of text after a block.
  */
-function isTightLeadParagraph(tokens: Token[], start: number, next: number): boolean {
-  if (tokens[start - 1]?.type !== 'list_item_open') return false
-  const level = tokens[start].level
-  for (let i = next; i < tokens.length; i++) {
+function isTightLeadParagraph(tokens: Token[], start: number, state: ProcessState): boolean {
+  const item = tokens[start - 1]
+  if (item?.type !== 'list_item_open') return false
+  const cached = state.tightItems.get(item)
+  if (cached !== undefined) return cached
+
+  let list = start - 2
+  while (list > 0 && (tokens[list].level !== item.level - 1 || tokens[list].nesting !== 1)) list--
+  const listLevel = tokens[list].level
+  const items: Token[] = []
+  let tight = true
+  let first = false
+  let leadAttrs = false
+  for (let i = list + 1; i < tokens.length && tokens[i].level > listLevel; i++) {
     const token = tokens[i]
-    if (token.level < level) return true
-    if (token.level === level && token.nesting !== -1 && !tightSiblings.has(token.type)) return false
+    if (token.level === listLevel + 1 && token.type === 'list_item_open') {
+      items.push(token)
+      first = true
+      leadAttrs = false
+    } else if (token.level === listLevel + 2 && token.nesting !== -1) {
+      if (token.type === 'paragraph_open') {
+        if (!first || !token.hidden) tight = false
+        leadAttrs = Boolean(token.attrs?.length)
+      } else if (!tightSiblings.has(token.type) || leadAttrs) {
+        tight = false
+      }
+      first = false
+    }
   }
-  return true
+  for (const entry of items) state.tightItems.set(entry, tight)
+  return tight
 }
 
 function appendNodes(target: Node[], items: readonly Node[]): void {
@@ -590,7 +616,7 @@ const processors: Record<string, Processor> = {
       tokens[start].hidden &&
       state.autoUnwrap &&
       Object.keys((result.node as ElementNode)[1]).length === 0 &&
-      isTightLeadParagraph(tokens, start, nextIndex)
+      isTightLeadParagraph(tokens, start, state)
     ) {
       ;(result.node as ElementNode)[0] = 'fragment'
     }
@@ -692,6 +718,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     headingIds: createHeadingIdTracker(options.headingIds ?? true),
     startLine: options.startLine ?? 0,
     autoUnwrap: options.autoUnwrap ?? false,
+    tightItems: new Map(),
     htmlStack: [],
   }
   const nodes: Node[] = []
