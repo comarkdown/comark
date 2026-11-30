@@ -78,5 +78,25 @@
     "tslib": "catalog:",
     "vitest": "catalog:",
     "vue": "catalog:"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=21.0.0 <23.0.0",
+    "react": "^19.3.0",
+    "svelte": "^5.57.1",
+    "vue": "^3.5.43"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
   }
 }
