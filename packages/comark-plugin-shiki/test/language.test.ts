@@ -30,6 +30,11 @@ async function highlightSamples(): Promise<ThemedToken[][][]> {
         });
         const result = workerData.samples.map(code => highlighter.codeToTokensBase(code, {
           lang: 'mdc', theme: 'github-dark', includeExplanation: true,
+          // Explanations tokenize each line twice with a per-line time limit.
+          // When one pass is cut short by the 500ms default the two passes
+          // disagree and shiki reads past the end of its scope tokens. The
+          // outer 3s timer still fails a real backtracking hang.
+          tokenizeTimeLimit: 60000,
         }));
         highlighter.dispose();
         parentPort.postMessage(result);
