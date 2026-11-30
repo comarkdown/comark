@@ -19,6 +19,13 @@ type ProcessorResult = {
    * matching how parse5 / hast-util-raw places sequential root children.
    */
   siblingOfHtmlStack?: boolean
+  /**
+   * When true, `node` comes from an unknown non-block `*_open` pair (an inline
+   * plugin such as mark or ins). Its tag is not in {@link inlineTags}, so it is
+   * inline content only because the caller says so; it must not flush the
+   * pending `<p>` of a block HTML frame.
+   */
+  inlineContent?: boolean
 }
 
 export interface ProcessorOptions {
@@ -51,6 +58,12 @@ interface ProcessState {
   tightItems: Map<Token, boolean>
   /** Unclosed HTML open tags, outer -> inner. Lives across blocks like the heading id stack. */
   htmlStack: HtmlOpenFrame[]
+  /**
+   * Last close-token position per token array, keyed by `<type>@<level>`.
+   * Built on demand for arrays holding unknown `*_open` tokens so the pairing
+   * check stays linear instead of rescanning the suffix per opener.
+   */
+  closePositions: Map<Token[], Map<string, number>>
 }
 
 type Processor = (tokens: Token[], start: number, state: ProcessState) => ProcessorResult
@@ -126,11 +139,11 @@ function pushNode(nodes: Node[], node: Node) {
   else nodes.push(node)
 }
 
-function isInlineish(node: Node): boolean {
+function isInlineish(node: Node, inlineContent = false): boolean {
   if (typeof node === 'string') return true
   if (!Array.isArray(node)) return false
   const tag = node[0]
-  return tag === null || inlineTags.has(tag as string)
+  return tag === null || inlineTags.has(tag as string) || inlineContent
 }
 
 function flushPendingInline(frame: HtmlOpenFrame) {
@@ -176,11 +189,11 @@ function deliverBlock(state: ProcessState, node: Node | undefined): Node | undef
 }
 
 /** Nest an inline/finished node into the open HTML frame during processInline. */
-function deliverInline(state: ProcessState, node: Node | undefined): Node | undefined {
+function deliverInline(state: ProcessState, node: Node | undefined, inlineContent = false): Node | undefined {
   if (node === undefined) return undefined
   if (state.htmlStack.length === 0) return node
   const top = state.htmlStack[state.htmlStack.length - 1]
-  if (top.block && isInlineish(node)) {
+  if (top.block && isInlineish(node, inlineContent)) {
     top.pendingInline.push(node)
   } else {
     flushPendingInline(top)
@@ -218,8 +231,50 @@ function tryCommentTag(content: string, state: ProcessState): ProcessorResult | 
   return null
 }
 
+/**
+ * Index the last position of every close token in `tokens`, once per array and
+ * keyed by type and level. `hasCloseToken` only needs to know whether a close
+ * follows an opener, and the last position answers that in constant time.
+ */
+function closeTokenPositions(tokens: Token[], state: ProcessState): Map<string, number> {
+  let positions = state.closePositions.get(tokens)
+  if (positions) return positions
+  positions = new Map()
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (!token.type.endsWith('_close')) continue
+    positions.set(`${token.type}@${token.level}`, i)
+  }
+  state.closePositions.set(tokens, positions)
+  return positions
+}
+
+/**
+ * True when a token of `closeType` at `level` follows `start`. Plugins that
+ * push an open token without a matching close would otherwise make the
+ * fallback below swallow every remaining token in the array.
+ */
+function hasCloseToken(tokens: Token[], start: number, closeType: string, level: number, state: ProcessState): boolean {
+  const lastPosition = closeTokenPositions(tokens, state).get(`${closeType}@${level}`)
+  return lastPosition !== undefined && lastPosition > start
+}
+
 function processToken(tokens: Token[], i: number, state: ProcessState): ProcessorResult | undefined {
-  return processors[tokens[i].type]?.(tokens, i, state)
+  const token = tokens[i]
+  const processor = processors[token.type]
+  if (processor) return processor(tokens, i, state)
+  if (token.nesting === 1 && token.tag && token.type.endsWith('_open')) {
+    const closeType = `${token.type.slice(0, -5)}_close`
+    if (!hasCloseToken(tokens, i, closeType, token.level, state)) return undefined
+    // Inline pairs (mark, ins) keep the surrounding HTML stack; block
+    // containers (markdown-it-container, deflist) own an HTML scope like
+    // blockquote and lists, so open tags inside cannot capture their siblings.
+    const result = openCloseToken(closeType, '', token.block === true)(tokens, i, state)
+    // Every token a block state pushes sets `block`, so a false one comes from an
+    // inline plugin (mark, ins): mark the node as inline content of an HTML frame.
+    return token.block === true ? result : { ...result, inlineContent: true }
+  }
+  return undefined
 }
 
 /**
@@ -241,7 +296,8 @@ function processInline(inlineTokens: Token[], state: ProcessState, nestHtml = tr
       i += 1
       continue
     }
-    const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+    const node =
+      nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node, result.inlineContent) : result.node
     if (node !== undefined) pushNode(nodes, node)
     i = result.nextIndex
   }
@@ -293,7 +349,10 @@ function processChildren(
     if (result) {
       // Same nesting rule as processInline: free nodes join the open HTML
       // frame when nestHtml is on (e.g. block children under bare HTML).
-      const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+      const node =
+        nestHtml || state.htmlStack.length > depth
+          ? deliverInline(state, result.node, result.inlineContent)
+          : result.node
       if (node !== undefined) pushNode(children, node)
       i = result.nextIndex
     } else {
@@ -720,6 +779,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     autoUnwrap: options.autoUnwrap ?? false,
     tightItems: new Map(),
     htmlStack: [],
+    closePositions: new Map(),
   }
   const nodes: Node[] = []
   let i = 0
