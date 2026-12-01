@@ -120,7 +120,7 @@ describe('markdown-it plugin open/close tokens', () => {
       plugins: [{ name: 'test-mark', markdownItPlugins: [markPlugin] }],
     })
 
-    expect(nodes).toEqual([['div', { $: { html: 1, block: 1 } }, 'Hello ', ['mark', {}, 'world'], '!']])
+    expect(nodes).toEqual([['div', { $: { html: 1, block: 1 } }, ['p', {}, 'Hello ', ['mark', {}, 'world'], '!']]])
 
     // Same with an HTML comment between the text: comments stay inline content.
     const { nodes: withComment } = await parseMarkdown('<div>\n\nHello <!--c--> ==world==!\n\n</div>', {
@@ -128,7 +128,7 @@ describe('markdown-it plugin open/close tokens', () => {
     })
 
     expect(withComment).toEqual([
-      ['div', { $: { html: 1, block: 1 } }, 'Hello ', [null, {}, 'c'], ' ', ['mark', {}, 'world'], '!'],
+      ['div', { $: { html: 1, block: 1 } }, ['p', {}, 'Hello ', [null, {}, 'c'], ' ', ['mark', {}, 'world'], '!']],
     ])
   })
 

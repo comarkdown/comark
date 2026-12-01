@@ -66,6 +66,11 @@ export default defineComarkPlugin(() => ({
               }
               paragraph.splice(2, 1)
               element[1].as = marker.type
+              // applyAutoUnwrap runs before post hooks and skips blockquotes.
+              if (element.length === 3 && state.options.autoUnwrap !== false) {
+                element[1] = { ...paragraph[1], ...element[1] }
+                element.splice(2, 1, ...paragraph.slice(2))
+              }
             }
           }
         }

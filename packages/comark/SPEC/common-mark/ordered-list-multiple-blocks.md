@@ -33,7 +33,11 @@
         [
           "blockquote",
           {},
-          "A quote here"
+          [
+            "p",
+            {},
+            "A quote here"
+          ]
         ],
         [
           "pre",
@@ -66,7 +70,7 @@
   <li>
     <p>First point:</p>
     <blockquote>
-      A quote here
+      <p>A quote here</p>
     </blockquote>
     <pre data-language="js"><code class="language-js">code()</code></pre>
   </li>

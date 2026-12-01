@@ -14,7 +14,11 @@
     [
       "blockquote",
       {},
-      "This is a simple blockquote"
+      [
+        "p",
+        {},
+        "This is a simple blockquote"
+      ]
     ]
   ]
 }
@@ -24,7 +28,7 @@
 
 ```html
 <blockquote>
-  This is a simple blockquote
+  <p>This is a simple blockquote</p>
 </blockquote>
 ```
 

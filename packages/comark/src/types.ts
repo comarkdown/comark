@@ -475,6 +475,7 @@ export interface ParserCoreOptions<
    * has only a single paragraph child, the paragraph wrapper is removed and its children
    * become direct children of the container. This creates cleaner HTML output.
    * Each slot is unwrapped on its own: the default content and every `#name` slot.
+   * List items are unwrapped too; blockquotes and raw HTML elements keep their `<p>`.
    *
    * @default true
    * @example

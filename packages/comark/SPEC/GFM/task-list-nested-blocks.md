@@ -42,7 +42,11 @@
         [
           "blockquote",
           {},
-          "Why this is wrong."
+          [
+            "p",
+            {},
+            "Why this is wrong."
+          ]
         ]
       ],
       [
@@ -92,7 +96,7 @@
       <input class="task-list-item-checkbox" type="checkbox" disabled> Option one
     </p>
     <blockquote>
-      Why this is wrong.
+      <p>Why this is wrong.</p>
     </blockquote>
   </li>
   <li class="task-list-item">

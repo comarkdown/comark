@@ -23,6 +23,11 @@ describe('default plugin options', () => {
       expect(tree.nodes).toEqual([['blockquote', { as: 'note' }, 'hi']])
     })
 
+    it('keeps the alert paragraph with autoUnwrap: false', async () => {
+      const tree = await parseMarkdown('> [!NOTE]\n> hi', { autoUnwrap: false })
+      expect(tree.nodes).toEqual([['blockquote', { as: 'note' }, ['p', {}, 'hi']]])
+    })
+
     it('parses HTML by default', async () => {
       const tree = await parseMarkdown('<strong class="bold">Hello</strong>')
       expect(tree.nodes).toEqual([['strong', { class: 'bold', $: { html: 1, block: 0 } }, 'Hello']])
@@ -84,7 +89,7 @@ describe('default plugin options', () => {
 
     it('keeps the [!NOTE] marker literal when disabled', async () => {
       const tree = await parseMarkdown('> [!NOTE]\n> hi', { registerDefaultPlugins: false })
-      expect(tree.nodes).toEqual([['blockquote', {}, '[!NOTE]\nhi']])
+      expect(tree.nodes).toEqual([['blockquote', {}, ['p', {}, '[!NOTE]\nhi']]])
     })
 
     it('does not append component closers when disabled', async () => {

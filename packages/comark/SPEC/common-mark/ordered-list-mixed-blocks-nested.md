@@ -50,7 +50,11 @@
         [
           "blockquote",
           {},
-          "A note"
+          [
+            "p",
+            {},
+            "A note"
+          ]
         ],
         [
           "ul",
@@ -119,7 +123,7 @@
     <p>Complex item:</p>
     <pre data-language="js"><code class="language-js">code()</code></pre>
     <blockquote>
-      A note
+      <p>A note</p>
     </blockquote>
     <ul>
       <li>

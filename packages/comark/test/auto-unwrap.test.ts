@@ -96,11 +96,11 @@ describe('applyAutoUnwrap', () => {
     ])
   })
 
-  it('should still unwrap a sole markdown paragraph under an HTML container', () => {
+  it('should keep a sole markdown paragraph under an HTML container', () => {
     const node: Node = ['details', { $: { html: 1, block: 1 } }, ['p', {}, 'Only body']]
 
     const result = applyAutoUnwrap(node)
-    expect(result).toEqual(['details', { $: { html: 1, block: 1 } }, 'Only body'])
+    expect(result).toBe(node)
   })
 
   it('should unwrap a nested paragraph within the depth cap', () => {

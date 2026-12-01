@@ -30,6 +30,7 @@ function isSlot(node: Node): boolean {
  * -> `['alert', {}, 'Text']`). Recursion is capped at {@link TREE_WALK_MAX_DEPTH}
  * element levels; deeper subtrees are left as-is.
  * Named slots don't count: each slot and the default content are unwrapped on their own.
+ * Blockquotes and raw HTML elements are never unwrapped.
  */
 export function applyAutoUnwrap(node: Node): Node {
   return applyAutoUnwrapAt(node, 0)
@@ -64,7 +65,13 @@ function applyAutoUnwrapAt(node: Node, depth: number): Node {
     return node
   }
 
-  if (significantCount === 1 && Array.isArray(significant) && significant[0] === 'p') {
+  if (
+    significantCount === 1 &&
+    Array.isArray(significant) &&
+    significant[0] === 'p' &&
+    node[0] !== 'blockquote' &&
+    !node[1]?.$?.html
+  ) {
     // Lift the paragraph's attrs onto the parent so trailing `{attr}` survives the unwrap.
     // Parent attrs take precedence so explicit component props aren't overridden.
     const paragraphAttrs = significant[1] as Record<string, unknown> | undefined

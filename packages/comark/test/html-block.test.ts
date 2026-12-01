@@ -32,7 +32,7 @@ describe('html({ markdown })', () => {
       plugins: [html({ markdown: false })],
     })
 
-    expect(result.nodes).toEqual([['ai-thinking', { $: { html: 1, block: 1 } }, ['strong', {}, 'bold']]])
+    expect(result.nodes).toEqual([['ai-thinking', { $: { html: 1, block: 1 } }, ['p', {}, ['strong', {}, 'bold']]]])
   })
 
   it('still keeps closed HTML body literal without a blank line when markdown: false', async () => {
@@ -58,7 +58,7 @@ describe('html({ markdown })', () => {
     const result = await parseMarkdown('<DIV CLASS="x">\n\nhi <SPAN>a</SPAN>\n\n</DIV>\n\n<Hello>x</Hello>')
 
     expect(result.nodes).toEqual([
-      ['div', { $: { html: 1, block: 1 }, class: 'x' }, 'hi ', ['span', { $: { html: 1, block: 0 } }, 'a']],
+      ['div', { $: { html: 1, block: 1 }, class: 'x' }, ['p', {}, 'hi ', ['span', { $: { html: 1, block: 0 } }, 'a']]],
       ['Hello', { $: { html: 1, block: 1 } }, 'x'],
     ])
   })
@@ -95,7 +95,7 @@ describe('html({ markdown })', () => {
       plugins: [html({ markdown: false })],
     })
 
-    expect(result.nodes).toEqual([['div', { $: { html: 1, block: 1 } }, 'Hello ', ['strong', {}, 'World']]])
+    expect(result.nodes).toEqual([['div', { $: { html: 1, block: 1 } }, ['p', {}, 'Hello ', ['strong', {}, 'World']]]])
   })
 
   it('nests following markdown under an incomplete bare HTML opener (EOF)', async () => {
@@ -172,7 +172,9 @@ this is **markdown**
 
 </main>`)
 
-    expect(result.nodes).toEqual([['main', { $: { html: 1, block: 1 } }, 'this is ', ['strong', {}, 'markdown']]])
+    expect(result.nodes).toEqual([
+      ['main', { $: { html: 1, block: 1 } }, ['p', {}, 'this is ', ['strong', {}, 'markdown']]],
+    ])
   })
 
   it.skip('pairs HTML open/close split across paragraphs (inline opener + blank line)', async () => {
@@ -434,7 +436,7 @@ Your changes have been saved.
     // Second spans a free markdown paragraph -> block: 1.
     expect(result.nodes).toEqual([
       ['div', { $: { html: 1, block: 0 } }, 'This is a warning message.'],
-      ['div', { $: { html: 1, block: 1 } }, 'Your changes have been saved.'],
+      ['div', { $: { html: 1, block: 1 } }, ['p', {}, 'Your changes have been saved.']],
     ])
   })
 })

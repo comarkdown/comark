@@ -31,7 +31,11 @@
         [
           "blockquote",
           {},
-          "Quote level 1"
+          [
+            "p",
+            {},
+            "Quote level 1"
+          ]
         ],
         [
           "ul",
@@ -47,7 +51,11 @@
             [
               "blockquote",
               {},
-              "Quote level 2"
+              [
+                "p",
+                {},
+                "Quote level 2"
+              ]
             ]
           ]
         ]
@@ -64,13 +72,13 @@
   <li>
     <p>Item with quote:</p>
     <blockquote>
-      Quote level 1
+      <p>Quote level 1</p>
     </blockquote>
     <ul>
       <li>
         <p>Nested item with quote:</p>
         <blockquote>
-          Quote level 2
+          <p>Quote level 2</p>
         </blockquote>
       </li>
     </ul>

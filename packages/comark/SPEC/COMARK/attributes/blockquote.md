@@ -13,10 +13,14 @@
   "nodes": [
     [
       "blockquote",
-      {
-        "attr": "value"
-      },
-      "Blockquote"
+      {},
+      [
+        "p",
+        {
+          "attr": "value"
+        },
+        "Blockquote"
+      ]
     ]
   ]
 }
@@ -25,8 +29,8 @@
 ## HTML
 
 ```html
-<blockquote attr="value">
-  Blockquote
+<blockquote>
+  <p attr="value">Blockquote</p>
 </blockquote>
 ```
 

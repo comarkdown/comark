@@ -14,13 +14,17 @@
     [
       "blockquote",
       {},
-      "Quote ",
       [
-        "badge",
+        "p",
         {},
-        "x"
-      ],
-      " end"
+        "Quote ",
+        [
+          "badge",
+          {},
+          "x"
+        ],
+        " end"
+      ]
     ]
   ]
 }
@@ -30,9 +34,9 @@
 
 ```html
 <blockquote>
-  Quote <badge>
-    x
-  </badge> end
+  <p>
+    Quote <badge>x</badge> end
+  </p>
 </blockquote>
 ```
 

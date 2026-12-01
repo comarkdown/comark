@@ -35,7 +35,11 @@ Explain
             "block": 1
           }
         },
-        "Hello"
+        [
+          "p",
+          {},
+          "Hello"
+        ]
       ],
       [
         "p",
@@ -52,7 +56,7 @@ Explain
 ```html
 <details>
   <summary>
-    Hello
+    <p>Hello</p>
   </summary>
   <p>Explain</p>
 </details>
@@ -64,7 +68,9 @@ Explain
 <details>
 
 <summary>
+
 Hello
+
 </summary>
 
 Explain

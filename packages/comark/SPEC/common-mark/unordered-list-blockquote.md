@@ -27,7 +27,11 @@
         [
           "blockquote",
           {},
-          "This is a blockquote"
+          [
+            "p",
+            {},
+            "This is a blockquote"
+          ]
         ]
       ]
     ]
@@ -42,7 +46,7 @@
   <li>
     <p>Item with quote:</p>
     <blockquote>
-      This is a blockquote
+      <p>This is a blockquote</p>
     </blockquote>
   </li>
 </ul>

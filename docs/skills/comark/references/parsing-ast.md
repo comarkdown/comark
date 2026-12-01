@@ -82,7 +82,7 @@ Auto-unwrap removes single-paragraph `<p>` wrappers from container components:
 ["alert", {}, "Text"]
 ```
 
-Auto-unwrap applies to any container whose only child is a single paragraph.
+Auto-unwrap applies to any component or list item whose only child is a single paragraph. Blockquotes and raw HTML elements keep their `<p>`.
 
 ### Auto-close feature
 

@@ -29,15 +29,19 @@ author:
     [
       "blockquote",
       {},
-      "Quote from ",
       [
-        "binding",
-        {
-          ":value": "frontmatter.author.name",
-          "defaultValue": "anonymous"
-        }
-      ],
-      "."
+        "p",
+        {},
+        "Quote from ",
+        [
+          "binding",
+          {
+            ":value": "frontmatter.author.name",
+            "defaultValue": "anonymous"
+          }
+        ],
+        "."
+      ]
     ]
   ]
 }
@@ -47,7 +51,9 @@ author:
 
 ```html
 <blockquote>
-  Quote from Rumi.
+  <p>
+    Quote from Rumi.
+  </p>
 </blockquote>
 ```
 

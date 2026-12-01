@@ -18,7 +18,11 @@
       {
         "attr": "value"
       },
-      "Blockquote paragraph 1"
+      [
+        "p",
+        {},
+        "Blockquote paragraph 1"
+      ]
     ]
   ]
 }
@@ -28,12 +32,14 @@
 
 ```html
 <blockquote attr="value">
-  Blockquote paragraph 1
+  <p>Blockquote paragraph 1</p>
 </blockquote>
 ```
 
 ## Markdown
 
 ```md
-> Blockquote paragraph 1 {attr="value"}
+::blockquote{attr="value"}
+> Blockquote paragraph 1
+::
 ```
