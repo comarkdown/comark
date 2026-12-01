@@ -35,7 +35,8 @@ export type AnsiWriterOptions = AnsiPrinterOptions
  * @example
  * ```typescript
  * import { createAnsiPrinter } from '@comark/ansi'
- * import math, { Math } from '@comark/ansi/plugins/math'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/ansi'
  *
  * const printAnsi = createAnsiPrinter({
  *   plugins: [math()],

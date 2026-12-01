@@ -38,7 +38,7 @@ interface DefineMarkdownComponentOptions extends ParserOptions {
  * @example
  * ```tsx
  * import { defineMarkdownComponent } from '@comark/react'
- * import shiki from '@comark/react/plugins/shiki'
+ * import shiki from '@comark/plugin-shiki'
  * import toc from '@comark/react/plugins/toc'
  *
  * const BaseMarkdown = defineMarkdownComponent({

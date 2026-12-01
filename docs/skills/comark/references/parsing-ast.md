@@ -121,7 +121,7 @@ For syntax highlighting, pass the `shiki` plugin:
 
 ```typescript
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const content = `
 # Code Example
@@ -155,7 +155,7 @@ const result = await parseMarkdown(content, {
 ### Shiki plugin options
 
 ```typescript
-// Standard entry: comark/plugins/shiki
+// Standard entry: @comark/plugin-shiki
 interface ShikiOptions {
   registerDefaultLanguages?: boolean  // default: true
   registerDefaultThemes?: boolean     // default: true
@@ -168,7 +168,7 @@ interface ShikiOptions {
   preStyles?: boolean
 }
 
-// Core entry: comark/plugins/shiki/core (no defaults, no registerDefault* options)
+// Core entry: @comark/plugin-shiki/core (no defaults, no registerDefault* options)
 interface ShikiCoreOptions {
   themes: {                           // required
     light?: ThemeRegistration
@@ -183,7 +183,7 @@ interface ShikiCoreOptions {
 ### Dual theme support
 
 ```typescript
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const result = await parseMarkdown(content, {
   plugins: [

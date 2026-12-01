@@ -15,7 +15,7 @@ defaultValue: src/App.vue
 ---
 ::
 
-This example renders inline and display LaTeX math expressions in Vue and Vite using `@comark/vue/plugins/math` and KaTeX.
+This example renders inline and display LaTeX math expressions in Vue and Vite using `@comark/plugin-katex/vue` and KaTeX.
 
 ## Features
 
@@ -27,8 +27,9 @@ This example renders inline and display LaTeX math expressions in Vue and Vite u
 
 1. Import the `math` plugin, `Math` component, and KaTeX stylesheet:
    ```ts
-   import math, { Math } from '@comark/vue/plugins/math'
-   import 'katex/dist/katex.min.css'
+   import math from '@comark/plugin-katex'
+   import { Math } from '@comark/plugin-katex/vue'
+   import '@comark/plugin-katex/katex.css'
    ```
 
 2. Pass the plugin and component to `<Markdown>`:
@@ -84,6 +85,6 @@ This example renders inline and display LaTeX math expressions in Vue and Vite u
 
 ## Learn more
 
-- [Mathematics plugin documentation](/plugins/built-in/math)
+- [Mathematics plugin documentation](/plugins/official/katex)
 - [Vue rendering](/rendering/vue)
 - [KaTeX documentation](https://katex.org)

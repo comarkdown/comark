@@ -32,7 +32,8 @@ pnpm add @comark/angular
 ```typescript
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
-import { math, Math } from '@comark/angular/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
 
 @Component({
   selector: 'app-root',

@@ -4,7 +4,7 @@ import MarkdownExit from 'markdown-exit'
 import { markdownItComponents } from 'comark/plugins/components'
 import { markdownItAttributes } from 'comark/plugins/attributes'
 import { createMarkdownParser } from 'comark'
-import shiki, { getHighlighter } from '../packages/comark/src/plugins/shiki'
+import shiki, { getHighlighter } from '../packages/comark-plugin-shiki/src/index.ts'
 import { codeToHast } from 'shiki/core'
 
 const short = `
@@ -49,7 +49,7 @@ const tree = await parseMarkdown(markdown, {
 \`\`\`vue
 <script setup>
 import { Markdown } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 </script>
 
 <template>

@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/react": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "comark": "workspace:*",

@@ -20,7 +20,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { createMarkdownParser } from 'comark'
-import rangi from 'comark/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import toc from 'comark/plugins/toc'
 import security from 'comark/plugins/security'
 

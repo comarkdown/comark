@@ -1,4 +1,5 @@
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
+import katex from '@comark/plugin-katex'
 import type { ComarkPlugin } from 'comark'
 import { caret, fade, pace, typewriter, type StreamEffect } from 'comark/effects'
 import { SAMPLE_MARKDOWN } from './sample'
@@ -26,7 +27,7 @@ const DEFAULT_EFFECTS: EffectToggles = { pace: false, fade: true, typewriter: fa
 
 // Created once and shared by every renderer. Each renderer's `createStreamRenderer` keeps its own
 // per-effect state, so sharing these instances does not mix the columns together.
-const plugins: readonly ComarkPlugin[] = [shiki()]
+const plugins: readonly ComarkPlugin[] = [shiki(), katex()]
 
 // Order matters: `pace` first so later effects only see released text, `caret` last.
 function buildEffects(enabled: EffectToggles, speed: number): StreamEffect[] {

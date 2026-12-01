@@ -8,8 +8,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-katex": "workspace:*",
     "@comark/vue": "workspace:*",
-    "katex": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {

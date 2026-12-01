@@ -1,0 +1,55 @@
+{
+  "name": "@comark/plugin-shiki",
+  "version": "0.9.2",
+  "description": "Shiki syntax highlighting plugin for Comark. Highlights code blocks and language-tagged inline code in HTML, ANSI, Vue, React, Svelte and Angular.",
+  "keywords": [
+    "comark",
+    "highlight",
+    "markdown",
+    "markdown-plugin",
+    "plugin",
+    "shiki",
+    "syntax-highlighting"
+  ],
+  "homepage": "https://comark.dev/plugins/official/shiki",
+  "bugs": {
+    "url": "https://github.com/comarkdown/comark/issues"
+  },
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comarkdown/comark.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./core": "./dist/core.js",
+    "./language-comark": "./dist/language-comark.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "stub": "node ../../scripts/stub.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "comark": "workspace:*",
+    "shiki": "catalog:"
+  },
+  "devDependencies": {
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

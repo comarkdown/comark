@@ -183,7 +183,7 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
 #code-0
   ```ts [highlight.ts]
   import { parseMarkdown } from 'comark'
-  import shiki from 'comark/plugins/shiki'
+  import shiki from '@comark/plugin-shiki'
   import githubDark from '@shikijs/themes/github-dark'
   import githubLight from '@shikijs/themes/github-light'
 
@@ -214,7 +214,8 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
   ```vue [Diagram.vue]
   <script setup lang="ts">
   import { Markdown } from '@comark/vue'
-  import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
+  import mermaid from '@comark/plugin-beautiful-mermaid'
+  import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'
 
   defineProps<{ content: string }>()
   </script>

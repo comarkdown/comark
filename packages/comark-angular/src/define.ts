@@ -36,7 +36,8 @@ export interface DefineMarkdownDocumentOptions {
  * @example
  * ```typescript
  * import { defineMarkdownComponent } from '@comark/angular'
- * import { math, Math } from '@comark/angular/plugins/math'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/angular'
  *
  * export const DocsMarkdown = defineMarkdownComponent({
  *   plugins: [math()],
@@ -118,7 +119,7 @@ export function defineMarkdownComponent(config: DefineMarkdownComponentOptions =
  * @example
  * ```typescript
  * import { defineMarkdownDocumentComponent } from '@comark/angular'
- * import { Math } from '@comark/angular/plugins/math'
+ * import { Math } from '@comark/plugin-katex/angular'
  *
  * export const DocsRenderer = defineMarkdownDocumentComponent({
  *   components: { Math },

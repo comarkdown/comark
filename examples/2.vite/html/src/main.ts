@@ -1,7 +1,9 @@
 import { createHtmlRenderer } from '@comark/html'
-import shiki from '@comark/html/plugins/shiki'
-import math, { Math } from '@comark/html/plugins/math'
-import mermaid, { Mermaid } from '@comark/html/plugins/mermaid'
+import shiki from '@comark/plugin-shiki'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/html'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/html'
 import katexCss from 'katex/dist/katex.min.css?raw'
 import previewCss from './preview.css?raw'
 

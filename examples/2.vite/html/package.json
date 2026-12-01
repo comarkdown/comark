@@ -10,9 +10,10 @@
   },
   "dependencies": {
     "@comark/html": "workspace:*",
-    "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
-    "shiki": "catalog:"
+    "@comark/plugin-beautiful-mermaid": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
+    "@comark/plugin-shiki": "workspace:*",
+    "katex": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",

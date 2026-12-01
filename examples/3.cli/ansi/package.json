@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@comark/ansi": "workspace:*",
-    "shiki": "catalog:"
+    "@comark/plugin-katex": "workspace:*",
+    "@comark/plugin-shiki": "workspace:*"
   }
 }
