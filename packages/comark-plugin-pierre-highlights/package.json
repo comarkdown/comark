@@ -1,6 +1,6 @@
 {
   "name": "@comark/plugin-pierre-highlights",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Pierre Highlights syntax highlighting plugin for Comark. Fast Wasm tokenizing for code blocks and language-tagged inline code, with Shiki-compatible output.",
   "keywords": [
     "comark",

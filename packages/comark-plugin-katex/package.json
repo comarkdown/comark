@@ -1,6 +1,6 @@
 {
   "name": "@comark/plugin-katex",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "KaTeX math plugin for Comark. Renders inline and display math in HTML, ANSI, Vue, React, Svelte and Angular.",
   "keywords": [
     "comark",
