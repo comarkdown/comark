@@ -252,6 +252,10 @@ describe('rangi plugin', () => {
     expect((lines[0][1] as any).class).toBe('line')
     expect((lines[1][1] as any).class).toBe('line highlight')
     expect((lines[2][1] as any).class).toBe('line highlight')
+    // Newlines live inside lines and display is left to CSS, so `.line { display: block }` can span the row.
+    expect(code.slice(2)).toEqual(lines)
+    expect(lines.map((line) => (line[1] as any).style)).toEqual([undefined, undefined, undefined])
+    expect(lines.map((line) => line.at(-1) === '\n')).toEqual([true, true, false])
     expect(textOf(pre)).toBe('const a = 1\nconst b = 2\nconst c = 3')
   })
 

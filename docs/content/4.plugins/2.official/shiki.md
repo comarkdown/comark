@@ -517,8 +517,7 @@ Lines set with `{1,3-5}` syntax receive the `.highlight` class:
 ```css
 .shiki span.line.highlight {
   background-color: rgba(255, 255, 0, 0.1);
-  display: inline-block;
-  width: calc(100% + 2rem);
+  display: block;
   margin: 0 -1rem;
   padding: 0 1rem;
 }

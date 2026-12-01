@@ -456,20 +456,28 @@ export async function highlightCodeBlocks(
 
     const highlightSet = Array.isArray(preAttrs.highlights) ? new Set<number>(preAttrs.highlights) : null
     let line = 1
-    for (const child of codeChildren) {
-      if (Array.isArray(child)) {
+    let write = 0
+    for (let c = 0; c < codeChildren.length; c++) {
+      const child = codeChildren[c]
+      codeChildren[write++] = child
+      // Only Shiki's `span.line` is a line; comments or elements a transformer inserts must not take the newline.
+      if (Array.isArray(child) && child[0] === 'span' && ` ${child[1].class} `.includes(' line ')) {
         if (highlightSet !== null && highlightSet.has(line)) {
           child[1].class = `${child[1].class ?? ''} highlight`.trim()
-          // TODO: (enforcing default style) once we unify all ecosystem styles we can remove this
-          child[1].style = 'display: inline-block'
-        } else {
-          // TODO: (enforcing default style) once we unify all ecosystem styles we can remove this
-          child[1].style = 'display: inline'
         }
-
+        // The newline lives inside its line, so `.line { display: block }` neither doubles nor drops line breaks.
+        // It may sit after comments a transformer inserted, which render nothing and stay in place.
+        let next = c + 1
+        while (Array.isArray(codeChildren[next]) && codeChildren[next][0] === null) next++
+        if (codeChildren[next] === '\n') {
+          child.push('\n')
+          for (let k = c + 1; k < next; k++) codeChildren[write++] = codeChildren[k]
+          c = next
+        }
         line += 1
       }
     }
+    codeChildren.length = write
 
     // Merge highlighter class with any user-supplied class (e.g. from
     // `::pre{.user-class}`) so the wrapper's class isn't lost.

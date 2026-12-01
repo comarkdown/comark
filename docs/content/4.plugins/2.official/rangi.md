@@ -334,8 +334,7 @@ html.dark pre.shj {
 ```css
 .shj span.line.highlight {
   background-color: rgba(255, 255, 0, 0.1);
-  display: inline-block;
-  width: calc(100% + 2rem);
+  display: block;
   margin: 0 -1rem;
   padding: 0 1rem;
 }

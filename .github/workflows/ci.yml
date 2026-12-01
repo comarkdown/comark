@@ -27,8 +27,6 @@ jobs:
       - run: pnpm prepack
       - run: pnpm test
       - run: pnpm test:sanitizer
-      - name: Publish
-        run: pnpx pkg-pr-new publish --pnpm './packages/*'
       - name: Check package bundle size
         id: bundle
         shell: bash
@@ -61,3 +59,13 @@ jobs:
           name: bundle-report
           path: bundle-report/
           retention-days: 7
+
+      # `pkg-pr-new publish` rewrites `workspace:*` dependencies to preview URLs and
+      # runs each package's `prepack`, so ng-packagr regenerates
+      # `dist/angular/package.json` with the long URL left in the tree. Measure the
+      # published size first, on the same tree the `bundle-snapshot` workflow sees.
+      # The explicit `if` opts out of the implicit `success()` so a red size check
+      # still publishes the preview; it never runs when an earlier step failed.
+      - name: Publish
+        if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), steps.bundle.outcome) }}
+        run: pnpx pkg-pr-new publish --pnpm './packages/*'
