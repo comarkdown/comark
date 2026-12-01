@@ -1,6 +1,7 @@
 import { MarkdownClient } from '@comark/react'
-import math, { Math } from '@comark/react/plugins/math'
-import 'katex/dist/katex.min.css'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/react'
+import '@comark/plugin-katex/katex.css'
 
 const markdown = `
 # Math Formula Examples

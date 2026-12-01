@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-rangi": "workspace:*",
     "@comark/vue": "workspace:*",
     "rangi": "catalog:",
     "vue": "catalog:"

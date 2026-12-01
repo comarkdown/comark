@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import shiki from '@comark/svelte/plugins/shiki'
+  import shiki from '@comark/plugin-shiki'
   import Alert from '../components/Alert.svelte'
   import python from '@shikijs/langs/python'
 

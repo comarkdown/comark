@@ -21,7 +21,8 @@ export type MarkdownDocumentProviderOptions = DefineMarkdownDocumentOptions
  * ```typescript
  * import { Component } from '@angular/core'
  * import { Markdown, provideMarkdown } from '@comark/angular'
- * import { math, Math } from '@comark/angular/plugins/math'
+ * import math from '@comark/plugin-katex'
+ * import { Math } from '@comark/plugin-katex/angular'
  *
  * @Component({
  *   selector: 'app-docs',
@@ -73,7 +74,7 @@ export function provideMarkdown(config: MarkdownProviderOptions = {}): Provider 
  * import { Component, OnInit } from '@angular/core'
  * import { parseMarkdown, type MarkdownDocument as MarkdownDocumentType } from 'comark'
  * import { MarkdownDocument, provideMarkdownDocument } from '@comark/angular'
- * import { Math } from '@comark/angular/plugins/math'
+ * import { Math } from '@comark/plugin-katex/angular'
  *
  * @Component({
  *   selector: 'app-docs',

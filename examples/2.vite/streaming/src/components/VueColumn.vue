@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { Markdown } from '@comark/vue'
+import { Math } from '@comark/plugin-katex/vue'
 import { store, type StreamState } from '../shared/store'
+
+const components = { math: Math }
 
 const state = shallowRef<StreamState>(store.getState())
 let unsubscribe: (() => void) | undefined
@@ -20,6 +23,7 @@ onUnmounted(() => unsubscribe?.())
       :streaming="state.streaming"
       :plugins="state.plugins"
       :effects="state.effects"
+      :components="components"
     />
     <template #fallback>
       <p class="muted">Parsing…</p>

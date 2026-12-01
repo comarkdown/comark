@@ -12,7 +12,7 @@
  *   pnpm start
  */
 import { createMarkdownParser, type ComarkTracer, type ComarkSpan, type ComarkSpanOptions } from 'comark'
-import rangi from 'comark/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import toc from 'comark/plugins/toc'
 import security from 'comark/plugins/security'
 

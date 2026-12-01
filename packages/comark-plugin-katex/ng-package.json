@@ -1,0 +1,7 @@
+{
+  "dest": "./dist/angular",
+  "lib": {
+    "entryFile": "src/angular/index.ts"
+  },
+  "allowedNonPeerDependencies": ["comark", "katex"]
+}

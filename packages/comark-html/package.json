@@ -52,24 +52,8 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
-    "beautiful-mermaid": "catalog:",
-    "katex": "^0.19.1",
+    "@comark/plugin-beautiful-mermaid": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
     "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "beautiful-mermaid": ">=1.1.3",
-    "katex": ">=0.18.7",
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "katex": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
-      "optional": true
-    },
-    "shiki": {
-      "optional": true
-    }
   }
 }

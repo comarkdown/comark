@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { parseMarkdown } from 'comark'
-import math, { Math } from '../../src/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/svelte'
 import MarkdownDocument from '../../src/components/MarkdownDocument.svelte'
 import Markdown from '../../src/components/Markdown.svelte'
 

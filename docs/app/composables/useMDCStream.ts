@@ -1,7 +1,7 @@
 import type { MarkdownDocument, ParserOptions } from 'comark'
 import { readonly, ref, shallowRef } from 'vue'
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 export interface MDCStreamState {
   tree: MarkdownDocument

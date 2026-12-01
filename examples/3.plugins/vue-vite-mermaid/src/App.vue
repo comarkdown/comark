@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'
 
 const markdown = `
 # Mermaid Diagram Example

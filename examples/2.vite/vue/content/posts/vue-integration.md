@@ -19,7 +19,7 @@ Instead of chaining `gray-matter`, `remark`, and `rehype`, `src/lib/posts.ts` pa
 ```ts
 // src/lib/posts.ts
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const rawFiles = import.meta.glob(
   '../../content/posts/*.md',

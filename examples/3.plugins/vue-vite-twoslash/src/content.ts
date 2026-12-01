@@ -93,7 +93,7 @@ In a Node.js context — SSR, static site generation, or a build-time plugin —
 \`\`\`ts
 // @lib: node
 import { transformerTwoslash } from '@shikijs/twoslash'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 
@@ -112,7 +112,7 @@ In the browser there is no filesystem, so TypeScript cannot load its type defini
 \`\`\`ts
 import { createTransformerFactory, rendererRich } from '@shikijs/twoslash/core'
 import { createTwoslashFromCDN } from 'twoslash-cdn'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 

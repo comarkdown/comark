@@ -79,39 +79,14 @@
   },
   "devDependencies": {
     "@json-render/core": "catalog:",
-    "@pierre/highlights": "catalog:",
     "@shikijs/twoslash": "catalog:",
     "@types/markdown-it": "catalog:",
     "github-slugger": "catalog:",
     "hast-util-to-string": "catalog:",
-    "rangi": "catalog:",
+    "shiki": "catalog:",
     "tsx": "catalog:",
     "twoslash": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "@pierre/highlights": "catalog:",
-    "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
-    "rangi": "catalog:",
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "@pierre/highlights": {
-      "optional": true
-    },
-    "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
-      "optional": true
-    },
-    "katex": {
-      "optional": true
-    },
-    "rangi": {
-      "optional": true
-    }
   }
 }

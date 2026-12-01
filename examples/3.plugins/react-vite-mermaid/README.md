@@ -1,6 +1,6 @@
 # Mermaid diagrams in React and Vite
 
-This example renders fenced `mermaid` code blocks as SVG diagrams in React and Vite using `@comark/react/plugins/mermaid` and `beautiful-mermaid`.
+This example renders fenced `mermaid` code blocks as SVG diagrams in React and Vite using `@comark/plugin-beautiful-mermaid`.
 
 ## Features
 
@@ -10,15 +10,16 @@ This example renders fenced `mermaid` code blocks as SVG diagrams in React and V
 
 ## Usage
 
-1. Install the renderer and `beautiful-mermaid` peer dependency:
+1. Install the plugin:
    ```bash
-   npm install @comark/react beautiful-mermaid
+   npm install @comark/react @comark/plugin-beautiful-mermaid
    ```
 
 2. Import the `mermaid` plugin and `Mermaid` component:
    ```tsx
    import { MarkdownClient } from '@comark/react'
-   import mermaid, { Mermaid } from '@comark/react/plugins/mermaid'
+   import mermaid from '@comark/plugin-beautiful-mermaid'
+   import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
    ```
 
 3. Pass the plugin and component to `MarkdownClient`:
@@ -61,6 +62,6 @@ pnpm dev:react:mermaid
 
 ## Learn more
 
-- [Mermaid plugin documentation](https://comark.dev/plugins/built-in/mermaid)
+- [Mermaid plugin documentation](https://comark.dev/plugins/official/beautiful-mermaid)
 - [Mermaid documentation](https://mermaid.js.org)
 - [Comark documentation](https://comark.dev)

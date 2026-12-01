@@ -15,10 +15,10 @@
     "@angular/platform-browser-dynamic": "catalog:",
     "@angular/router": "catalog:",
     "@comark/angular": "workspace:*",
+    "@comark/plugin-shiki": "workspace:*",
     "@shikijs/langs": "catalog:",
     "comark": "workspace:*",
     "rxjs": "catalog:",
-    "shiki": "catalog:",
     "tslib": "catalog:",
     "zone.js": "catalog:"
   },

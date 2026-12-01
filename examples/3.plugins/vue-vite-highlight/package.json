@@ -8,11 +8,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
     "@shikijs/langs": "catalog:",
     "@shikijs/themes": "catalog:",
     "comark": "workspace:*",
-    "shiki": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
