@@ -10,7 +10,7 @@ navigation:
 
 ```ts [src/main.ts]
 import { createHtmlRenderer } from '@comark/html'
-import shiki from '@comark/html/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const renderHtml = createHtmlRenderer({
   plugins: [shiki()],

@@ -1,5 +1,6 @@
 import { MarkdownClient } from '@comark/react'
-import mermaid, { Mermaid } from '@comark/react/plugins/mermaid'
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import { Mermaid } from '@comark/plugin-beautiful-mermaid/react'
 
 const markdown = `
 # Mermaid Diagram Example

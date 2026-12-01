@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createMarkdownParser } from 'comark'
 import { renderAnsiFromDocument } from '../src/index.ts'
-import math, { Math } from '../src/plugins/math.ts'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/ansi'
 
 describe('math plugin', () => {
   it('renders inline and block math through the ANSI handler', async () => {

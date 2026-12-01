@@ -75,9 +75,8 @@ pre code {
   white-space: pre;
 }
 .shiki span.line.highlight {
-  display: inline-block;
+  display: block;
   background-color: rgba(255, 255, 0, 0.1);
-  width: calc(100% + 2rem);
   margin: 0 -1rem;
   padding: 0 1rem;
 }

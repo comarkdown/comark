@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { parseMarkdown } from 'comark'
-import shiki from '@comark/vue/plugins/shiki'
-import rangi from '@comark/vue/plugins/rangi'
-import math from '@comark/vue/plugins/math'
+import shiki from '@comark/plugin-shiki'
+import rangi from '@comark/plugin-rangi'
+import math from '@comark/plugin-katex'
 import binding from '@comark/vue/plugins/binding'
 import emoji from '@comark/vue/plugins/emoji'
-import mermaid from '@comark/vue/plugins/mermaid'
+import mermaid from '@comark/plugin-beautiful-mermaid'
 import jsonRender from '@comark/vue/plugins/json-render'
-import footnotes from '@comark/vue/plugins/footnotes'
+import footnotes, { Footnote } from '@comark/vue/plugins/footnotes'
 import punctuation from '@comark/vue/plugins/punctuation'
 import breaks from '@comark/vue/plugins/breaks'
 import titleDescription from '@comark/vue/plugins/title-description'
@@ -131,7 +131,7 @@ const pluginDefs = [
     factory: (): ComarkPlugin => ({
       name: 'pierre-highlights',
       async post(state) {
-        const { pierreHighlightsCodeBlocks } = await import('@comark/vue/plugins/pierre-highlights')
+        const { pierreHighlightsCodeBlocks } = await import('@comark/plugin-pierre-highlights')
         state.tree = pierreHighlightsCodeBlocks(state.tree)
       },
     }),
@@ -391,7 +391,9 @@ function resetComark(): void {
 const formattedOutput = ref<string>('')
 
 watchEffect(async () => {
-  formattedOutput.value = document.value ? await renderMarkdown(document.value as any) : ''
+  formattedOutput.value = document.value
+    ? await renderMarkdown(document.value as any, { components: { footnotes: Footnote } })
+    : ''
 })
 
 const formattedOutputModel = computed({

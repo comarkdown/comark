@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { content } from './content'
 import { Markdown } from '@comark/vue'
-import rangi from '@comark/vue/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { github } from 'rangi/themes'
 
 const isDark = ref(false)

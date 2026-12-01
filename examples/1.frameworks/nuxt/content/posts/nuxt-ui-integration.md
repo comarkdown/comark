@@ -19,7 +19,7 @@ Instead of chaining `gray-matter`, `remark`, and `rehype`, a Nitro server route 
 ```ts
 // server/api/posts/[slug].get.ts
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const tree = await parseMarkdown(content, {
   plugins: [shiki()],

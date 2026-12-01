@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { renderMarkdown } from '../src/render'
-import mermaid from '../src/plugins/mermaid'
 import type { MarkdownDocument } from '../src/types'
 
 async function roundTrip(md: string, options?: Parameters<typeof parseMarkdown>[1]) {
@@ -61,15 +60,6 @@ describe('inline code fence selection', () => {
   it('keeps the output of code that already round-tripped', async () => {
     const { rendered } = await roundTrip('`a` ``b`c`` ` d`')
     expect(rendered).toBe('`a` ``b`c`` ` d`')
-  })
-})
-
-describe('mermaid fence selection', () => {
-  it('does not let mermaid content escape its fence', async () => {
-    // A mermaid body containing ``` must not terminate the serialized fence
-    const md = '````mermaid\ngraph TD\n```\nA --> B\n````'
-    const { t1, t2 } = await roundTrip(md, { plugins: [mermaid()] })
-    expect(t2.nodes).toEqual(t1.nodes)
   })
 })
 

@@ -1,6 +1,6 @@
 # Syntax highlighting with Rangi in Vue and Vite
 
-This example highlights code blocks and language-tagged inline code in Vue and Vite using `@comark/vue/plugins/rangi`.
+This example highlights code blocks and language-tagged inline code in Vue and Vite using `@comark/plugin-rangi`.
 
 ## Features
 
@@ -14,10 +14,10 @@ This example highlights code blocks and language-tagged inline code in Vue and V
 
 ## Usage
 
-### 1. Install Rangi
+### 1. Install the plugin and Rangi
 
 ```bash
-npm install rangi
+npm install @comark/plugin-rangi rangi
 ```
 
 ### 2. Configure the plugin
@@ -25,7 +25,7 @@ npm install rangi
 ```vue
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import rangi from '@comark/vue/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { github } from 'rangi/themes'
 </script>
 
@@ -112,7 +112,7 @@ pnpm dev:rangi
 
 ## Learn more
 
-- [Rangi plugin documentation](https://comark.dev/plugins/built-in/rangi)
-- [Shiki plugin documentation](https://comark.dev/plugins/built-in/shiki)
+- [Rangi plugin documentation](https://comark.dev/plugins/official/rangi)
+- [Shiki plugin documentation](https://comark.dev/plugins/official/shiki)
 - [Rangi repository](https://github.com/pi0/rangi)
 - [Comark documentation](https://comark.dev)

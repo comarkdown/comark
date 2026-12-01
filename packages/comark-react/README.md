@@ -31,7 +31,8 @@ pnpm add @comark/react
 
 ```tsx
 import { Markdown } from '@comark/react'
-import math, { Math } from '@comark/react/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/react'
 
 const content = `# Hello\n\nThis is **Comark** in React.`
 

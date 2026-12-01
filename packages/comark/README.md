@@ -53,13 +53,15 @@ Then pick a renderer:
 ### Vue
 
 ```bash
-npm install @comark/vue katex
+npm install @comark/vue @comark/plugin-katex
 ```
 
 ```vue
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import math, { Math } from '@comark/vue/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/vue'
+import '@comark/plugin-katex/katex.css'
 
 const chatMessage = ...
 </script>
@@ -72,12 +74,14 @@ const chatMessage = ...
 ### React
 
 ```bash
-npm install @comark/react katex
+npm install @comark/react @comark/plugin-katex
 ```
 
 ```tsx
 import { Markdown } from '@comark/react'
-import math, { Math } from '@comark/react/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/react'
+import '@comark/plugin-katex/katex.css'
 
 function App() {
   const chatMessage = ...
@@ -88,13 +92,15 @@ function App() {
 ### Svelte
 
 ```bash
-npm install @comark/svelte katex
+npm install @comark/svelte @comark/plugin-katex
 ```
 
 ```svelte
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import math, { Math } from '@comark/svelte/plugins/math'
+  import math from '@comark/plugin-katex'
+  import { Math } from '@comark/plugin-katex/svelte'
+  import '@comark/plugin-katex/katex.css'
 
   const chatMessage = ...
 </script>
@@ -105,13 +111,14 @@ npm install @comark/svelte katex
 ### Angular
 
 ```bash
-npm install @comark/angular katex
+npm install @comark/angular @comark/plugin-katex
 ```
 
 ```typescript
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
-import { math, Math } from '@comark/angular/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/angular'
 
 @Component({
   selector: 'app-chat',
@@ -123,6 +130,8 @@ export class ChatComponent {
   chatMessage = ...
 }
 ```
+
+Add `@import '@comark/plugin-katex/katex.css';` to your global styles for the KaTeX stylesheet.
 
 ### HTML (no framework)
 

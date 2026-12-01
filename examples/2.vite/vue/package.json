@@ -9,10 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
     "@nuxt/ui": "catalog:",
     "@shikijs/langs": "catalog:",
-    "shiki": "catalog:",
     "tailwindcss": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"

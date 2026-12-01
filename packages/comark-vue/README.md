@@ -32,7 +32,8 @@ pnpm add @comark/vue
 ```vue
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import math, { Math } from '@comark/vue/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/vue'
 
 const content = `# Hello\n\nThis is **Comark** in Vue.`
 </script>

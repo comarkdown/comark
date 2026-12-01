@@ -222,9 +222,75 @@ describe('footnotes plugin', () => {
     expect(secondRef).toBeTruthy()
     expect(secondRef[2]).toBe('[2]')
   })
+
+  it('should keep definition-like lines inside fenced code', async () => {
+    const md = `Text[^1]
+
+\`\`\`\`md
+[^1]: Backtick example
+\`\`\`
+[^1]: After a shorter fence
+\`\`\`\`
+
+~~~
+[^2]: Tilde example
+~~~
+
+[^1]: Real note`
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const codes = tree.nodes.filter((n) => Array.isArray(n) && n[0] === 'pre').map((n: any) => n[2][2])
+    expect(codes).toEqual(['[^1]: Backtick example\n```\n[^1]: After a shorter fence', '[^2]: Tilde example'])
+
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    const ol = section.find((n: any, i: number) => i >= 2 && Array.isArray(n) && n[0] === 'ol')
+    expect(ol.slice(2)).toEqual([
+      ['li', { id: 'fn-1' }, 'Real note', ' ', ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩']],
+    ])
+  })
+
+  it.each([
+    ['CRLF line endings', 'Text[^1]\r\n\r\n[^1]: Real note\r\n'],
+    ['a closer followed by NBSP', 'Text[^1]\n\n~~~\n~~~\u00a0\n[^1]: Example\n~~~\n\n[^1]: Real note'],
+    ['backticks in a fence info string', 'Text[^1]\n\n```inline```\n\n[^1]: Real note'],
+    ['lone CR line endings', 'Text[^1]\r\r[^1]: Real note\r'],
+    ['a fence closed inside a list item', 'Text[^1]\n- ~~~\n  code\n  ~~~\n[^1]: Real note'],
+    ['a fence marker inside raw HTML', 'Text[^1]\n\n<pre>\n~~~\n</pre>\n\n[^1]: Real note'],
+    ['a blockquote right before it', 'Text[^1]\n> quote\n[^1]: Real note'],
+  ])('should find the definition with %s', async (_name, md) => {
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    expect(section?.at(-1)?.[2]?.[2]).toBe('Real note')
+  })
+
+  it('should find a definition followed by a table delimiter row', async () => {
+    const tree = await parseMarkdown('Text[^1]\n\n[^1]: Left | right\n--- | ---', { plugins: [footnotes()] })
+    const section = tree.nodes.find((n) => Array.isArray(n) && n[0] === 'section') as any[]
+    expect(section?.at(-1)?.[2]?.[2]).toBe('Left | right')
+  })
+
+  it.each([
+    ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
+    ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
+    ['in a list item', 'Text[^1]\n\n- [^1]: Not a note'],
+  ])('should keep a definition %s as text', async (_name, md) => {
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    expect(tree.nodes.some((n) => Array.isArray(n) && n[0] === 'section')).toBe(false)
+    expect(JSON.stringify(tree.nodes)).toContain(': Not a note')
+  })
 })
 
 describe('footnotes stringify', () => {
+  it.each([
+    'A <span class="footnote-ref">ordinary text</span> B',
+    'A [ordinary text]{.footnote-ref} B',
+    '::section{.footnotes}\nhi\n::',
+    '::section{.footnotes}\n1. item\n::',
+  ])('should leave non-footnote nodes with footnote classes unchanged: %s', async (md) => {
+    const doc = await parseMarkdown(md)
+    expect(await renderMarkdown(doc, { components: { footnotes: Footnote } })).toBe(await renderMarkdown(doc))
+  })
+
   it('should render footnotes back to markdown syntax', async () => {
     const md = `Hello world[^1]
 

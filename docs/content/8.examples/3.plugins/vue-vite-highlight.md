@@ -15,7 +15,7 @@ defaultValue: src/App.vue
 ---
 ::
 
-This example highlights fenced code blocks in Vue and Vite with `@comark/vue/plugins/shiki`, direct theme and grammar imports, and a light/dark theme toggle.
+This example highlights fenced code blocks in Vue and Vite with `@comark/plugin-shiki`, direct theme and grammar imports, and a light/dark theme toggle.
 
 ## Features
 
@@ -26,16 +26,16 @@ This example highlights fenced code blocks in Vue and Vite with `@comark/vue/plu
 
 ## Usage
 
-1. Install Shiki and its theme and language packages:
+1. Install the Shiki plugin and its theme and language packages:
 
    ```bash
-   npm install shiki @shikijs/themes @shikijs/langs
+   npm install @comark/plugin-shiki @shikijs/themes @shikijs/langs
    ```
 
 2. Import the `shiki` plugin along with the themes and languages you need:
 
    ```ts
-   import shiki from '@comark/vue/plugins/shiki'
+   import shiki from '@comark/plugin-shiki'
    import githubLight from '@shikijs/themes/github-light'
    import githubDark from '@shikijs/themes/github-dark'
    import javascript from '@shikijs/langs/javascript'
@@ -90,22 +90,22 @@ This example highlights fenced code blocks in Vue and Vite with `@comark/vue/plu
 ## Configuration options
 
 ```ts
-import type { BundledLanguage, BundledTheme } from 'shiki'
+import type { ShikiOptions } from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
+import python from '@shikijs/langs/python'
+import rust from '@shikijs/langs/rust'
 
-interface ShikiOptions {
-  // Themes imported from @shikijs/themes
-  themes?: Record<string, BundledTheme>
-
-  // Languages imported from @shikijs/langs
-  languages?: BundledLanguage[]
-
+const options: ShikiOptions = {
+  themes: { light: githubLight, dark: githubDark },
+  languages: [python, rust],
   // Add inline background and foreground styles to <pre> elements
-  preStyles?: boolean
+  preStyles: false,
 }
 ```
 
 ## Learn more
 
-- [Shiki plugin documentation](/plugins/built-in/shiki)
+- [Shiki plugin documentation](/plugins/official/shiki)
 - [Shiki themes](https://shiki.style/themes)
 - [Shiki languages](https://shiki.style/languages)

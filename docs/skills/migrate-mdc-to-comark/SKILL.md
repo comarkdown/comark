@@ -73,12 +73,12 @@ The `unified`/`remark`/`rehype` pipeline is replaced by Comark's own lighter plu
 
 | Feature | Before | After |
 |---|---|---|
-| Syntax highlighting | `rehypeHighlight` via `createMarkdownParser` | `shiki()` from `comark/plugins/shiki` |
+| Syntax highlighting | `rehypeHighlight` via `createMarkdownParser` | `shiki()` from `@comark/plugin-shiki` |
 | Table of contents | `parseMarkdown(md, { toc: { depth: 3 } })` | `toc({ depth: 3 })` plugin |
 | Excerpt / summary | `result.excerpt` (built-in) | `summary()` plugin (`document.meta.summary`) |
 | Emoji | `remark-emoji` (enabled by default) | `emoji()` plugin (opt-in) |
 
-Available plugins include `toc`, `shiki`, `emoji`, `task-list`, `summary`, `security`, `alert`, `math`, `mermaid`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`.
+Available core plugins include `toc`, `emoji`, `task-list`, `summary`, `security`, `alert`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`. Math, Mermaid and the syntax highlighters moved to their own packages: `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-shiki`, `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights`.
 
 ## Nuxt module
 
@@ -143,7 +143,7 @@ Replaces global `mdc: { ... }` config. Define reusable components with their own
 
 ```typescript
 import { defineMarkdownComponent } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import toc from '@comark/vue/plugins/toc'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'

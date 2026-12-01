@@ -1,3 +1,4 @@
+import type { MarkdownExit } from 'markdown-exit/core'
 import type { Node, ElementNode, ElementNodeAttributes, ConditionalNodeHandler } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { visit } from 'comark/utils'
@@ -28,7 +29,37 @@ export interface FootnotesConfig {
 }
 
 // [^label]: content
-const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/gm
+const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
+
+/**
+ * Tokenizes single-line `[^label]: content` definitions as a block rule, so the parser
+ * never reads them inside code, raw HTML, or other literal blocks.
+ */
+function markdownItFootnoteDefs(md: MarkdownExit): void {
+  md.block.ruler.before(
+    // Before `table` and `reference`, which would read `[^1]: a | b` as a table header or `[^1]: https://…` as a link definition.
+    'table',
+    'footnote_def',
+    (state, startLine, _endLine, silent) => {
+      const start = state.bMarks[startLine]! + state.tShift[startLine]!
+      // Only at the start of a source line, so definitions in blockquotes, list items, or indented lines stay text.
+      if (start > 0 && state.src.charCodeAt(start - 1) !== 0x0a /* \n */) return false
+      if (state.src.charCodeAt(start) !== 0x5b /* [ */ || state.src.charCodeAt(start + 1) !== 0x5e /* ^ */) {
+        return false
+      }
+      const def = FOOTNOTE_DEF_RE.exec(state.src.slice(start, state.eMarks[startLine]))
+      if (!def) return false
+      if (silent) return true
+
+      const token = state.push('footnote_def', '', 0)
+      token.meta = { label: def[1], content: def[2]!.trim() }
+      token.map = [startLine, startLine + 1]
+      state.line = startLine + 1
+      return true
+    },
+    { alt: ['paragraph', 'reference', 'blockquote'] }
+  )
+}
 
 /**
  * Labels are author-controlled, so they must not leak raw characters into the
@@ -89,13 +120,16 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
 
   return {
     name: 'footnotes',
-    pre(state) {
+    markdownItPlugins: [markdownItFootnoteDefs],
+    markdownItPost(state) {
       const definitions = new Map<string, string>()
-
-      state.markdown = state.markdown.replace(FOOTNOTE_DEF_RE, (_match, defLabel: string, content: string) => {
-        definitions.set(defLabel, content.trim())
-        return ''
-      })
+      if (state.tokens.some((token) => token.type === 'footnote_def')) {
+        state.tokens = state.tokens.filter((token) => {
+          if (token.type !== 'footnote_def') return true
+          definitions.set(token.meta.label, token.meta.content)
+          return false
+        })
+      }
 
       // Store on state to avoid mixing definitions across parallel parses
       state.footnote = definitions
@@ -130,26 +164,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
         ]
       })
 
-      let nodes = state.tree.nodes
-
-      // Remove empty paragraphs left after definition removal
-      nodes = nodes.filter((node) => {
-        if (!Array.isArray(node) || node[0] !== 'p') return true
-        for (let i = 2; i < node.length; i++) {
-          const child = node[i]
-          if (typeof child === 'string') {
-            if ((child as string).trim().length > 0) return true
-          } else if (Array.isArray(child) && child[0] != null) {
-            return true
-          }
-        }
-        return false
-      })
-
-      if (refIndexMap.size === 0) {
-        state.tree.nodes = nodes
-        return
-      }
+      if (refIndexMap.size === 0) return
 
       const footnoteItems: Node[] = []
 
@@ -175,9 +190,8 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
       }
       sectionChildren.push(['ol', { class: 'footnotes-list' }, ...footnoteItems])
 
-      nodes.push(['section', { class: 'footnotes' }, ...sectionChildren])
-
-      state.tree.nodes = nodes
+      // Copy so a cached streaming tree never gains the section.
+      state.tree.nodes = [...state.tree.nodes, ['section', { class: 'footnotes' }, ...sectionChildren]]
     },
   }
 })
@@ -204,13 +218,22 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
  * ```
  */
 export const Footnote: ConditionalNodeHandler = {
+  // Only the shapes `post()` emits, so other nodes with these classes render as usual.
   match: (node) => {
-    return node[1].class === 'footnotes' || node[1].class === 'footnote-ref'
+    if (node[1].class === 'footnotes') {
+      return (
+        node[0] === 'section' && node.some((n) => Array.isArray(n) && n[0] === 'ol' && n[1]?.class === 'footnotes-list')
+      )
+    }
+    if (node[1].class === 'footnote-ref') {
+      const link = node[2]
+      return node[0] === 'sup' && Array.isArray(link) && link[0] === 'a' && String(link[1]?.id).startsWith('fnref-')
+    }
+    return false
   },
   handler: (node) => {
     if (node[1].class === 'footnotes') {
       const ol = node.find((n) => Array.isArray(n) && n[0] === 'ol') as ElementNode
-      if (!ol) return ''
       let result = ''
       for (let i = 2; i < ol.length; i++) {
         const key = String(((ol[i] as ElementNode)[1] as ElementNodeAttributes)?.id)?.replace('fn-', '')

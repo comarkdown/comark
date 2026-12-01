@@ -1,6 +1,6 @@
 # Mermaid diagrams in Vue and Vite
 
-This example renders fenced `mermaid` code blocks as SVG diagrams in Vue and Vite using `@comark/vue/plugins/mermaid` and `beautiful-mermaid`.
+This example renders fenced `mermaid` code blocks as SVG diagrams in Vue and Vite using `@comark/plugin-beautiful-mermaid`.
 
 ## Features
 
@@ -12,7 +12,8 @@ This example renders fenced `mermaid` code blocks as SVG diagrams in Vue and Vit
 
 1. Import the `mermaid` plugin and `Mermaid` component:
    ```ts
-   import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
+   import mermaid from '@comark/plugin-beautiful-mermaid'
+   import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'
    ```
 
 2. Pass the plugin and component to `<Markdown>`:
@@ -45,6 +46,6 @@ pnpm dev:vue:mermaid
 
 ## Learn more
 
-- [Mermaid plugin documentation](https://comark.dev/plugins/built-in/mermaid)
+- [Mermaid plugin documentation](https://comark.dev/plugins/official/beautiful-mermaid)
 - [Mermaid documentation](https://mermaid.js.org)
 - [Comark documentation](https://comark.dev)

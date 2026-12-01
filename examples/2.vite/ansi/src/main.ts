@@ -2,9 +2,10 @@ import '@xterm/xterm/css/xterm.css'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { createMarkdownParser } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import { renderAnsiFromDocument } from '@comark/ansi'
-import math, { Math } from '@comark/ansi/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/ansi'
 
 const plugins = [math(), shiki()]
 const parseMarkdown = createMarkdownParser({ plugins })

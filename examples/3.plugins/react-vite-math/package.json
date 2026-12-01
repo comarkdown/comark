@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-katex": "workspace:*",
     "@comark/react": "workspace:*",
     "@tailwindcss/vite": "catalog:",
-    "katex": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:"

@@ -3,7 +3,8 @@ import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { parseMarkdown } from 'comark'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
-import math, { Math } from '../src/plugins/math'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/vue'
 
 describe('@comark/vue plugins/math — Math component', () => {
   it('waits for KaTeX in server rendering', async () => {
@@ -28,7 +29,7 @@ describe('@comark/vue plugins/math — Math component', () => {
       if (fail) throw new Error('Failed to fetch dynamically imported module')
       return importOriginal()
     })
-    const { Math } = await import('../src/plugins/math')
+    const { Math } = await import('@comark/plugin-katex/vue')
     const { createSSRApp, h } = await import('vue')
     const { renderToString } = await import('@vue/server-renderer')
     const render = () =>
