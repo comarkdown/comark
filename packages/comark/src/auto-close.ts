@@ -135,7 +135,7 @@ export function autoCloseMarkdown(markdown: string, options: AutoCloseOptions = 
   if (options.dropTrailingOpeners === true && !doc.openShield) {
     const lineStart = source.lastIndexOf('\n') + 1
     if (TRAILING_EMPTY_BLOCK_RE.test(source.slice(lineStart))) {
-      source = source.slice(0, lineStart ? lineStart - 1 : 0)
+      source = source.slice(0, lineStart ? lineStart - (source.charCodeAt(lineStart - 2) === 13 ? 2 : 1) : 0)
       doc = scanBlocks(source, o)
     }
   }
@@ -1170,8 +1170,8 @@ function closeComponents(result: string, source: string, comps: Component[], hea
   return out
 }
 
-const TRAILING_EMPTY_BLOCK_RE = /^(?:#{1,6}|>+)$/
-const BARE_MARKER_LINE_RE = /^(?:#{1,6}|>+) $/
+const TRAILING_EMPTY_BLOCK_RE = /^ {0,3}(?:#{1,6}|>+)$/
+const BARE_MARKER_LINE_RE = /^ {0,3}(?:#{1,6}|>+) $/
 const ZWSP_RE = /\u200B/g
 const TRAILING_ZWSP_RE = /\u200B+$/
 const SETEXT_RE = /^(?:-{1,2}|={1,2})$/
