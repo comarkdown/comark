@@ -59,29 +59,18 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
+    "@comark/plugin-beautiful-mermaid": "workspace:*",
+    "@comark/plugin-katex": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "happy-dom": "catalog:",
+    "katex": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
-    "react": "^19.3.0",
-    "shiki": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
-      "optional": true
-    },
-    "katex": {
-      "optional": true
-    }
+    "react": "^19.3.0"
   }
 }

@@ -51,7 +51,7 @@ After
         [
           "li",
           {},
-          ["p", {}, "a"],
+          "a",
           [
             "ul",
             {},
@@ -84,7 +84,7 @@ After
 <box>
   <ul>
     <li>
-      <p>a</p>
+      a
       <ul>
         <li>
           <p>b</p>
@@ -102,6 +102,7 @@ After
 ```md
 ::box
 - item
+
   ```js
   x
   ```
@@ -110,6 +111,7 @@ After
 ::box
 - a
   - b
+
     ```js
     x
     ```
@@ -124,6 +126,7 @@ After
 <box>
 
 - item
+
   ```js
   x
   ```
@@ -134,6 +137,7 @@ After
 
 - a
   - b
+
     ```js
     x
     ```

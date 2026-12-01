@@ -19,12 +19,21 @@ type ProcessorResult = {
    * matching how parse5 / hast-util-raw places sequential root children.
    */
   siblingOfHtmlStack?: boolean
+  /**
+   * When true, `node` comes from an unknown non-block `*_open` pair (an inline
+   * plugin such as mark or ins). Its tag is not in {@link inlineTags}, so it is
+   * inline content only because the caller says so; it must not flush the
+   * pending `<p>` of a block HTML frame.
+   */
+  inlineContent?: boolean
 }
 
 export interface ProcessorOptions {
   preservePositions?: boolean
   headingIds?: HeadingIdsOption
   startLine?: number
+  /** Drop the `<p>` around tight list item paragraphs, as CommonMark renders them. */
+  autoUnwrap?: boolean
 }
 
 type HtmlOpenFrame = {
@@ -44,8 +53,17 @@ interface ProcessState {
   /** `undefined` when auto-generated heading ids are disabled */
   headingIds?: HeadingIdTracker
   startLine: number
+  autoUnwrap: boolean
+  /** Whether each list item's lead paragraph drops its `<p>`, decided once per list. */
+  tightItems: Map<Token, boolean>
   /** Unclosed HTML open tags, outer -> inner. Lives across blocks like the heading id stack. */
   htmlStack: HtmlOpenFrame[]
+  /**
+   * Last close-token position per token array, keyed by `<type>@<level>`.
+   * Built on demand for arrays holding unknown `*_open` tokens so the pairing
+   * check stays linear instead of rescanning the suffix per opener.
+   */
+  closePositions: Map<Token[], Map<string, number>>
 }
 
 type Processor = (tokens: Token[], start: number, state: ProcessState) => ProcessorResult
@@ -57,23 +75,82 @@ function makeHtmlAttrs(attrs: Record<string, unknown>, block: boolean): Record<s
   }
 }
 
+/** Blocks that may follow a tight list item's leading paragraph without keeping its `<p>`. */
+const tightSiblings = new Set([
+  'bullet_list_open',
+  'ordered_list_open',
+  'fence',
+  'code_block',
+  'blockquote_open',
+  'table_open',
+])
+
+/**
+ * Whether the hidden paragraph opening a list item can drop its `<p>`, as CommonMark renders it.
+ * The answer holds for the whole list: a `<p>` kept in one item makes `renderMarkdown` write the list loose.
+ * An item qualifies when a leading paragraph is its only paragraph and its other blocks are in {@link tightSiblings}.
+ * Otherwise `renderMarkdown` would read a component next to item text as inline, or drop the indentation of text after a block.
+ */
+function isTightLeadParagraph(tokens: Token[], start: number, state: ProcessState): boolean {
+  const item = tokens[start - 1]
+  if (item?.type !== 'list_item_open') return false
+  const cached = state.tightItems.get(item)
+  if (cached !== undefined) return cached
+
+  let list = start - 2
+  while (list > 0 && (tokens[list].level !== item.level - 1 || tokens[list].nesting !== 1)) list--
+  const listLevel = tokens[list].level
+  const items: Token[] = []
+  let tight = true
+  let first = false
+  let leadAttrs = false
+  for (let i = list + 1; i < tokens.length && tokens[i].level > listLevel; i++) {
+    const token = tokens[i]
+    if (token.level === listLevel + 1 && token.type === 'list_item_open') {
+      items.push(token)
+      first = true
+      leadAttrs = false
+    } else if (token.level === listLevel + 2 && token.nesting !== -1) {
+      if (token.type === 'paragraph_open') {
+        if (!first || !token.hidden) tight = false
+        leadAttrs = Boolean(token.attrs?.length)
+      } else if (!tightSiblings.has(token.type) || leadAttrs) {
+        tight = false
+      }
+      first = false
+    }
+  }
+  for (const entry of items) state.tightItems.set(entry, tight)
+  return tight
+}
+
+function appendNodes(target: Node[], items: readonly Node[]): void {
+  for (let i = 0; i < items.length; i++) target.push(items[i])
+}
+
+function makeElementNode(tag: string, attrs: Record<string, unknown>, children: readonly Node[]): ElementNode {
+  const node: ElementNode = [tag, attrs]
+  for (let i = 0; i < children.length; i++) node.push(children[i])
+  return node
+}
+
 function pushNode(nodes: Node[], node: Node) {
-  if (node[0] === 'fragment') nodes.push(...(node.slice(2) as Node[]))
+  if (node[0] === 'fragment') appendNodes(nodes, node.slice(2) as Node[])
   else nodes.push(node)
 }
 
-function isInlineish(node: Node): boolean {
+function isInlineish(node: Node, inlineContent = false): boolean {
   if (typeof node === 'string') return true
   if (!Array.isArray(node)) return false
   const tag = node[0]
-  return tag === null || inlineTags.has(tag as string)
+  return tag === null || inlineTags.has(tag as string) || inlineContent
 }
 
 function flushPendingInline(frame: HtmlOpenFrame) {
   if (frame.pendingInline.length === 0) return
   const pending = frame.pendingInline
   frame.pendingInline = []
-  frame.children.push(['p', {}, ...pending] as ElementNode)
+  frame.children.push(makeElementNode('p', {}, pending))
 }
 
 /** Flatten nested nodes to text when emitting comment frames. */
@@ -98,7 +175,7 @@ function frameToNode(frame: HtmlOpenFrame): ElementNode | CommentNode {
     const body = chunks.length > 0 ? `\n\n${chunks.join('\n\n')}\n\n` : ''
     return [null, {}, body] as CommentNode
   }
-  return [frame.tag as string, makeHtmlAttrs(frame.attrs, frame.block), ...frame.children]
+  return makeElementNode(frame.tag as string, makeHtmlAttrs(frame.attrs, frame.block), frame.children)
 }
 
 /** Nest a finished block node into the open HTML frame, or return it free. */
@@ -112,11 +189,11 @@ function deliverBlock(state: ProcessState, node: Node | undefined): Node | undef
 }
 
 /** Nest an inline/finished node into the open HTML frame during processInline. */
-function deliverInline(state: ProcessState, node: Node | undefined): Node | undefined {
+function deliverInline(state: ProcessState, node: Node | undefined, inlineContent = false): Node | undefined {
   if (node === undefined) return undefined
   if (state.htmlStack.length === 0) return node
   const top = state.htmlStack[state.htmlStack.length - 1]
-  if (top.block && isInlineish(node)) {
+  if (top.block && isInlineish(node, inlineContent)) {
     top.pendingInline.push(node)
   } else {
     flushPendingInline(top)
@@ -154,8 +231,50 @@ function tryCommentTag(content: string, state: ProcessState): ProcessorResult | 
   return null
 }
 
+/**
+ * Index the last position of every close token in `tokens`, once per array and
+ * keyed by type and level. `hasCloseToken` only needs to know whether a close
+ * follows an opener, and the last position answers that in constant time.
+ */
+function closeTokenPositions(tokens: Token[], state: ProcessState): Map<string, number> {
+  let positions = state.closePositions.get(tokens)
+  if (positions) return positions
+  positions = new Map()
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (!token.type.endsWith('_close')) continue
+    positions.set(`${token.type}@${token.level}`, i)
+  }
+  state.closePositions.set(tokens, positions)
+  return positions
+}
+
+/**
+ * True when a token of `closeType` at `level` follows `start`. Plugins that
+ * push an open token without a matching close would otherwise make the
+ * fallback below swallow every remaining token in the array.
+ */
+function hasCloseToken(tokens: Token[], start: number, closeType: string, level: number, state: ProcessState): boolean {
+  const lastPosition = closeTokenPositions(tokens, state).get(`${closeType}@${level}`)
+  return lastPosition !== undefined && lastPosition > start
+}
+
 function processToken(tokens: Token[], i: number, state: ProcessState): ProcessorResult | undefined {
-  return processors[tokens[i].type]?.(tokens, i, state)
+  const token = tokens[i]
+  const processor = processors[token.type]
+  if (processor) return processor(tokens, i, state)
+  if (token.nesting === 1 && token.tag && token.type.endsWith('_open')) {
+    const closeType = `${token.type.slice(0, -5)}_close`
+    if (!hasCloseToken(tokens, i, closeType, token.level, state)) return undefined
+    // Inline pairs (mark, ins) keep the surrounding HTML stack; block
+    // containers (markdown-it-container, deflist) own an HTML scope like
+    // blockquote and lists, so open tags inside cannot capture their siblings.
+    const result = openCloseToken(closeType, '', token.block === true)(tokens, i, state)
+    // Every token a block state pushes sets `block`, so a false one comes from an
+    // inline plugin (mark, ins): mark the node as inline content of an HTML frame.
+    return token.block === true ? result : { ...result, inlineContent: true }
+  }
+  return undefined
 }
 
 /**
@@ -177,7 +296,8 @@ function processInline(inlineTokens: Token[], state: ProcessState, nestHtml = tr
       i += 1
       continue
     }
-    const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+    const node =
+      nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node, result.inlineContent) : result.node
     if (node !== undefined) pushNode(nodes, node)
     i = result.nextIndex
   }
@@ -220,7 +340,7 @@ function processChildren(
     }
 
     if (token.type === 'inline') {
-      children.push(...processInline(token.children ?? [], state, nestHtml))
+      appendNodes(children, processInline(token.children ?? [], state, nestHtml))
       i += 1
       continue
     }
@@ -229,7 +349,10 @@ function processChildren(
     if (result) {
       // Same nesting rule as processInline: free nodes join the open HTML
       // frame when nestHtml is on (e.g. block children under bare HTML).
-      const node = nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node) : result.node
+      const node =
+        nestHtml || state.htmlStack.length > depth
+          ? deliverInline(state, result.node, result.inlineContent)
+          : result.node
       if (node !== undefined) pushNode(children, node)
       i = result.nextIndex
     } else {
@@ -273,7 +396,7 @@ function processBlockChildrenWithSlots(
   const flushSlot = () => {
     closeHtmlFrames(state, currentSlot ? currentSlot.children : nodes)
     if (!currentSlot) return
-    nodes.push([currentSlot.tag, currentSlot.attrs, ...mergeAdjacentTextNodes(currentSlot.children)] as ElementNode)
+    nodes.push(makeElementNode(currentSlot.tag, currentSlot.attrs, mergeAdjacentTextNodes(currentSlot.children)))
     currentSlot = null
   }
 
@@ -309,8 +432,8 @@ function processBlockChildrenWithSlots(
 
     if (token.type === 'inline') {
       const free = processInline(token.children ?? [], state)
-      if (currentSlot) currentSlot.children.push(...free)
-      else nodes.push(...free)
+      if (currentSlot) appendNodes(currentSlot.children, free)
+      else appendNodes(nodes, free)
       i += 1
       continue
     }
@@ -337,7 +460,7 @@ function processMdcBlock(tokens: Token[], start: number, state: ProcessState): P
   )
   const attrs = processAttributes(open.attrs)
 
-  let node = [open.tag || 'div', attrs, ...mergeAdjacentTextNodes(children)] as ElementNode
+  let node = makeElementNode(open.tag || 'div', attrs, mergeAdjacentTextNodes(children))
   if (WRAPPER_TAGS.has(node[0])) {
     if (children.length === 1 && children[0][0] === node[0]) {
       node = node[2] as ElementNode
@@ -424,7 +547,7 @@ function openCloseToken(closeType: string, tag: string = '', nest = false) {
     const attrs = processAttributes(open.attrs)
     return processPossibleAttributesSyntax(tokens, {
       nextIndex,
-      node: [tag || open.tag, attrs, ...mergeAdjacentTextNodes(children)],
+      node: makeElementNode(tag || open.tag, attrs, mergeAdjacentTextNodes(children)),
     })
   }
 }
@@ -493,12 +616,12 @@ const processors: Record<string, Processor> = {
         ? { nextIndex, node: undefined }
         : {
             nextIndex,
-            node: ['p', processAttributes(tokens[start].attrs), ...mergeAdjacentTextNodes(children)],
+            node: makeElementNode('p', processAttributes(tokens[start].attrs), mergeAdjacentTextNodes(children)),
           }
     /** Emit free siblings produced while an HTML frame stayed open (e.g. `</div><div>`). */
     const freeSiblings = (asSiblingOfStack: boolean): ProcessorResult => {
       if (children.length === 0) return { nextIndex, node: undefined }
-      const node = children.length === 1 ? children[0] : (['fragment', {}, ...children] as ElementNode)
+      const node = children.length === 1 ? children[0] : makeElementNode('fragment', {}, children)
       return { nextIndex, node, siblingOfHtmlStack: asSiblingOfStack || undefined }
     }
 
@@ -545,6 +668,13 @@ const processors: Record<string, Processor> = {
     }
 
     if ((result.node as ElementNode).every((n, i) => i < 2 || (n?.[1] as ElementNodeAttributes)?.$?.html)) {
+      ;(result.node as ElementNode)[0] = 'fragment'
+    } else if (
+      tokens[start].hidden &&
+      state.autoUnwrap &&
+      Object.keys((result.node as ElementNode)[1]).length === 0 &&
+      isTightLeadParagraph(tokens, start, state)
+    ) {
       ;(result.node as ElementNode)[0] = 'fragment'
     }
 
@@ -644,7 +774,10 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     preservePositions: options.preservePositions ?? false,
     headingIds: createHeadingIdTracker(options.headingIds ?? true),
     startLine: options.startLine ?? 0,
+    autoUnwrap: options.autoUnwrap ?? false,
+    tightItems: new Map(),
     htmlStack: [],
+    closePositions: new Map(),
   }
   const nodes: Node[] = []
   let i = 0
@@ -658,7 +791,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
       if (state.htmlStack.length > 0) {
         for (const n of free) state.htmlStack[state.htmlStack.length - 1].children.push(n)
       } else {
-        nodes.push(...free)
+        appendNodes(nodes, free)
       }
       i += 1
       continue

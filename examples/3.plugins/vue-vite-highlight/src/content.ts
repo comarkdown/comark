@@ -1,6 +1,6 @@
 export const content = `# Syntax Highlighting Examples
 
-The \`highlight\` plugin provides beautiful syntax highlighting using [Shiki](https://shiki.style/) with support for multiple themes and 180+ languages.
+The \`shiki\` plugin provides beautiful syntax highlighting using [Shiki](https://shiki.style/) with support for multiple themes and 180+ languages.
 
 ## JavaScript
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import breaks from '../src/plugins/breaks'
-import math from '../src/plugins/math'
 
 describe('breaks plugin', () => {
   it('should replace all occurrences of \n with the comark :br component', async () => {
@@ -19,12 +18,5 @@ describe('breaks plugin', () => {
       ['p', {}, 'soft', ['br', {}], 'break'],
       ['pre', {}, ['code', {}, 'line1\nline2']],
     ])
-  })
-
-  it('should not replace \n inside math blocks', async () => {
-    const md = '$$\nx = 1 \\\\\ny = 2\n$$'
-    const tree = await parseMarkdown(md, { plugins: [math(), breaks()] })
-
-    expect(tree.nodes).toEqual([['math', { class: 'math block', content: 'x = 1 \\\\\ny = 2' }, 'x = 1 \\\\\ny = 2']])
   })
 })

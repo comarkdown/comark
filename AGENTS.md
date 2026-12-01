@@ -23,6 +23,11 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 │   ├── comark-react/     # React renderer (@comark/react)
 │   ├── comark-svelte/    # Svelte 5 renderer (@comark/svelte)
 │   ├── comark-angular/   # Angular 21+ renderer (@comark/angular)
+│   ├── comark-plugin-katex/ # Official KaTeX math plugin (@comark/plugin-katex: Vue/React/Svelte/Angular/HTML/ANSI adapters)
+│   ├── comark-plugin-beautiful-mermaid/ # Official Mermaid diagram plugin (@comark/plugin-beautiful-mermaid: Vue/React/Svelte/Angular/HTML/ANSI adapters)
+│   ├── comark-plugin-shiki/ # Official Shiki highlighting plugin (@comark/plugin-shiki: core and language-comark entries)
+│   ├── comark-plugin-pierre-highlights/ # Official Pierre Highlights plugin (@comark/plugin-pierre-highlights)
+│   ├── comark-plugin-rangi/ # Official Rangi highlighting plugin (@comark/plugin-rangi: language-comark entry)
 │   └── comark-nuxt/      # Deprecated @comark/nuxt wrapper around @comark/vue/nuxt
 ├── examples/
 │   ├── 1.frameworks/     # Nuxt, Next.js, Astro, SvelteKit, VitePress
@@ -70,26 +75,17 @@ packages/comark/
 │   │   ├── frontmatter.ts    # YAML frontmatter extraction (default via registerDefaultPlugins)
 │   │   ├── heading-links.ts  # Wraps or appends anchor links on headings
 │   │   ├── headings.ts       # Deprecated alias for title-description (remove next major)
-│   │   ├── highlight.ts      # Deprecated alias for shiki (remove next major)
 │   │   ├── html.ts           # Raw HTML block/inline parsing (default via registerDefaultPlugins)
 │   │   ├── json-render.ts    # Expands `json-render` code fences into component nodes
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
-│   │   ├── math.ts           # LaTeX math via KaTeX (optional peer: katex)
-│   │   ├── mermaid.ts        # Mermaid diagrams (optional peer: beautiful-mermaid)
-│   │   ├── pierre-highlights.ts # Fast Wasm syntax highlighting with Shiki-compatible output (optional peer: @pierre/highlights)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
-│   │   ├── rangi.ts          # Lightweight syntax highlighting (optional peer: rangi)
-│   │   ├── rangi/language-comark.ts # Standalone Comark grammar for rangi
 │   │   ├── security.ts       # URL, tag, and attribute sanitization
-│   │   ├── shiki.ts          # Shiki highlighting with default themes and lazy language loaders (optional peer: shiki)
-│   │   ├── shiki/core.ts     # Shiki without default theme or language imports
-│   │   ├── shiki/language-comark.ts # Comark TextMate grammar and Shiki language dependencies
 │   │   ├── summary.ts        # Extracts summary before `<!-- more -->` into `meta.summary`
 │   │   ├── task-list.ts      # GFM task lists (default via registerDefaultPlugins)
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
 │   │   └── toc.ts            # Generates table of contents in `meta.toc`
 │   ├── utils/                # Public utilities (comark/utils, comark/utils/trace, comark/utils/yaml)
-│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms
+│   │   ├── index.ts          # textContent, visit, visitAsync, escapeHtml, isHtmlVoidElement, indent, applyNodeTransforms, findBracketClose, isBracketMath
 │   │   ├── helpers.ts        # defineComarkPlugin, dedupePlugins
 │   │   ├── trace.ts          # noopTracer, withSpan
 │   │   └── yaml.ts           # parseYaml, stringifyYaml
@@ -98,10 +94,8 @@ packages/comark/
 │       ├── entities.ts       # HTML attribute entity decoding via character-entities
 
 │       ├── heading-id.ts     # Slug generation shared by parser and stringifier
-│       ├── inline-code-lang.ts # Inline code `{lang="..."}` fragment highlighting
 │       ├── list-item.ts      # List item content columns, shared by the component fence scan and auto-close
 │       ├── sanitize.ts       # Prop, URL, and frontmatter validation
-│       ├── shiki.ts          # Shared Shiki runtime
 
 │       ├── parse/
 │       │   ├── tree.ts       # Converts markdown-exit tokens into Comark AST nodes
@@ -158,8 +152,53 @@ Angular 21+ renderer (peer range `>=21 <23`) with standalone components (`Markdo
 
 - `provideMarkdown` / `provideMarkdownDocument` return config `Provider` objects for `MARKDOWN_CONFIG` / `MARKDOWN_DOCUMENT_CONFIG` (`src/config.ts`). Register them at bootstrap to configure every instance, or scope them to a route or ancestor injector. The static `Markdown` / `MarkdownDocument` components inject those tokens optionally. Use these in AOT builds: a component class returned by a factory cannot be resolved in `imports` (NG1010 / ngtsc -991010). `defineMarkdownComponent` / `defineMarkdownDocumentComponent` remain as component-class factories for JIT builds.
 - Built with `ng-packagr` (`ng build`), then `scripts/strip-sourcemaps.mjs` removes emitted source maps and `scripts/sync-plugins.mjs` writes plain plugin re-exports and `./plugins/*` export map entries into `dist/package.json`.
-- Plugin entry points use **named exports** because the Angular Package Format strips `export default` (`import { math, Math } from '@comark/angular/plugins/math'`, `import { security } from '@comark/angular/plugins/security'`).
+- Plugin entry points use **named exports** because the Angular Package Format strips `export default` (`import { security } from '@comark/angular/plugins/security'`, `import { Math } from '@comark/plugin-katex/angular'`).
 - Publishes from `dist/` via `publishConfig.directory`; `test/bundle.test.ts` packs from `dist/` too.
+
+### `@comark/plugin-katex` (`packages/comark-plugin-katex/`)
+
+Official KaTeX math plugin: the `math()` parser plugin, the KaTeX loaders (`loadKatex`, `getKatex`, `typesetMath`) and the `Math` component for every framework, with `katex` as a regular dependency so installing the package is enough.
+
+- Entry points: `.` (parser plugin + loaders), `./katex`, `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`, `./katex.css`. Each component entry exports only its component, so the plugin comes from the package root: `import math from '@comark/plugin-katex'` plus `import { Math } from '@comark/plugin-katex/vue'`.
+- Built with `tsc` (`tsconfig.build.json` covers every entry except `src/svelte` and `src/angular`), then `svelte-package -i src/svelte -o dist/svelte -p`, then `ng-packagr -p ng-package.json`. Relative specifiers inside `src/svelte` must use `.js` (svelte-package keeps them verbatim), so `src/svelte/Math.svelte` imports `../katex.js`.
+- ng-packagr sets an entry point's root directory to the folder holding its entry file, so the Angular entry cannot import `src/katex.ts`. `src/angular/katex.ts` is a bundled copy of that loader and must stay in sync; `tsconfig.lib.json` is ng-packagr's project config.
+- Framework packages are **optional peerDependencies** (`peerDependenciesMeta.optional`), and also `devDependencies` so the workspace can build every entry. The `./vue`, `./react`, `./svelte` and `./angular` entries keep bare `vue`/`react`/`svelte`/`@angular/core` imports that resolve from the consumer's app, so nothing is installed until the entry is imported, but strict installers (Yarn PnP, pnpm with `hoist=false`) can still link the framework a consumer already has.
+- `comark/utils` re-exports `findBracketClose` and `isBracketMath` from `src/internal/bracket-math.ts`, because the plugin scans brackets the same way `autoCloseMarkdown()` does.
+
+### `@comark/plugin-beautiful-mermaid` (`packages/comark-plugin-beautiful-mermaid/`)
+
+Official Mermaid diagram plugin: the `mermaid()` parser plugin, which turns ` ```mermaid ` fences into `mermaid` AST nodes, and the `Mermaid` component for every framework, with `beautiful-mermaid` as a regular dependency so installing the package is enough.
+
+- Entry points: `.` (parser plugin, `MermaidConfig`, `ThemeNames`), `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`. Each component entry exports only its component, so the plugin comes from the package root: `import mermaid from '@comark/plugin-beautiful-mermaid'` plus `import { Mermaid } from '@comark/plugin-beautiful-mermaid/vue'`.
+- Built with `tsc` (`tsconfig.build.json` covers every entry except `src/svelte` and `src/angular`), then `svelte-package -i src/svelte -o dist/svelte -p`, then `ng-packagr -p ng-package.json`.
+- ng-packagr sets an entry point's root directory to the folder holding its entry file, so the Angular entry cannot import `src/index.ts`. `src/angular/theme.ts` is a bundled copy of the `ThemeNames` union and must stay in sync; `tsconfig.lib.json` is ng-packagr's project config.
+- Framework packages are **optional peerDependencies**, as in `@comark/plugin-katex`: emitted entries keep bare `vue`/`react`/`svelte`/`@angular/core` imports that resolve from the consumer's app.
+- The core `comark` package keeps the `mermaid` stringify handler (`src/internal/stringify/handlers/mermaid.ts`) so `renderMarkdown()` writes the fence back without the plugin package.
+
+### `@comark/plugin-shiki` (`packages/comark-plugin-shiki/`)
+
+Official Shiki highlighting plugin: the `shiki()` plugin that highlights `<pre><code>` blocks and language-tagged inline code, with `shiki` as a regular dependency so installing the package is enough.
+
+- Entry points: `.` (plugin with Material light/dark defaults and a default language set), `./core` (no default themes or languages; `themes` and `languages` are required), `./language-comark` (the Comark TextMate grammar and the Shiki registrations it depends on).
+- Renderer agnostic: there are no framework entries, because the plugin only transforms the document AST. Every renderer accepts the same import.
+- Built with `tsc -p tsconfig.build.json`. `src/internal/shiki.ts` holds the highlighter singleton and the token cache.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/internal/shiki.ts`: only highlighters need them, so they stay out of `comark`. `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights` carry equivalent copies that must be kept in sync.
+
+### `@comark/plugin-pierre-highlights` (`packages/comark-plugin-pierre-highlights/`)
+
+Official Pierre Highlights plugin: the `pierreHighlights()` plugin, which tokenizes with `@pierre/highlights` (a regular dependency) and writes Shiki-compatible output, so existing Shiki stylesheets keep working.
+
+- Entry point: `.` (plugin, `pierreHighlightsCodeBlocks`, `resolvePierreHighlightsLanguage`, `PierreHighlightsOptions`).
+- Renderer agnostic, built with `tsc -p tsconfig.build.json`, like `@comark/plugin-shiki`.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/index.ts`, mirroring the copies in `@comark/plugin-shiki` and `@comark/plugin-rangi`; keep all three in sync.
+
+### `@comark/plugin-rangi` (`packages/comark-plugin-rangi/`)
+
+Official Rangi highlighting plugin: the `rangi()` plugin, which tokenizes with `rangi` (a regular dependency) and writes inline token colors.
+
+- Entry points: `.` (plugin, `tokenizeCode`, `resolveRangiLanguage`, `rangiCodeBlocks`, the Comark language re-exports) and `./language-comark` (the standalone Comark grammar that does not import the plugin runtime).
+- Renderer agnostic, built with `tsc -p tsconfig.build.json`, like `@comark/plugin-shiki`.
+- `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/index.ts`, mirroring the copies in `@comark/plugin-shiki` and `@comark/plugin-pierre-highlights`; keep all three in sync.
 
 ## Package exports reference
 
@@ -179,6 +218,8 @@ import {
   visitAsync,
   escapeHtml,
   isHtmlVoidElement,
+  findBracketClose,
+  isBracketMath,
   HTML_VOID_ELEMENTS,
   isMarkdownDocument,
   sanitizeData,
@@ -189,14 +230,6 @@ import { noopTracer, withSpan } from 'comark/utils/trace'
 import { parseYaml, stringifyYaml } from 'comark/utils/yaml'
 
 // Core plugins (also re-exported from @comark/{html,ansi,vue,react,svelte,angular}/plugins/*)
-import shiki from 'comark/plugins/shiki'
-import shikiCore from 'comark/plugins/shiki/core'
-import shikiComarkLanguages from 'comark/plugins/shiki/language-comark'
-import rangi, { comarkLanguage, comarkLanguages } from 'comark/plugins/rangi'
-import rangiComarkLanguage from 'comark/plugins/rangi/language-comark'
-import pierreHighlights from 'comark/plugins/pierre-highlights' // `comark` fences use the plain mdc lexer
-import math from 'comark/plugins/math'
-import mermaid from 'comark/plugins/mermaid'
 import emoji from 'comark/plugins/emoji'
 import toc from 'comark/plugins/toc'
 import alert from 'comark/plugins/alert'
@@ -217,6 +250,19 @@ import attributes, { markdownItAttributes } from 'comark/plugins/attributes'
 import html from 'comark/plugins/html'
 import binding, { Binding, resolveIfWrapper, selectIfBranch, shouldRenderIf } from 'comark/plugins/binding'
 
+// Official plugin packages (own package, dependency included)
+import math, { loadKatex, typesetMath } from '@comark/plugin-katex' // parse only
+import { Math as MathVue } from '@comark/plugin-katex/vue' // also /react, /svelte, /angular, /html, /ansi
+import '@comark/plugin-katex/katex.css' // KaTeX stylesheet
+import mermaid, { type MermaidConfig, type ThemeNames } from '@comark/plugin-beautiful-mermaid' // parse only
+import { Mermaid as MermaidVue } from '@comark/plugin-beautiful-mermaid/vue' // also /react, /svelte, /angular, /html, /ansi
+import shiki, { getHighlighter, highlightCodeBlocks } from '@comark/plugin-shiki'
+import shikiCore from '@comark/plugin-shiki/core'
+import shikiComarkLanguages from '@comark/plugin-shiki/language-comark'
+import rangi, { comarkLanguage, comarkLanguages, tokenizeCode } from '@comark/plugin-rangi'
+import rangiComarkLanguage from '@comark/plugin-rangi/language-comark'
+import pierreHighlights from '@comark/plugin-pierre-highlights' // `comark` fences use the plain mdc lexer
+
 // Renderers and framework plugin wrappers (plugin function + UI component)
 import { createHtmlRenderer, renderHtml, renderHtmlFromDocument } from '@comark/html'
 import { createAnsiRenderer, createAnsiPrinter, printAnsi, renderAnsi, renderAnsiFromDocument } from '@comark/ansi'
@@ -224,8 +270,6 @@ import { Markdown, MarkdownDocument, defineMarkdownComponent } from '@comark/vue
 import { Markdown, MarkdownDocument } from '@comark/svelte'
 import { MarkdownAsync } from '@comark/svelte/async'
 import { Markdown, MarkdownDocument, defineMarkdownComponent, provideMarkdown, MARKDOWN_CONFIG } from '@comark/angular'
-import math, { Math } from '@comark/vue/plugins/math' // same shape in html, react, svelte (`{ math, Math }` in angular)
-import mermaid, { Mermaid } from '@comark/vue/plugins/mermaid'
 import binding, { Binding, If } from '@comark/vue/plugins/binding'
 ```
 
@@ -260,6 +304,7 @@ Heals incomplete CommonMark and GFM per `packages/comark/SPEC/auto-close.md` (`t
 - Bare `autoCloseMarkdown()` leaves `math` off by default so `$50` stays prose; `parseMarkdown` / `createMarkdownParser` enable math closing when the `math` plugin is registered.
 - `dropTrailingOpeners` defaults to `false`, and turns on when `parseMarkdown` runs with `streaming: true`.
 - Incomplete links default to `linkMode: 'protocol'` (`comark:incomplete-link`).
+- A `)` closes a link only where CommonMark says it does: a bare destination keeps balanced or backslash-escaped parentheses, a `<...>` destination ends at `>`, and an optional `"..."`, `'...'` or `(...)` title precedes the closing `)`. Bare destinations nest at most `MAX_PAREN_DEPTH` (32) parentheses, which also keeps a flood of unclosed `](` linear.
 
 ### Indentation inside components
 
@@ -278,7 +323,7 @@ Contract: `packages/comark/SPEC/HTML/README.md`.
 - `html({ markdown: false })` keeps closed-block text literal; a blank line still nests parsed Markdown under the open tag.
 - `<style>`, `<pre>`, `<script>`, `<textarea>`, and block-level `<!-- -->` comments are always verbatim.
 - All-uppercase tag names are lowercased (`<DIV>` -> `div`); any tag name with a lowercase letter preserves its case (`<Hello>`, `<linearGradient>`).
-- `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`).
+- `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`). Both take an optional 4th argument `{ skip?: number }` that skips the first N top-level nodes (e.g. `state.reusableNodes?.length` while streaming).
 - Deferred edge cases in `test/html-block.test.ts` are skipped tests; do not delete or weaken them.
 
 ### Stream effects (`comark/effects`)
@@ -350,7 +395,7 @@ Update documentation alongside code changes:
   - `1.getting-started/`: installation, introduction, document model
   - `2.syntax/`: Markdown, component, attribute, and frontmatter syntax
   - `3.rendering/`: HTML, Vue, React, Svelte, Angular, and ANSI renderers
-  - `4.plugins/`: default, built-in, and custom plugins
+  - `4.plugins/`: default, built-in, official, and custom plugins
   - `5.reference/`: parse, render, auto-close, and API cheat sheet
   - `7.kb/`: rationale, MDC/MDX migration guides, Twoslash, custom code blocks
   - `8.examples/` and `9.ecosystem.md`: runnable examples and community packages

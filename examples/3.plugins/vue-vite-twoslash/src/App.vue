@@ -2,7 +2,7 @@
 import { ref, shallowRef, onMounted } from 'vue'
 import { content } from './content'
 import { Markdown } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import { createTransformerFactory, rendererRich } from '@shikijs/twoslash/core'
 import { createTwoslashFromCDN } from 'twoslash-cdn'
 import githubLight from '@shikijs/themes/github-light'

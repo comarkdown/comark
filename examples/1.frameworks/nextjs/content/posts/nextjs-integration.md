@@ -19,7 +19,7 @@ Instead of chaining `gray-matter`, `remark`, and `rehype`, `lib/posts.ts` parses
 ```ts
 import { parseMarkdown } from 'comark'
 import { MarkdownDocument } from '@comark/react'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import Alert from '@/components/Alert'
 import CodeBlock from '@/components/CodeBlock'
 

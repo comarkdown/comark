@@ -148,12 +148,14 @@
 
 ```md
 1. Complex item:
+
    ```js
    code()
    ```
    > A note
 
    - Nested with table:
+
      | X   | Y   |
      | --- | --- |
      | 1   | 2   |

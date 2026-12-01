@@ -39,8 +39,7 @@ console.log(greeting)
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -83,14 +82,13 @@ console.log(greeting)
               "style": "color:#9ECBFF"
             },
             " \"Hello, World!\""
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -123,8 +121,8 @@ console.log(greeting)
 ## HTML
 
 ```html
-<pre data-language="typescript" class="shiki shiki-themes github-dark dark:github-dark"><code class="language-typescript"><span class="line" style="display: inline"><span style="color:#F97583">const</span><span style="color:#79B8FF"> greeting</span><span style="color:#F97583">:</span><span style="color:#79B8FF"> string</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "Hello, World!"</span></span>
-<span class="line" style="display: inline"><span style="color:#E1E4E8">console.</span><span style="color:#B392F0">log</span><span style="color:#E1E4E8">(greeting)</span></span></code></pre>
+<pre data-language="typescript" class="shiki shiki-themes github-dark dark:github-dark"><code class="language-typescript"><span class="line"><span style="color:#F97583">const</span><span style="color:#79B8FF"> greeting</span><span style="color:#F97583">:</span><span style="color:#79B8FF"> string</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "Hello, World!"</span>
+</span><span class="line"><span style="color:#E1E4E8">console.</span><span style="color:#B392F0">log</span><span style="color:#E1E4E8">(greeting)</span></span></code></pre>
 ```
 
 ## Markdown

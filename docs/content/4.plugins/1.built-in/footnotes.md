@@ -117,7 +117,7 @@ Define footnotes with `[^label]: content` on its own line:
 [^qm]: See the photoelectric effect paper, also from 1905.
 ```
 
-Definitions can appear anywhere in the document. The plugin removes them from their original position and appends them to the footnotes section at the end.
+Definitions can appear anywhere in the document outside code blocks, starting at the beginning of a line. The plugin removes them from their original position and appends them to the footnotes section at the end.
 
 ### Complete example
 

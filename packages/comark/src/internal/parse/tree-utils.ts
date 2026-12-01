@@ -36,7 +36,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
   // `{highlights}` and `[filename]` may appear in either order.
   while (remaining && (remaining.startsWith('{') || remaining.startsWith('['))) {
     if (remaining.startsWith('{')) {
-      const highlightsMatch = remaining.match(/^\{([^}]+)\}/)
+      const highlightsMatch = remaining.match(/^\{([0-9,-\s]+)\}/)
       if (highlightsMatch) {
         const highlightsStr = highlightsMatch[1]
         remaining = remaining.slice(highlightsMatch[0].length).trim()

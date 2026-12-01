@@ -1,5 +1,5 @@
 import { parseMarkdown, type MarkdownDocument as Document } from 'comark'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 
 const rawFiles = import.meta.glob('../../content/posts/*.md', {
   query: '?raw',

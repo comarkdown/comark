@@ -27,18 +27,14 @@
           "class": "task-list-item"
         },
         [
-          "p",
-          {},
-          [
-            "input",
-            {
-              "class": "task-list-item-checkbox",
-              "type": "checkbox",
-              ":disabled": "true"
-            }
-          ],
-          " Option one"
+          "input",
+          {
+            "class": "task-list-item-checkbox",
+            "type": "checkbox",
+            ":disabled": "true"
+          }
         ],
+        " Option one",
         [
           "blockquote",
           {},
@@ -51,19 +47,15 @@
           "class": "task-list-item"
         },
         [
-          "p",
-          {},
-          [
-            "input",
-            {
-              "class": "task-list-item-checkbox",
-              "type": "checkbox",
-              ":disabled": "true",
-              ":checked": "true"
-            }
-          ],
-          " Option two"
+          "input",
+          {
+            "class": "task-list-item-checkbox",
+            "type": "checkbox",
+            ":disabled": "true",
+            ":checked": "true"
+          }
         ],
+        " Option two",
         [
           "pre",
           {
@@ -88,18 +80,13 @@
 ```html
 <ul class="contains-task-list">
   <li class="task-list-item">
-    <p>
-      <input class="task-list-item-checkbox" type="checkbox" disabled> Option one
-    </p>
+    <input class="task-list-item-checkbox" type="checkbox" disabled> Option one
     <blockquote>
       Why this is wrong.
     </blockquote>
   </li>
   <li class="task-list-item">
-    <p>
-      <input class="task-list-item-checkbox" type="checkbox" disabled checked> Option two
-    </p>
-    <pre data-language="js"><code class="language-js">x</code></pre>
+    <input class="task-list-item-checkbox" type="checkbox" disabled checked> Option two<pre data-language="js"><code class="language-js">x</code></pre>
   </li>
 </ul>
 ```

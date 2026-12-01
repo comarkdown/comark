@@ -11,9 +11,11 @@ interface MarkdownContentProps extends Omit<MarkdownProps, 'value' | 'children' 
   parsePromise: Promise<MarkdownDocumentType>
 }
 
+const EMPTY_COMPONENTS: Record<string, any> = {}
+
 function MarkdownContent({
   parsePromise,
-  components: customComponents = {},
+  components: customComponents = EMPTY_COMPONENTS,
   componentsManifest,
   streaming = false,
   data,

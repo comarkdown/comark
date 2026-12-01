@@ -32,7 +32,8 @@ pnpm add @comark/svelte
 ```svelte
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import math, { Math } from '@comark/svelte/plugins/math'
+  import math from '@comark/plugin-katex'
+  import { Math } from '@comark/plugin-katex/svelte'
 
   const content = `# Hello\n\nThis is **Comark** in Svelte.`
 </script>

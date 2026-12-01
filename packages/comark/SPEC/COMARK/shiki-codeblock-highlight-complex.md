@@ -58,8 +58,7 @@ func main() {
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -74,22 +73,20 @@ func main() {
               "style": "color:#B392F0"
             },
             " main"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
-          }
+            "class": "line"
+          },
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -118,22 +115,20 @@ func main() {
               "style": "color:#9ECBFF"
             },
             "\""
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
-          }
+            "class": "line"
+          },
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -155,14 +150,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             "() {"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -198,14 +192,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             ")"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -241,14 +234,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             ")"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -284,14 +276,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             ")"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -327,14 +318,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             ")"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line highlight",
-            "style": "display: inline-block"
+            "class": "line highlight"
           },
           [
             "span",
@@ -370,14 +360,13 @@ func main() {
               "style": "color:#E1E4E8"
             },
             ")"
-          ]
+          ],
+          "\n"
         ],
-        "\n",
         [
           "span",
           {
-            "class": "line",
-            "style": "display: inline"
+            "class": "line"
           },
           [
             "span",
@@ -396,17 +385,17 @@ func main() {
 ## HTML
 
 ```html
-<pre data-language="go" data-highlights="[1,3,5,6,7,10]" class="shiki shiki-themes github-dark dark:github-dark" style="background-color:#24292e;color:#e1e4e8"><code class="language-go"><span class="line highlight" style="display: inline-block"><span style="color:#F97583">package</span><span style="color:#B392F0"> main</span></span>
-<span class="line" style="display: inline"></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#F97583">import</span><span style="color:#9ECBFF"> "</span><span style="color:#B392F0">fmt</span><span style="color:#9ECBFF">"</span></span>
-<span class="line" style="display: inline"></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#F97583">func</span><span style="color:#B392F0"> main</span><span style="color:#E1E4E8">() {</span></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 6"</span><span style="color:#E1E4E8">)</span></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 7"</span><span style="color:#E1E4E8">)</span></span>
-<span class="line" style="display: inline"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 8"</span><span style="color:#E1E4E8">)</span></span>
-<span class="line" style="display: inline"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 9"</span><span style="color:#E1E4E8">)</span></span>
-<span class="line highlight" style="display: inline-block"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 10"</span><span style="color:#E1E4E8">)</span></span>
-<span class="line" style="display: inline"><span style="color:#E1E4E8">}</span></span></code></pre>
+<pre data-language="go" data-highlights="[1,3,5,6,7,10]" class="shiki shiki-themes github-dark dark:github-dark" style="background-color:#24292e;color:#e1e4e8"><code class="language-go"><span class="line highlight"><span style="color:#F97583">package</span><span style="color:#B392F0"> main</span>
+</span><span class="line">
+</span><span class="line highlight"><span style="color:#F97583">import</span><span style="color:#9ECBFF"> "</span><span style="color:#B392F0">fmt</span><span style="color:#9ECBFF">"</span>
+</span><span class="line">
+</span><span class="line highlight"><span style="color:#F97583">func</span><span style="color:#B392F0"> main</span><span style="color:#E1E4E8">() {</span>
+</span><span class="line highlight"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 6"</span><span style="color:#E1E4E8">)</span>
+</span><span class="line highlight"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 7"</span><span style="color:#E1E4E8">)</span>
+</span><span class="line"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 8"</span><span style="color:#E1E4E8">)</span>
+</span><span class="line"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 9"</span><span style="color:#E1E4E8">)</span>
+</span><span class="line highlight"><span style="color:#E1E4E8">    fmt.</span><span style="color:#B392F0">Println</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"Line 10"</span><span style="color:#E1E4E8">)</span>
+</span><span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
 ```
 
 ## Markdown

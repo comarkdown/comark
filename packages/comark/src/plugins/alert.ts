@@ -69,7 +69,8 @@ export default defineComarkPlugin(() => ({
             }
           }
         }
-      }
+      },
+      { skip: state.reusableNodes?.length ?? 0 }
     )
   },
 }))

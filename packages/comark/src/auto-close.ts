@@ -564,9 +564,11 @@ function healRegion(text: string, o: Opts): string {
   let starInWord = false
   let starDisabled = false
   // The last word-internal `*` run left literal, as its length and the frame
-  // depth it was seen at. Until the next whitespace or the next `*` frame
-  // opened or closed, a same-length run that would open pairs with it
-  // instead, so `这是**中文。**后续` gets no closer.
+  // depth it was seen at. Until the next line break or the next `*` frame
+  // opened or closed, a same-length run that would open pairs with it instead,
+  // so `这是**中文。**后续` and `这是**中 文。**后续` get no closer. A space inside
+  // the emphasis does not discard the run, matching the flanking rules that
+  // already ignore it.
   let starSkippedLen = 0
   let starSkippedDepth = -1
   // Line end up to which no `\)` / `\]` was found (bracket math), or -1.
@@ -599,7 +601,6 @@ function healRegion(text: string, o: Opts): string {
 
     if (c === 32 || c === 9 || c === 13) {
       starInWord = false
-      starSkippedLen = 0
       continue
     }
     if (c === 92 /* \ */) {
@@ -698,24 +699,28 @@ function healRegion(text: string, o: Opts): string {
         // Word-internal `*` only counts once the word already holds a delimiter
         // (`*foo*bar*baz` pairs up, `abc*123` stays literal).
         const inWord = attachedLeft && isAlnum(prev) && isAlnum(next)
+        // A run attached to an open `*` frame still closes it even when it looks
+        // word-internal, because a space inside the emphasis reset `starInWord`
+        // (`**a b**c`, `*a b*c`); the skip below would leave the frame open and
+        // flush a stray closer at EOF.
+        if (attachedLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
+          closeRun(frames, F_STAR, n)
+          starSkippedLen = 0
+          starInWord = true
+          i += n - 1
+          continue
+        }
         if (inWord && !starInWord) {
           starSkippedLen = n
           starSkippedDepth = frames.length
         } else {
-          if (attachedLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
-            closeRun(frames, F_STAR, n)
-            starSkippedLen = 0
-            starInWord = true
-            i += n - 1
-            continue
-          }
           // An attached run after punctuation (`中文。**后续`) that would open
-          // instead pairs with a word-internal run left literal earlier in the
-          // same whitespace-free stretch, with no frame opened or closed in
-          // between. CommonMark cannot pair the two, and the second run is a
-          // would-be closer far more often than an opener (CJK bold that ends
-          // in punctuation), so it is left literal instead of being closed.
-          // After opening punctuation (`bar(**baz`) it is an opener, as usual.
+          // instead pairs with a word-internal run left literal earlier on the
+          // same line, with no frame opened or closed in between. CommonMark
+          // cannot pair the two, and the second run is a would-be closer far
+          // more often than an opener (CJK bold that ends in punctuation), so it
+          // is left literal instead of being closed. After opening punctuation
+          // (`bar(**baz`) it is an opener, as usual.
           if (
             attachedLeft &&
             !inWord &&
@@ -798,7 +803,7 @@ function healRegion(text: string, o: Opts): string {
           i = end // complete `[text](url)`
           continue
         }
-        if (end < 0) continue // spaces inside: not a destination, keep scanning
+        if (end < 0) continue // not a destination: keep scanning as prose
       } else if (after === 91 /* [ */) {
         let j = i + 2
         while (j < len && text.charCodeAt(j) !== 93) j++
@@ -913,21 +918,115 @@ function closeRun(frames: Frame[], kind: number, n: number): void {
 }
 
 /**
- * End of an inline link destination: index of the closing `)`, `0` when the
- * destination is unterminated, `-1` when it holds whitespace (so it is not a
- * destination at all and the text must keep flowing).
+ * Parenthesis nesting the parser accepts inside a destination; deeper is prose.
+ * It also bounds a bare scan to 32 `](` openers, which keeps a flood of unclosed
+ * destinations linear.
  */
-function scanDestination(text: string, from: number, len: number): number {
-  let depth = 1
+const MAX_PAREN_DEPTH = 32
+
+/** Whitespace between link parts: spaces, tabs, and at most one line ending. */
+function skipLinkSpace(text: string, from: number, len: number): number {
+  let i = from
+  let newline = false
+  while (i < len) {
+    const c = text.charCodeAt(i)
+    if (c === 10 /* \n */) {
+      if (newline) break // a blank line cannot be inside a link
+      newline = true
+    } else if (c !== 32 && c !== 9 && c !== 13 && c !== 12) {
+      break
+    }
+    i++
+  }
+  return i
+}
+
+/**
+ * Index where a bare destination stops: the `)` that closes the link, or the
+ * whitespace that ends the destination. Parentheses inside it must be balanced
+ * or escaped, so an unbalanced `(` makes the text prose. `0` at end of text,
+ * `-1` when it cannot be a destination.
+ */
+function scanBareDestination(text: string, from: number, len: number): number {
+  let depth = 0
   for (let i = from; i < len; i++) {
     const c = text.charCodeAt(i)
-    if (c === 92) i++
-    else if (c === 40) depth++
-    else if (c === 41) {
-      if (--depth === 0) return i
-    } else if (c === 32 || c === 9 || c === 10) return -1
+    if (c === 92 /* \ */) {
+      // A space is not escapable (CommonMark §2.4), so the parser ends the
+      // destination there: `foo\ bar` is not a destination and the rest is prose.
+      if (text.charCodeAt(i + 1) !== 32 /* space */) i++
+    } else if (c === 40 /* ( */) {
+      if (++depth > MAX_PAREN_DEPTH) return -1
+    } else if (c === 41 /* ) */) {
+      if (depth-- === 0) return i
+    } else if (c <= 32 || c === 127) {
+      // The parser ends a destination at whitespace or any control character.
+      return depth === 0 ? i : -1
+    }
   }
   return 0
+}
+
+/**
+ * Index just past a `<...>` destination or a `"..."`, `'...'` or `(...)` title
+ * opened at `from`. `0` at end of text, `-1` when it cannot be one.
+ */
+function scanDelimited(text: string, from: number, len: number): number {
+  const open = text.charCodeAt(from)
+  const close = open === 60 /* < */ ? 62 : open === 40 /* ( */ ? 41 : open === 34 || open === 39 ? open : -1
+  if (close === -1) return -1
+  for (let i = from + 1; i < len; i++) {
+    const c = text.charCodeAt(i)
+    if (c === 92 /* \ */) {
+      // The title and `<...>` scans mirror the parser, which skips the character
+      // after a backslash unconditionally (even a line ending).
+      i++
+    } else if (c === close) return i + 1
+    // `<...>` cannot hold `<` or a line ending; `(...)` cannot hold `(` (CommonMark §6.3).
+    else if (open === 60 ? c === 60 || c === 10 : open === 40 && c === 40) return -1
+  }
+  return 0
+}
+
+/**
+ * End of an inline link, per CommonMark: `(` then an optional destination
+ * (bare with balanced or escaped parentheses, or `<...>`), then an optional
+ * `"..."`, `'...'` or `(...)` title, then `)`.
+ *
+ * Returns the index of the closing `)`, `0` while the link is still being typed
+ * (so it is healed to the placeholder), or `-1` when the text cannot be a link
+ * at all and must keep flowing as prose.
+ */
+function scanDestination(text: string, from: number, len: number): number {
+  let i = skipLinkSpace(text, from, len)
+  if (i >= len) return 0
+
+  if (text.charCodeAt(i) === 60 /* < */) {
+    // `](<` always reads as an attempt at a destination, so a broken one heals
+    // instead of leaving `](` in the text.
+    const next = scanDelimited(text, i, len)
+    if (next <= 0) return 0
+    i = next
+  } else {
+    const next = scanBareDestination(text, i, len)
+    if (next <= 0) return next
+    if (text.charCodeAt(next) === 41 /* ) */) return next
+    i = next
+  }
+
+  const spaced = skipLinkSpace(text, i, len)
+  if (spaced >= len) return 0
+  if (text.charCodeAt(spaced) === 41 /* ) */) return spaced
+  // A title must be separated from the destination by whitespace.
+  if (spaced === i) return -1
+
+  if (text.charCodeAt(spaced) === 60 /* < */) return -1
+  const afterTitle = scanDelimited(text, spaced, len)
+  if (afterTitle <= 0) return afterTitle
+
+  i = skipLinkSpace(text, afterTitle, len)
+  if (i >= len) return 0
+  return text.charCodeAt(i) === 41 /* ) */ ? i : -1
 }
 
 /** LIFO closers for everything still open. */

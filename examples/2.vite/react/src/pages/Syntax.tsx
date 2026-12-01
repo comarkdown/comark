@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { parseMarkdown } from 'comark'
-import shiki from '@comark/react/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import { MarkdownDocument } from '@comark/react'
 import type { MarkdownDocument as Document } from '@comark/react'
 import Alert from '../components/Alert'

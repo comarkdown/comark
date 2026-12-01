@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { renderMarkdown } from '../src/render'
-import mermaid from '../src/plugins/mermaid'
 import type { MarkdownDocument } from '../src/types'
 
 async function roundTrip(md: string, options?: Parameters<typeof parseMarkdown>[1]) {
@@ -61,15 +60,6 @@ describe('inline code fence selection', () => {
   it('keeps the output of code that already round-tripped', async () => {
     const { rendered } = await roundTrip('`a` ``b`c`` ` d`')
     expect(rendered).toBe('`a` ``b`c`` ` d`')
-  })
-})
-
-describe('mermaid fence selection', () => {
-  it('does not let mermaid content escape its fence', async () => {
-    // A mermaid body containing ``` must not terminate the serialized fence
-    const md = '````mermaid\ngraph TD\n```\nA --> B\n````'
-    const { t1, t2 } = await roundTrip(md, { plugins: [mermaid()] })
-    expect(t2.nodes).toEqual(t1.nodes)
   })
 })
 
@@ -165,6 +155,17 @@ describe('lists, emphasis and headings', () => {
     ['adjacent bullet lists', '- a\n- b\n\n+ c\n\n* d\n'],
     ['adjacent ordered lists', '1. a\n\n1) b\n'],
     ['adjacent nested lists', '- a\n  - b\n\n  * c\n'],
+    ['text after a code block in a tight list item', '- before\n  ~~~\n  code\n  ~~~\n  after\n'],
+    [
+      'a component after a code block in a tight list item',
+      '- intro\n  ~~~\n  code\n  ~~~\n  ::box\n  # Title\n  ::\n',
+    ],
+    [
+      'a tight list next to an item that keeps its paragraphs',
+      '- before\n  ~~~\n  code\n  ~~~\n  after\n- sibling\n  - child\n',
+    ],
+    ['a comment between formatted text in a list item', '- **a**<!--x-->**b**\n  - nested\n'],
+    ['a comment between formatted text in a single-paragraph list item', '- **a**<!--x-->**b**\n'],
     ['a list nested under item 10', '10. ten\n    - nested\n'],
     [
       'a list nested under the tenth item',
@@ -180,6 +181,14 @@ describe('lists, emphasis and headings', () => {
   ])('keeps %s', async (_, md) => {
     const { t1, t2 } = await roundTrip(md)
     expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['- a\n\n  - b\n', '- a\n\n  - b'],
+    ['- a\n\n  3. b\n', '- a\n\n  3. b'],
+  ])('keeps one blank line before the nested list in %j', async (md, expected) => {
+    const { rendered } = await roundTrip(md)
+    expect(rendered).toBe(expected)
   })
 
   it('keeps adjacent lists apart when a transformNode hook copies them', async () => {

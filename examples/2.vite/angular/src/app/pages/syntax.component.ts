@@ -1,6 +1,6 @@
 import { Component } from '@angular/core'
 import { Markdown, provideMarkdown } from '@comark/angular'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import alert from 'comark/plugins/alert'
 import { AlertComponent } from '../components/alert.component'
 import { FeatureCardComponent } from '../components/feature-card.component'

@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { Markdown } from '@comark/vue'
 import binding, { Binding, If } from '@comark/vue/plugins/binding'
-import rangi from '@comark/vue/plugins/rangi'
+import rangi from '@comark/plugin-rangi'
 import { github } from 'rangi/themes'
 
 const showSource = ref(false)

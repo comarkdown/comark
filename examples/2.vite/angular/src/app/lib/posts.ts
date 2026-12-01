@@ -1,5 +1,5 @@
 import { parseMarkdown } from 'comark'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import type { MarkdownDocument } from 'comark'
 
 const rawFiles = import.meta.glob('../../../content/posts/*.md', {

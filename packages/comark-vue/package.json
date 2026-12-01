@@ -61,10 +61,12 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
+    "@comark/plugin-katex": "workspace:*",
     "@nuxt/kit": "catalog:",
     "@nuxt/schema": "catalog:",
     "@vue/compiler-core": "catalog:",
     "@vue/server-renderer": "catalog:",
+    "katex": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
     "vue": "catalog:"
@@ -72,21 +74,9 @@
   "peerDependencies": {
     "@nuxt/kit": "^4.6.3",
     "@nuxt/schema": "^4.6.3",
-    "beautiful-mermaid": "catalog:",
-    "katex": "catalog:",
-    "shiki": "catalog:",
     "vue": "^3.5.43"
   },
   "peerDependenciesMeta": {
-    "shiki": {
-      "optional": true
-    },
-    "beautiful-mermaid": {
-      "optional": true
-    },
-    "katex": {
-      "optional": true
-    },
     "@nuxt/kit": {
       "optional": true
     },

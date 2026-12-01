@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/svelte": "workspace:*",
     "@shikijs/langs": "catalog:",
     "@tailwindcss/vite": "catalog:",

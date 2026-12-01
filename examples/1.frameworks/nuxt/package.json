@@ -9,10 +9,11 @@
     "preview": "nuxt preview"
   },
   "dependencies": {
+    "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
     "@nuxt/ui": "catalog:",
+    "@shikijs/langs": "catalog:",
     "nuxt": "catalog:",
-    "shiki": "catalog:",
     "tailwindcss": "catalog:"
   }
 }

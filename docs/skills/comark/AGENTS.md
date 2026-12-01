@@ -306,7 +306,7 @@ Syntax highlighting works during streaming. Each re-parse highlights newly compl
 ```vue
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubDark from '@shikijs/themes/github-dark'
 import { caret } from 'comark/effects'
 
@@ -323,7 +323,7 @@ const effects = [caret()]
 
 ```tsx
 import { Markdown } from '@comark/react'
-import shiki from '@comark/react/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
 import githubDark from '@shikijs/themes/github-dark'
 import { caret } from 'comark/effects'
 
@@ -348,8 +348,9 @@ Pre-configure a Comark component for your AI chat UI once, then reuse it across 
 ```typescript
 // markdown.ts
 import { defineMarkdownComponent } from '@comark/vue'
-import shiki from '@comark/vue/plugins/shiki'
-import math, { Math } from '@comark/vue/plugins/math'
+import shiki from '@comark/plugin-shiki'
+import math from '@comark/plugin-katex'
+import { Math } from '@comark/plugin-katex/vue'
 import githubDark from '@shikijs/themes/github-dark'
 import Alert from './components/Alert.vue'
 

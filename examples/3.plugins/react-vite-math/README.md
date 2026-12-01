@@ -1,6 +1,6 @@
 # LaTeX math formulas in React and Vite
 
-This example renders inline and display LaTeX math expressions in React and Vite using `@comark/react/plugins/math` and KaTeX.
+This example renders inline and display LaTeX math expressions in React and Vite using `@comark/plugin-katex/react` and KaTeX.
 
 ## Features
 
@@ -10,16 +10,17 @@ This example renders inline and display LaTeX math expressions in React and Vite
 
 ## Usage
 
-1. Install the renderer and `katex` peer dependency:
+1. Install the renderer and the math plugin:
    ```bash
-   npm install @comark/react katex
+   npm install @comark/react @comark/plugin-katex
    ```
 
 2. Import the `math` plugin, `Math` component, and KaTeX stylesheet:
    ```tsx
    import { MarkdownClient } from '@comark/react'
-   import math, { Math } from '@comark/react/plugins/math'
-   import 'katex/dist/katex.min.css'
+   import math from '@comark/plugin-katex'
+   import { Math } from '@comark/plugin-katex/react'
+   import '@comark/plugin-katex/katex.css'
    ```
 
 3. Pass the plugin and component to `MarkdownClient`:

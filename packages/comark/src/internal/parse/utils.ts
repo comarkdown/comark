@@ -1,4 +1,4 @@
-import type { Node, ElementNode, ElementNodeAttributes, MarkdownDocument } from 'comark'
+import type { ComarkParsePostState, Node, ElementNode, ElementNodeAttributes, MarkdownDocument } from 'comark'
 import { isHtmlVoidElement, TREE_WALK_MAX_DEPTH } from 'comark/utils'
 import { decodeHTMLAttribute } from '../entities.ts'
 
@@ -114,6 +114,20 @@ function applyAutoUnwrapAt(node: Node, depth: number): Node {
 }
 
 /**
+ * Offset where line `line` starts, or `-1` when the line is past the last one.
+ * Scanning for line feeds avoids the line array `markdown.split('\n')` allocates.
+ */
+function lineStartOffset(markdown: string, line: number): number {
+  let offset = 0
+  for (let i = 0; i < line; i++) {
+    const newline = markdown.indexOf('\n', offset)
+    if (newline === -1) return -1
+    offset = newline + 1
+  }
+  return offset
+}
+
+/**
  * Split `lastOutput.nodes` into completed prefix nodes that can be reused and
  * the unparsed tail of `markdown`.
  */
@@ -136,10 +150,11 @@ export function extractReusableNodes(markdown: string, lastOutput: MarkdownDocum
   const lastNode = lastValidNodeIndex !== -1 ? lastOutput.nodes[lastValidNodeIndex] : null
   if (lastNode) {
     const remainingMarkdownStartLine = (lastNode[1] as ElementNodeAttributes).$?.line ?? 0
+    const remainingOffset = lineStartOffset(markdown, remainingMarkdownStartLine)
     return {
       remainingMarkdownStartLine,
       reusedNodes: lastOutput.nodes.slice(0, lastValidNodeIndex + 1),
-      remainingMarkdown: markdown.split('\n').slice(remainingMarkdownStartLine).join('\n') || '',
+      remainingMarkdown: remainingOffset === -1 ? '' : markdown.slice(remainingOffset),
     }
   }
 
@@ -147,6 +162,44 @@ export function extractReusableNodes(markdown: string, lastOutput: MarkdownDocum
     remainingMarkdownStartLine: 0,
     remainingMarkdown: markdown,
     reusedNodes: [],
+  }
+}
+
+/**
+ * Count how many leading nodes in `state.tree.nodes` still match `state.reusableNodes`
+ * by reference and were already processed by a plugin's own `WeakSet`.
+ *
+ * Checking the plugin's `WeakSet` prevents skipping nodes whose earlier transform wrote
+ * into a cloned `state.tree.nodes` (e.g. after `shiki`/`rangi`/`pierre-highlights`)
+ * while the streaming cache kept the un-transformed original.
+ */
+export function countProcessedPrefix(state: ComarkParsePostState, processed: WeakSet<Exclude<Node, string>>): number {
+  const reusable = state.reusableNodes
+  if (!reusable || reusable.length === 0 || reusable.length > state.tree.nodes.length) {
+    return 0
+  }
+  let skip = 0
+  while (skip < reusable.length && state.tree.nodes[skip] === reusable[skip]) {
+    const entry = reusable[skip]
+    if (typeof entry !== 'string' && !processed.has(entry)) {
+      break
+    }
+    skip++
+  }
+  return skip
+}
+
+/** Record top-level nodes from `from` onward as processed by a plugin. */
+export function markProcessedTail(
+  nodes: readonly Node[],
+  from: number,
+  processed: WeakSet<Exclude<Node, string>>
+): void {
+  for (let i = from; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (typeof node !== 'string') {
+      processed.add(node)
+    }
   }
 }
 
