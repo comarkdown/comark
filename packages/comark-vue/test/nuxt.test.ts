@@ -4,7 +4,7 @@ import * as index from '@comark/vue'
 const fromIndex: Record<string, unknown> = { ...index }
 
 const components = vi.hoisted(() => [] as Array<{ name: string; export: string; filePath: string }>)
-const imports = vi.hoisted(() => [] as Array<{ name: string; from: string }>)
+const imports = vi.hoisted(() => [] as Array<{ name: string; from: string; priority?: number }>)
 
 vi.mock('@nuxt/kit', () => ({
   defineNuxtModule: (definition: unknown) => definition,
@@ -42,5 +42,13 @@ describe('@comark/vue nuxt module', async () => {
       const entry = await import(from)
       expect(entry[name]).toBe(fromIndex[name])
     }
+  })
+
+  it('auto-imports the parser below default priority, so @nuxtjs/mdc does not log a duplicate', () => {
+    const parseImports = imports.filter((i) => i.from === '@comark/vue/parse')
+    expect(parseImports.map((i) => [i.name, i.priority])).toEqual([
+      ['parseMarkdown', -1],
+      ['createMarkdownParser', -1],
+    ])
   })
 })
