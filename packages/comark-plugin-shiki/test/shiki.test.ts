@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
-import type { ElementNode, MarkdownDocument } from '../../src/types'
-import { renderMarkdown } from '../../src/render'
-import shiki, { resetHighlighter } from '../../src/plugins/shiki'
-import { textContent } from '../../src/utils'
+import { parseMarkdown } from 'comark'
+import type { ElementNode, MarkdownDocument } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import { textContent } from 'comark/utils'
+import shiki, { resetHighlighter } from '../src/index.ts'
 
 afterEach(resetHighlighter)
 
