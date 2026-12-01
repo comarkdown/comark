@@ -171,17 +171,13 @@ And here's a code block:
       [
         "li",
         {},
+        "Third item with ",
         [
-          "p",
-          {},
-          "Third item with ",
-          [
-            "a",
-            {
-              "href": "https://example.com"
-            },
-            "a link"
-          ]
+          "a",
+          {
+            "href": "https://example.com"
+          },
+          "a link"
         ],
         [
           "ul",
@@ -220,11 +216,7 @@ And here's a code block:
       [
         "li",
         {},
-        [
-          "p",
-          {},
-          "Third numbered item"
-        ],
+        "Third numbered item",
         [
           "ul",
           {},
@@ -292,7 +284,7 @@ And here's a code block:
   <li>First item</li>
   <li>Second item with <strong>bold</strong></li>
   <li>
-    <p>Third item with <a href="https://example.com">a link</a></p>
+    Third item with <a href="https://example.com">a link</a>
     <ul>
       <li>Nested item one</li>
       <li>Nested item two</li>
@@ -304,7 +296,7 @@ And here's a code block:
   <li>First numbered item</li>
   <li>Second numbered item</li>
   <li>
-    <p>Third numbered item</p>
+    Third numbered item
     <ul>
       <li>Nested unordered item</li>
       <li>Another nested item</li>

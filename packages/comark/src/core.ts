@@ -153,6 +153,7 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
         startLine: state.parsedLines,
         preservePositions: opts.streaming ?? false,
         headingIds: options.headingIds ?? true,
+        autoUnwrap,
       })
 
       if (autoUnwrap) {

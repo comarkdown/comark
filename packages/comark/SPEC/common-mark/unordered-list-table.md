@@ -100,6 +100,7 @@
 
 ```md
 - Item with table:
+
   | Name | Value |
   | ---- | ----- |
   | foo  | bar   |
