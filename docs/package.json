@@ -27,7 +27,7 @@
     "@vueuse/core": "catalog:",
     "ai": "catalog:",
     "comark": "workspace:*",
-    "comark-docs": "github:comarkdown/comark-docs#eed7bcd300b002e1c7a9dd4890b88631d94ace7e",
+    "comark-docs": "github:comarkdown/comark-docs#9a92f4cceda42fb87f62c790ecaa6fbd464b9762",
     "modern-screenshot": "catalog:",
     "nuxt": "catalog:",
     "splitpanes": "catalog:",
