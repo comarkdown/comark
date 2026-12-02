@@ -130,8 +130,15 @@ export function autoCloseMarkdown(markdown: string, options: AutoCloseOptions = 
     tables: options.tables !== false,
   }
 
-  const source = options.dropTrailingOpeners === true ? dropTrailingOpeners(markdown, o.inlineCode) : markdown
-  const doc = scanBlocks(source, o)
+  let source = options.dropTrailingOpeners === true ? dropTrailingOpeners(markdown, o.inlineCode) : markdown
+  let doc = scanBlocks(source, o)
+  if (options.dropTrailingOpeners === true && !doc.openShield) {
+    const lineStart = source.lastIndexOf('\n') + 1
+    if (TRAILING_EMPTY_BLOCK_RE.test(source.slice(lineStart))) {
+      source = source.slice(0, lineStart ? lineStart - (source.charCodeAt(lineStart - 2) === 13 ? 2 : 1) : 0)
+      doc = scanBlocks(source, o)
+    }
+  }
 
   let result: string
   if (doc.start < 0) {
@@ -174,6 +181,8 @@ interface DocState {
   /** The document ends inside a table block. */
   table: boolean
   comps: Component[]
+  /** EOF is inside a fence, raw block, front matter, or math; its content is never a marker. */
+  openShield: boolean
 }
 
 const RAW_TEXT_OPEN_RE = /^<(script|pre|style|textarea)(\s|>|$)/i
@@ -343,10 +352,10 @@ function scanBlocks(src: string, o: Opts): DocState {
     }
   }
 
-  const doc: DocState = { start: -1, end: -1, docEnd, fmOpen, fmContent, mathOpen, table, comps }
-
   // Nothing is healed while a shielded region is still open at EOF.
-  if (fenceLen !== 0 || raw !== null || fmOpen || mathOpen) return doc
+  const openShield = fenceLen !== 0 || raw !== null || fmOpen || mathOpen
+  const doc: DocState = { start: -1, end: -1, docEnd, fmOpen, fmContent, mathOpen, table, comps, openShield }
+  if (openShield) return doc
 
   const lineEnd = (i: number) => (i + 1 < n ? starts[i + 1] - 1 : docEnd)
 
@@ -536,8 +545,13 @@ const LIST_COMPARE_VALUE_RE = /^=?\s*\$?\d/
  */
 function healRegion(text: string, o: Opts): string {
   let len = text.length
-  // One trailing space is streaming noise; two are a hard line break.
-  if (text.charCodeAt(len - 1) === 32 && text.charCodeAt(len - 2) !== 32) len--
+  // One trailing space is streaming noise; two are a hard line break. A bare `#` or `>` marker keeps its space, since that space is what makes it an opener.
+  if (
+    text.charCodeAt(len - 1) === 32 &&
+    text.charCodeAt(len - 2) !== 32 &&
+    !BARE_MARKER_LINE_RE.test(text.slice(text.lastIndexOf('\n') + 1, len))
+  )
+    len--
   if (len === 0) return ''
 
   const frames: Frame[] = []
@@ -1156,6 +1170,8 @@ function closeComponents(result: string, source: string, comps: Component[], hea
   return out
 }
 
+const TRAILING_EMPTY_BLOCK_RE = /^ {0,3}(?:#{1,6}|>+)$/
+const BARE_MARKER_LINE_RE = /^ {0,3}(?:#{1,6}|>+) $/
 const ZWSP_RE = /\u200B/g
 const TRAILING_ZWSP_RE = /\u200B+$/
 const SETEXT_RE = /^(?:-{1,2}|={1,2})$/

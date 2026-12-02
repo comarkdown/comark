@@ -1040,6 +1040,38 @@ describe('autoCloseMarkdown - syntax option', () => {
 })
 
 describe('autoCloseMarkdown - dropTrailingOpeners', () => {
+  it('heading', () => {
+    expect(autoCloseMarkdown('some paragraph\n\n#', { dropTrailingOpeners: true })).toBe('some paragraph\n')
+    expect(autoCloseMarkdown('#', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('##', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('###', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('####', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('#####', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('######', { dropTrailingOpeners: true })).toBe('')
+
+    expect(autoCloseMarkdown('# ', { dropTrailingOpeners: true })).toBe('# ')
+    expect(autoCloseMarkdown('## ', { dropTrailingOpeners: true })).toBe('## ')
+    expect(autoCloseMarkdown('### ', { dropTrailingOpeners: true })).toBe('### ')
+    expect(autoCloseMarkdown('#### ', { dropTrailingOpeners: true })).toBe('#### ')
+    expect(autoCloseMarkdown('##### ', { dropTrailingOpeners: true })).toBe('##### ')
+    expect(autoCloseMarkdown('###### ', { dropTrailingOpeners: true })).toBe('###### ')
+  })
+  it('blockquote', () => {
+    expect(autoCloseMarkdown('>', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('>>', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('>>>', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('>>>>', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('>>>>>', { dropTrailingOpeners: true })).toBe('')
+    expect(autoCloseMarkdown('>>>>>>', { dropTrailingOpeners: true })).toBe('')
+
+    expect(autoCloseMarkdown('> ', { dropTrailingOpeners: true })).toBe('> ')
+    expect(autoCloseMarkdown('>> ', { dropTrailingOpeners: true })).toBe('>> ')
+    expect(autoCloseMarkdown('>>> ', { dropTrailingOpeners: true })).toBe('>>> ')
+    expect(autoCloseMarkdown('>>>> ', { dropTrailingOpeners: true })).toBe('>>>> ')
+    expect(autoCloseMarkdown('>>>>> ', { dropTrailingOpeners: true })).toBe('>>>>> ')
+    expect(autoCloseMarkdown('>>>>>> ', { dropTrailingOpeners: true })).toBe('>>>>>> ')
+  })
+
   it('drops a trailing space-flanked opener', () => {
     expect(autoCloseMarkdown('hello *', { dropTrailingOpeners: true })).toBe('hello')
     expect(autoCloseMarkdown('hello **', { dropTrailingOpeners: true })).toBe('hello')
@@ -1052,6 +1084,17 @@ describe('autoCloseMarkdown - dropTrailingOpeners', () => {
     expect(autoCloseMarkdown('hello [[', { dropTrailingOpeners: true })).toBe('hello')
     expect(autoCloseMarkdown('hello {', { dropTrailingOpeners: true })).toBe('hello')
     expect(autoCloseMarkdown('hello !', { dropTrailingOpeners: true })).toBe('hello')
+  })
+
+  it('drops indented bare markers (up to three spaces) but keeps four-space indented code', () => {
+    expect(autoCloseMarkdown('text\n\n  #', { dropTrailingOpeners: true })).toBe('text\n')
+    expect(autoCloseMarkdown('text\n\n   >', { dropTrailingOpeners: true })).toBe('text\n')
+    expect(autoCloseMarkdown('  # ', { dropTrailingOpeners: true })).toBe('  # ')
+    expect(autoCloseMarkdown('text\n\n    #', { dropTrailingOpeners: true })).toBe('text\n\n    #')
+  })
+
+  it('removes a CRLF separator before a trailing opener', () => {
+    expect(autoCloseMarkdown('**bold\r\n#', { dropTrailingOpeners: true })).toBe('**bold**')
   })
 
   it('drops only the last space-flanked opener (earlier * is already followed by space)', () => {
