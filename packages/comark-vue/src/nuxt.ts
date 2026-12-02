@@ -48,7 +48,13 @@ export default defineNuxtModule<ComarkModuleOptions>({
     ])
 
     // Auto-imports are added only to the files that use them, so the parser stays out of bundles that don't.
-    const parseImports = ['parseMarkdown', 'createMarkdownParser'].map((name) => ({ name, from: '@comark/vue/parse' }))
+    // `@nuxtjs/mdc`, which `@nuxt/content` installs, auto-imports its own `parseMarkdown`. At equal priority unimport
+    // warns about the duplicate on every build, so these yield to it, and to any app composable of the same name.
+    const parseImports = ['parseMarkdown', 'createMarkdownParser'].map((name) => ({
+      name,
+      from: '@comark/vue/parse',
+      priority: -1,
+    }))
     addImports(parseImports)
     addServerImports(parseImports)
 
