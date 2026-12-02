@@ -235,7 +235,7 @@ function scanBlocks(src: string, o: Opts): DocState {
       if (RAW_TEXT_CLOSE_RE[raw].test(src.slice(ls, le))) raw = null
       continue
     }
-    if (c0 === 60 /* < */) {
+    if (fenceLen === 0 && c0 === 60 /* < */) {
       const m = RAW_TEXT_OPEN_RE.exec(src.slice(st, en))
       if (m !== null) {
         const tag = m[1].toLowerCase() as RawTag

@@ -238,6 +238,14 @@ describe('autoCloseMarkdown - Comark Components', () => {
     )
   })
 
+  it('reads a <script> line inside a code fence as code', () => {
+    const closed = '::note\n```diff\n <script setup>\n```\n::\n'
+    expect(autoCloseMarkdown(closed)).toBe(closed)
+    expect(autoCloseMarkdown('::note\n```html\n<style>\n```\n**bold')).toBe(
+      '::note\n```html\n<style>\n```\n**bold**\n::'
+    )
+  })
+
   it('should not add closing markers to empty content', () => {
     const input = ''
     expect(autoCloseMarkdown(input)).toBe(input)
