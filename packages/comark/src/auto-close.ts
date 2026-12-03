@@ -1477,7 +1477,10 @@ function closeTables(markdown: string): string {
   }
 
   const columnCount = parseCellWidths(lines[start].trim()).length
-  const generateSeparator = () => '| ' + Array(columnCount).fill('---').join(' | ') + ' |'
+  // Rewritten and inserted rows keep the block's indentation, otherwise a table
+  // inside a list item would be cut off from it.
+  const indentOf = (line: string) => line.match(/^[ \t]*/)![0]
+  const generateSeparator = () => indentOf(lines[start]) + '| ' + Array(columnCount).fill('---').join(' | ') + ' |'
 
   const secondLine = end - start >= 1 ? lines[start + 1].trim() : ''
   const hasSeparator = secondLine.startsWith('|') && (secondLine.includes('-') || secondLine.includes(':'))
@@ -1514,7 +1517,7 @@ function closeTables(markdown: string): string {
       completedCells.push('---')
     }
 
-    lines[end] = '| ' + completedCells.join(' | ') + ' |'
+    lines[end] = indentOf(lines[end]) + '| ' + completedCells.join(' | ') + ' |'
   } else if (lastLine.startsWith('|') && !lastLine.endsWith('|')) {
     // Skip the trailing `|` when the last cell ends in incomplete inline syntax
     // (SPEC: `| **dat` -> `| **dat**`, not `| **dat** |`).
@@ -1533,6 +1536,7 @@ function closeTables(markdown: string): string {
     const lastCellIncomplete = /(?:\*\*?|__?|~~|`|\$)$/.test(lastCell) || /(?:\*\*|__|~~|`)[^\s*_~`]+$/.test(lastCell)
 
     const padded =
+      indentOf(lines[end]) +
       '| ' +
       cells
         .map((cell, i) => {
