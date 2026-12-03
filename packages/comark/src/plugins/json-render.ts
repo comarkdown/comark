@@ -42,7 +42,8 @@ function jsonRenderElementToAst(
   const children = element.children?.map((childName) => elements[childName]).filter(Boolean) || []
   return [
     element.type,
-    element.props,
+    // A spec may omit `props`, but every element node carries an attributes object.
+    element.props ?? {},
     ...children.map((child) => jsonRenderElementToAst(child, elements, depth + 1, budget)),
   ]
 }

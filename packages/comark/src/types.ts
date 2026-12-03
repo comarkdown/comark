@@ -592,7 +592,7 @@ export interface ParserOptions<
 
   /**
    * Whether to register the built-in default plugins
-   * (`linkify`, `frontmatter`, `html`, `alert`, `task-list`, `components`, `attributes`).
+   * (`linkify`, `frontmatter`, `html`, `alert`, `task-list`, `components`, `attributes`, and `security` after the listed plugins).
    * Set `false` to parse plain markdown with only the plugins listed in `plugins`.
    * Without the components/attributes plugins, `autoClose` skips component fences and attribute braces.
    * @default true

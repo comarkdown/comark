@@ -1,3 +1,5 @@
+import { eventNames } from './event-names.ts'
+
 /**
  * Sentinel returned by {@link validateProp} to signal "drop this attribute".
  * A dedicated symbol (rather than `false`) keeps rejection distinguishable
@@ -12,7 +14,14 @@ export const unsafeTags = ['object']
 // Framework renderers receive resolved props verbatim, so markdown-authored
 // values would otherwise bypass tag filtering (raw HTML has its own explicit
 // path via the `html` plugin and does not need these).
-export const unsafeAttributes = ['srcdoc', 'formaction', 'innerhtml', 'dangerouslysetinnerhtml', 'textcontent']
+export const unsafeAttributes = [
+  'srcdoc',
+  'formaction',
+  'innerhtml',
+  'outerhtml',
+  'dangerouslysetinnerhtml',
+  'textcontent',
+]
 
 export const unsafeProtocols = ['javascript:', 'vbscript:']
 
@@ -375,11 +384,31 @@ export function isUrlPropKey(key: string): boolean {
   return isUrlProp(normalizePropName(key))
 }
 
+/**
+ * Whether a normalized prop name is an event handler: `on` and a DOM event name, as browsers only
+ * run handlers they know. `online` or `onboarding` are data. Vue modifiers (`@click.once`) are
+ * ignored, and vendor-prefixed names (`onwebkit*`, `onmoz*`, `onms*`) always count.
+ */
+function isEventHandlerName(name: string): boolean {
+  if (!name.startsWith('on')) return false
+  const dot = name.indexOf('.')
+  const event = dot === -1 ? name.slice(2) : name.slice(2, dot)
+  return eventNames.has(event) || /^(?:webkit|moz|ms)/.test(event)
+}
+
 /** Whether a normalized prop name is an event handler or a markup sink, whatever its value. */
 function isUnsafePropName(name: string): boolean {
   // `*Html` / `*-html` props (`innerHTML`, Nuxt UI's `labelHtml`, `v-html`)
   // are markup sinks: components render them with `v-html` or equivalents.
-  return name.startsWith('on') || name.endsWith('html') || unsafeAttributes.includes(name)
+  return isEventHandlerName(name) || name.endsWith('html') || unsafeAttributes.includes(name)
+}
+
+/**
+ * Whether a normalized data key is an event handler or a DOM markup sink. A `*Html` data key such as
+ * `descriptionHtml` reaches a component only through a binding, whose own name `isUnsafePropName()` checks.
+ */
+function isUnsafeDataKey(name: string): boolean {
+  return isEventHandlerName(name) || unsafeAttributes.includes(name)
 }
 
 /** Props that pick the element or component a renderer creates. */
@@ -707,7 +736,7 @@ export function sanitizeData(data: unknown, options: SanitizeDataOptions = {}): 
   // `key` is undefined for an array item: it inherits its array's name, as in `validateProp()`.
   const sanitizeEntry = (name: string, key: string | undefined, value: unknown): unknown => {
     if (key !== undefined) {
-      if (isUnsafePropName(name)) return REJECTED_PROP
+      if (isUnsafeDataKey(name)) return REJECTED_PROP
       if (tagSelectors.includes(name) && isUnsafeTagSelector(key, value, isFilteredTag)) return REJECTED_PROP
     }
     // Only component options, not prop types: frontmatter keys such as `tag: [vue, nuxt]` are data,

@@ -417,6 +417,21 @@ description: "javascript: tips and tricks"
     expect(tree.frontmatter).toMatchObject({ onclick: 'alert(1)', hero: { as: 'script' } })
   })
 
+  it('keeps data keys that only look like handlers or markup sinks', async () => {
+    const tree = await parseWithSecurity(
+      '---\nonline: true\none: 1\nonboarding: guide\nhtml: "<b>x</b>"\nbodyHtml: x\nsale:\n  onSale: true\n  onLoad: x\n  innerHTML: x\n---\n'
+    )
+
+    expect(tree.frontmatter).toEqual({
+      online: true,
+      one: 1,
+      onboarding: 'guide',
+      html: '<b>x</b>',
+      bodyHtml: 'x',
+      sale: { onSale: true },
+    })
+  })
+
   it('checks an aliased array under its URL key too', async () => {
     const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
 
@@ -508,6 +523,26 @@ describe('security plugin — component props beyond href/src', () => {
     expect(img![1].src).toBe('data:image/png;base64,abc')
     const [animate] = collectElements(tree.nodes).filter((node) => node[0] === 'animate')
     expect(animate![1]).toMatchObject({ attributename: 'opacity', values: '0;1' })
+  })
+})
+
+describe('security plugin — event handler names', () => {
+  it('strips DOM event handlers in every form and keeps other on* props', async () => {
+    const tree = await parseWithSecurity(
+      '<span onclick="x" onwebkitanimationend="x" online="y" onfoo="y">t</span>\n\n' +
+        ':span[x]{@click.once="x" v-on:mouseover="x" ^onclick="x" on-select="x" onMozFullscreenChange="x" onBoarding="y"}'
+    )
+
+    expect(tree.nodes).toEqual([
+      ['span', { $: { html: 1, block: 0 }, online: 'y', onfoo: 'y' }, 't'],
+      ['span', { onBoarding: 'y' }, 'x'],
+    ])
+  })
+
+  it('still drops *-html component props', async () => {
+    const tree = await parseWithSecurity('::card{label-html="<b>x</b>" description-html="y" title="z"}\n::')
+
+    expect(tree.nodes).toEqual([['card', { title: 'z' }]])
   })
 })
 

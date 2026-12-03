@@ -17,6 +17,12 @@ describe('json-render plugin', () => {
     expect(first[2]).toBe('World')
   })
 
+  it('gives elements without props an empty attributes object', async () => {
+    const spec = JSON.stringify({ type: 'div', children: [] })
+    const doc = await parseMarkdown(`\`\`\`json-render\n${spec}\n\`\`\``, { plugins: [jsonRender()] })
+    expect(doc.nodes).toEqual([['div', {}]])
+  })
+
   it('bounds exponential expansion of DAG-shaped specs', async () => {
     // Each element references the next one twice: a ~1KB spec would
     // materialize 2^depth AST nodes without a budget (heap exhaustion).

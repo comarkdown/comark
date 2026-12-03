@@ -40,10 +40,14 @@ These plugins are **enabled by default** whenever you call `parseMarkdown()`, `c
   ::card{icon="i-lucide-tag" title="Attributes" to="/plugins/defaults/attributes"}
   Parse inline attributes (`{props}` after tokens)
   ::
+
+  ::card{icon="i-lucide-shield-check" title="Security" to="/plugins/built-in/security"}
+  Strip event handlers, unsafe URLs, and markup sinks from the parsed tree
+  ::
 ::
 
 ::callout{icon="i-lucide-lightbulb"}
-Default plugins run in the order shown above. Plugins you pass through `plugins` run afterward in the order you provide them. If an explicit plugin has the same `name` as a default plugin, it replaces that default and runs in its explicit position. If you provide the same explicit plugin name more than once, only the first instance runs.
+Default plugins run in the order shown above. Plugins you pass through `plugins` run afterward in the order you provide them, followed by `security`, so it sanitizes their output too. If an explicit plugin has the same `name` as a default plugin, it replaces that default and runs in its explicit position. If you provide the same explicit plugin name more than once, only the first instance runs.
 ::
 
 ### Disable default plugins

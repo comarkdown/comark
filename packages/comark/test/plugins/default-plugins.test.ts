@@ -5,6 +5,7 @@ import attributes from '../../src/plugins/attributes'
 import components from '../../src/plugins/components'
 import frontmatter from '../../src/plugins/frontmatter'
 import html from '../../src/plugins/html'
+import security from '../../src/plugins/security'
 
 describe('default plugin options', () => {
   describe('registerDefaultPlugins', () => {
@@ -37,6 +38,36 @@ describe('default plugin options', () => {
     it('parses attributes by default', async () => {
       const tree = await parseMarkdown('Hello {.cls}')
       expect(tree.nodes).toEqual([['p', { class: 'cls' }, 'Hello']])
+    })
+
+    it('sanitizes with security after the user plugins by default', async () => {
+      // A user plugin that adds a handler in `post` runs before the default `security`.
+      const addHandler: ComarkPlugin = {
+        name: 'add-handler',
+        post(state) {
+          state.tree.nodes.push(['button', { onclick: 'alert(1)' }, 'Go'])
+        },
+      }
+      const tree = await parseMarkdown('<img src="/a.png" onerror="alert(1)">', { plugins: [addHandler] })
+      expect(tree.nodes).toEqual([
+        ['img', { src: '/a.png', $: { html: 1, block: 1 } }],
+        ['button', {}, 'Go'],
+      ])
+    })
+
+    it('replaces the default security with a user security plugin', async () => {
+      const tree = await parseMarkdown('<details><summary>S</summary>D</details>', {
+        plugins: [security({ blockedTags: ['details'] })],
+      })
+      expect(tree.nodes).toEqual([])
+    })
+
+    it('does not sanitize when registerDefaultPlugins is false', async () => {
+      const tree = await parseMarkdown('<img src="/a.png" onerror="alert(1)">', {
+        registerDefaultPlugins: false,
+        plugins: [html()],
+      })
+      expect(tree.nodes).toEqual([['img', { src: '/a.png', onerror: 'alert(1)', $: { html: 1, block: 1 } }]])
     })
 
     it('treats frontmatter as content when registerDefaultPlugins is false', async () => {

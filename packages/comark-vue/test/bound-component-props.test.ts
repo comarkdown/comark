@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
-import { parseMarkdown } from 'comark'
+import { parseMarkdown, type ComarkPlugin } from 'comark'
+import components from 'comark/plugins/components'
 import security from 'comark/plugins/security'
 import { MarkdownDocument } from '../src/components/MarkdownDocument.ts'
 
@@ -39,8 +40,13 @@ const Items = defineComponent({
   },
 })
 
+// These tests check the renderer floor, so they parse without the default `security` plugin.
+function parse(markdown: string, plugins: ComarkPlugin[] = []) {
+  return parseMarkdown(markdown, { registerDefaultPlugins: false, plugins: [components(), ...plugins] })
+}
+
 async function renderMarkdown(markdown: string) {
-  const tree = await parseMarkdown(markdown)
+  const tree = await parse(markdown)
   const app = createSSRApp({
     setup: () => () => h(MarkdownDocument, { value: tree, components: { poly: Poly, icon: Icon, items: Items } }),
   })
@@ -94,7 +100,7 @@ describe('bound props cannot smuggle a component into a polymorphic slot', () =>
     ]
     for (const payload of payloads) {
       for (const plugins of [[], [security({ blockedTags: ['script'] })]]) {
-        const tree = await parseMarkdown(`::icon{:icon='${payload}'}\n::`, { plugins })
+        const tree = await parse(`::icon{:icon='${payload}'}\n::`, plugins)
         const app = createSSRApp({
           setup: () => () => h(MarkdownDocument, { value: tree, components: { icon: Icon } }),
         })
@@ -110,7 +116,7 @@ describe('bound props cannot smuggle a component into a polymorphic slot', () =>
     const attrs = '{:__v_isVNode="true" type="script" :shapeFlag="9" children="probe"}'
     for (const markdown of [`::wrapper${attrs}\n::`, `x :wrapper${attrs}`]) {
       for (const plugins of [[], [security({ allowedTags: ['wrapper', 'p'] })]]) {
-        const tree = await parseMarkdown(markdown, { plugins })
+        const tree = await parse(markdown, plugins)
         const app = createSSRApp({ setup: () => () => h(MarkdownDocument, { value: tree }) })
         const html = await renderToString(app as any)
         expect(html).not.toContain('<script')
