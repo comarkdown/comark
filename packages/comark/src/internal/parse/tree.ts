@@ -480,7 +480,9 @@ function codeBlockProcessor(tokens: Token[], start: number, _state: ProcessState
 
   const parsed = parseCodeblockInfo(info)
 
-  const preAttrs: Record<string, unknown> = parsed
+  // Attributes pushed by markdown-it plugins (e.g. `markdown-it-attrs`) ride on
+  // the token; the fence info string wins on a collision.
+  const preAttrs: Record<string, unknown> = { ...processAttributes(token.attrs), ...parsed }
   const codeAttrs: Record<string, unknown> = {}
   if (parsed.language && parsed.language.trim()) {
     preAttrs.language = parsed.language
