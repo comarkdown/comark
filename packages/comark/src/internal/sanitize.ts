@@ -387,13 +387,14 @@ export function isUrlPropKey(key: string): boolean {
 /**
  * Whether a normalized prop name is an event handler: `on` and a DOM event name, as browsers only
  * run handlers they know. `online` or `onboarding` are data. Vue modifiers (`@click.once`) are
- * ignored, and vendor-prefixed names (`onwebkit*`, `onmoz*`, `onms*`) always count.
+ * ignored, and `onwebkit*` and `onmoz*` names always count. `onms*` handlers only ran in IE and
+ * EdgeHTML, so `onMsgId` is data.
  */
 function isEventHandlerName(name: string): boolean {
   if (!name.startsWith('on')) return false
   const dot = name.indexOf('.')
   const event = dot === -1 ? name.slice(2) : name.slice(2, dot)
-  return eventNames.has(event) || /^(?:webkit|moz|ms)/.test(event)
+  return eventNames.has(event) || /^(?:webkit|moz)/.test(event)
 }
 
 /** Whether a normalized prop name is an event handler or a markup sink, whatever its value. */

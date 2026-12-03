@@ -1,7 +1,7 @@
 /**
  * DOM event names whose `on<name>` content attribute runs code: Chromium's handler
- * properties on `Window`, `Document`, `HTMLElement`, `SVGElement`, `HTMLBodyElement`,
- * `HTMLMediaElement` and `HTMLFrameSetElement`, wooorm's `html-event-attributes` and
+ * properties on `Window`, `Document`, and every `HTML*Element` and `SVG*Element`
+ * interface, `<marquee>` events (Firefox and Safari), wooorm's `html-event-attributes` and
  * `svg-event-attributes`, and events desktop Chromium hides (touch, device sensors,
  * WebVR) or other engines add. Vendor-prefixed names are matched by prefix in
  * `isEventHandlerName()` instead.
@@ -32,6 +32,7 @@ export const eventNames: ReadonlySet<string> = new Set([
   'beforexrselect',
   'begin',
   'blur',
+  'bounce',
   'cancel',
   'canplay',
   'canplaythrough',
@@ -62,12 +63,14 @@ export const eventNames: ReadonlySet<string> = new Set([
   'dragstart',
   'drop',
   'durationchange',
+  'elementgeometryupdate',
   'emptied',
   'encrypted',
   'end',
   'ended',
   'enterpictureinpicture',
   'error',
+  'finish',
   'focus',
   'focusin',
   'focusout',
@@ -93,6 +96,7 @@ export const eventNames: ReadonlySet<string> = new Set([
   'loadeddata',
   'loadedmetadata',
   'loadstart',
+  'location',
   'lostpointercapture',
   'message',
   'messageerror',
@@ -112,6 +116,7 @@ export const eventNames: ReadonlySet<string> = new Set([
   'pagereveal',
   'pageshow',
   'pageswap',
+  'paint',
   'paste',
   'pause',
   'play',
@@ -130,6 +135,8 @@ export const eventNames: ReadonlySet<string> = new Set([
   'popstate',
   'prerenderingchange',
   'progress',
+  'promptaction',
+  'promptdismiss',
   'ratechange',
   'readystatechange',
   'rejectionhandled',
@@ -153,7 +160,9 @@ export const eventNames: ReadonlySet<string> = new Set([
   'snapchanged',
   'snapchanging',
   'stalled',
+  'start',
   'storage',
+  'stream',
   'submit',
   'suspend',
   'timeupdate',
@@ -163,6 +172,7 @@ export const eventNames: ReadonlySet<string> = new Set([
   'touchforcechange',
   'touchmove',
   'touchstart',
+  'track',
   'transitioncancel',
   'transitionend',
   'transitionrun',
@@ -170,6 +180,7 @@ export const eventNames: ReadonlySet<string> = new Set([
   'unhandledrejection',
   'unload',
   'userproximity',
+  'validationstatuschange',
   'visibilitychange',
   'volumechange',
   'vrdisplayactivate',
