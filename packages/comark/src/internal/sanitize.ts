@@ -183,7 +183,13 @@ function validateUrl(
   // servers and client routers may percent-decode, so `javascript%3A...` and
   // `/allowed/..%2F..%2Fother` are checked decoded too.
   const browserForm = decodeHtmlEntities(value)
-  const readings = new Set([browserForm, decodeHtmlEntities(decodePercent(value)), decodePercent(browserForm)])
+  const percentForm = decodePercent(value)
+  // Without escapes to decode, a reading equals one already computed, so reuse it
+  const readings = new Set([
+    browserForm,
+    percentForm === value ? browserForm : decodeHtmlEntities(percentForm),
+    browserForm === value ? percentForm : decodePercent(browserForm),
+  ])
 
   let outsidePrefixes = false
   for (const reading of readings) {
@@ -440,6 +446,39 @@ function isUnsafeDataKey(name: string): boolean {
   return isEventHandlerName(name) || unsafeAttributes.includes(name)
 }
 
+/** Always rejected: an event handler, markup sink, or the VNode marker. */
+const UNSAFE_PROP = 0
+/** A literal prop whose string value `validateProp()` returns as-is. */
+const PLAIN_PROP = 1
+/** A literal `style`, whose string value only needs `validateStyle()`. */
+const STYLE_PROP = 2
+/** A binding, tag selector, or URL-like prop: every value takes the full path. */
+const CHECKED_PROP = 3
+
+/** Classify a raw prop key by what `validateProp()` does with it, cached like `normalizePropName()`. */
+function propKind(attribute: string): number {
+  let kind = propKinds.get(attribute)
+  if (kind === undefined) {
+    const name = normalizePropName(attribute)
+    if (isUnsafePropName(name) || isVNodeMarkerKey(attribute)) kind = UNSAFE_PROP
+    else if (
+      /^(?::|v-bind:)/.test(attribute) ||
+      tagSelectors.includes(name) ||
+      name === 'tag' ||
+      name === 'attributename' ||
+      name.endsWith('srcset') ||
+      isUrlProp(name)
+    ) {
+      kind = CHECKED_PROP
+    } else kind = name === 'style' ? STYLE_PROP : PLAIN_PROP
+    if (propKinds.size >= MAX_NORMALIZED_NAMES) propKinds.clear()
+    propKinds.set(attribute, kind)
+  }
+  return kind
+}
+
+const propKinds = new Map<string, number>()
+
 /** Props that pick the element or component a renderer creates. */
 const tagSelectors = ['as', 'is']
 
@@ -613,10 +652,15 @@ export function isUnsafeTagSelector(key: string, value: unknown, isFilteredTag: 
 }
 
 export function validateProp(attribute: string, value: unknown, options: PropsValidationOptions = {}): unknown {
-  const name = normalizePropName(attribute)
-  if (isUnsafePropName(name) || isVNodeMarkerKey(attribute)) {
-    return REJECTED_PROP
+  const kind = propKind(attribute)
+  if (kind === UNSAFE_PROP) return REJECTED_PROP
+  if (typeof value === 'string') {
+    // The checks below can only return a plain string unchanged, or run `validateStyle()` on a `style`.
+    if (kind === PLAIN_PROP) return value
+    if (kind === STYLE_PROP) return validateStyle(value, options)
   }
+
+  const name = normalizePropName(attribute)
 
   // Renderers JSON-decode `:binding` strings before use, so validate the
   // decoded form; otherwise ':href' with '"javascript:..."' (a JSON-quoted
