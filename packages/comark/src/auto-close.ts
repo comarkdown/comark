@@ -235,19 +235,19 @@ function scanBlocks(src: string, o: Opts): DocState {
       if (RAW_TEXT_CLOSE_RE[raw].test(src.slice(ls, le))) raw = null
       continue
     }
-    if (c0 === 60 /* < */) {
+    // A line left of the list item holding the open fence ends both, even without a closer.
+    if (fenceLen !== 0 && fenceListColumn !== -1 && c0 !== -1 && columnsOf(src, ls, st) < fenceListColumn) {
+      fenceLen = 0
+      lists.from = i
+    }
+
+    if (fenceLen === 0 && c0 === 60 /* < */) {
       const m = RAW_TEXT_OPEN_RE.exec(src.slice(st, en))
       if (m !== null) {
         const tag = m[1].toLowerCase() as RawTag
         if (!RAW_TEXT_CLOSE_RE[tag].test(src.slice(ls, le))) raw = tag
         continue
       }
-    }
-
-    // A line left of the list item holding the open fence ends both, even without a closer.
-    if (fenceLen !== 0 && fenceListColumn !== -1 && c0 !== -1 && columnsOf(src, ls, st) < fenceListColumn) {
-      fenceLen = 0
-      lists.from = i
     }
 
     if (c0 === 96 /* ` */ || c0 === 126 /* ~ */) {
