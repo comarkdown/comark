@@ -63,7 +63,8 @@ The migration has two parts: the **core package** (programmatic API) and the **N
   plugins: ComarkPlugin[],   // ordered array, not a record
   autoUnwrap: true,          // removes <p> from single-paragraph containers
   autoClose: true,           // completes incomplete syntax (useful for streaming)
-  // HTML, components, attributes, alerts, task-list, frontmatter are on by default
+  // HTML, components, attributes, alerts, task-list, frontmatter are on by default,
+  // and security() runs after your plugins
 }
 ```
 
@@ -184,6 +185,7 @@ These are **only available with Nuxt UI**. Without it, use `::callout{icon="..."
 4. **`renderMarkdown` includes frontmatter**: reads `document.frontmatter` automatically.
 5. **No `unified` pipeline**: `mdc.config.ts` hooks (`pre`, `remark`, `rehype`, `post`) have no direct equivalent; write a `ComarkPlugin` instead.
 6. **Emoji is opt-in**: not enabled by default like MDC's `remark-emoji`.
+7. **Sanitized by default**: `security()` runs after your plugins and removes `on*` event handlers, `javascript:` URLs and markup props such as `innerHTML`. Pass `security({ ... })` to change it, or `registerDefaultPlugins: false` for trusted content.
 
 ## Component syntax
 

@@ -46,8 +46,11 @@ interface ParserOptions {
   autoUnwrap?: boolean      // Remove single-paragraph <p> wrappers (default: true)
   autoClose?: boolean       // Auto-close unfinished syntax (default: true)
   plugins?: ComarkPlugin[]  // Enable plugins (for example, shiki, emoji, toc)
+  registerDefaultPlugins?: boolean // Register the default plugins and security() (default: true)
 }
 ```
+
+`parseMarkdown()` and `createMarkdownParser()` run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, and markup props such as `innerHTML`. Pass your own `security({ ... })` to change its options; it replaces the default. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run.
 
 ### Examples
 

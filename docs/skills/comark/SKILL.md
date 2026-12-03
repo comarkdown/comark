@@ -435,7 +435,8 @@ Markdown input (string)
   -> frontmatter extraction (YAML -> document.frontmatter)
   -> markdown-exit tokenization + plugins (components, attributes, task-list, alert, ...)
   -> token processor -> compact node tuples
-  -> autoUnwrap + post plugins (for example shiki, toc, summary, security)
+  -> autoUnwrap + post plugins (for example shiki, toc, summary)
+  -> security() (on by default, runs after user plugins; a user security() replaces it)
   -> MarkdownDocument { nodes, frontmatter, meta }
   -> renderer (@comark/vue, @comark/react, @comark/svelte, @comark/angular, @comark/html, @comark/ansi, comark/render)
 ```
@@ -445,6 +446,7 @@ Markdown input (string)
 - **Documentation:** [comark.dev](https://comark.dev)
 - **Repository:** [github.com/comarkdown/comark](https://github.com/comarkdown/comark)
 - **Syntax specifications:** [`packages/comark/SPEC/`](https://github.com/comarkdown/comark/tree/main/packages/comark/SPEC)
+- **Upgrading from v0.9:** [comark.dev/kb/migration-to-v0-10](https://comark.dev/kb/migration-to-v0-10), or install the `migrate-comark-v0-10` skill
 
 ## Reference guides
 
