@@ -77,6 +77,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   }
 
   const sanitizedNodes = new WeakSet<Exclude<Node, string>>()
+  const hasTagFilters = dropSet.size > 0 || allowSet.size > 0
 
   return {
     name: 'security',
@@ -88,31 +89,33 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
         // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
         // renderers fall back to it when no component matches the `as` value.
-        const tagNames = [element[0].toLowerCase()]
-        for (const key of Object.keys(element[1])) {
-          const value = element[1][key]
+        const props = element[1]
+        const keys = Object.keys(props)
+        let tagNames: string[] | undefined
+        for (const key of keys) {
+          const value = props[key]
           const isLiteral = key === 'as' || key === 'is'
           if (isLiteral && typeof value === 'string' && RE_TAG_NAME.test(value)) {
-            tagNames.push(value.toLowerCase())
+            ;(tagNames ??= [element[0].toLowerCase()]).push(value.toLowerCase())
             continue
           }
           if (!isLiteral && !isTagSelector(key) && !(isObjectBinding(key) && bindsTagSelector(value))) continue
           // A bound selector (`:as`, `v-bind:is`, `v-bind="{ as }"`) names its tag only at render
           // time, after every check, and a non-string or malformed one names no valid tag.
           console.warn(`[comark/plugins/security] removing unsafe attribute: ${key}="${value}"`)
-          delete element[1][key]
+          delete props[key]
         }
+        tagNames ??= [element[0].toLowerCase()]
 
-        const isBlocked = tagNames.some((tag) => dropSet.has(tag))
-        const isNotAllowed = allowSet.size > 0 && tagNames.some((tag) => !allowSet.has(tag))
-
-        if (isNotAllowed || isBlocked) return true
-
-        const keys = Object.keys(element[1])
+        if (hasTagFilters) {
+          const isBlocked = tagNames.some((tag) => dropSet.has(tag))
+          const isNotAllowed = allowSet.size > 0 && tagNames.some((tag) => !allowSet.has(tag))
+          if (isNotAllowed || isBlocked) return true
+        }
 
         if (keys.length) {
           const type = tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]
-          element[1] = validateProps(type, element[1], propsOptions)
+          element[1] = validateProps(type, props, propsOptions)
         }
         return false
       }
