@@ -18,6 +18,10 @@ on:
         description: 'npm dist-tag to publish to. Set by uppt/release for maintenance lines; leave blank otherwise'
         required: false
         default: ''
+      files:
+        description: 'JSON array of tarball filenames to stage instead of every packed tarball, to resume a partially staged release'
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -118,5 +122,5 @@ jobs:
     steps:
       - uses: danielroe/uppt/publish@2c9a289359311b9661cc99886a71121209b89d17 # v0.6.14
         with:
-          files: ${{ needs.pack.outputs.files }}
+          files: ${{ inputs.files || needs.pack.outputs.files }}
           npm-tag: ${{ inputs.npm-tag }}
