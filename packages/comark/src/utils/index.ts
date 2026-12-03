@@ -125,12 +125,39 @@ export function visit(
   visitor: (node: Node) => VisitResult,
   options?: VisitOptions
 ) {
-  const iterator = walkGenerator(document, checker, options)
-  let step = iterator.next()
+  // Same walk as `walkGenerator`, without resuming a generator for every node.
+  // Returns whether the node at `parent[index]` was removed.
+  const walk = (parent: Node[], index: number, depth: number): boolean => {
+    if (depth >= TREE_WALK_MAX_DEPTH) {
+      parent.splice(index, 1)
+      return true
+    }
 
-  while (!step.done) {
-    const res = visitor(step.value)
-    step = iterator.next(res)
+    let node = parent[index]
+    if (checker(node)) {
+      const res = visitor(node)
+      if (res === false) {
+        parent.splice(index, 1)
+        return true
+      }
+      if (res !== undefined) {
+        parent[index] = res as Node
+        node = res as Node
+      }
+    }
+
+    if (Array.isArray(node) && node.length > 2) {
+      let i = 2
+      while (i < node.length) {
+        if (!walk(node as Node[], i, depth + 1)) i += 1
+      }
+    }
+    return false
+  }
+
+  let i = options?.skip ?? 0
+  while (i < document.nodes.length) {
+    if (!walk(document.nodes, i, 0)) i += 1
   }
 }
 

@@ -81,6 +81,7 @@ const NAMED_ENTITIES: Record<string, string> = {
  * Repeating the pass catches nested encodings like `&amp;#58;`.
  */
 function decodeHtmlEntities(value: string): string {
+  if (!value.includes('&')) return value
   let result = value
   for (let pass = 0; pass < 10; pass++) {
     const decoded = result
@@ -100,6 +101,7 @@ function decodeHtmlEntities(value: string): string {
 }
 
 function decodePercent(value: string): string {
+  if (!value.includes('%')) return value
   try {
     return decodeURIComponent(value)
   } catch {
@@ -164,6 +166,18 @@ function validateUrl(
   mode: 'link' | 'image',
   options: PropsValidationOptions
 ): string | typeof REJECTED_PROP {
+  // Without a `:` (or an entity or percent-escape that could decode to one) there is no scheme, and
+  // only the prefix and protocol lists can reject a scheme-less or scheme-relative URL.
+  if (
+    !value.includes(':') &&
+    !value.includes('&') &&
+    !value.includes('%') &&
+    isWildcard(options.allowedProtocols) &&
+    isWildcard(mode === 'link' ? options.allowedLinkPrefixes : options.allowedImagePrefixes)
+  ) {
+    return value
+  }
+
   // Every way the value may be read must pass. The browser decodes entities but
   // keeps percent-escapes, so `https://a.com%2F@evil.com` loads from evil.com;
   // servers and client routers may percent-decode, so `javascript%3A...` and
@@ -183,6 +197,10 @@ function validateUrl(
   }
 
   return value
+}
+
+function isWildcard(list: string[] | undefined): boolean {
+  return list === undefined || list.includes('*')
 }
 
 function isAsciiWhitespace(char: string): boolean {
@@ -372,12 +390,22 @@ function isUrlProp(name: string): boolean {
  * (`xlink:href`, `label-html`). `@x` / `v-on:x` become `onx`.
  */
 function normalizePropName(attribute: string): string {
-  return attribute
-    .toLowerCase()
-    .replace(/^(?:v-bind:|[:.^])+/, '')
-    .replace(/^(?:@|v-on:)/, 'on')
-    .replace(/[:_-]/g, '')
+  let name = normalizedNames.get(attribute)
+  if (name === undefined) {
+    name = attribute
+      .toLowerCase()
+      .replace(/^(?:v-bind:|[:.^])+/, '')
+      .replace(/^(?:@|v-on:)/, 'on')
+      .replace(/[:_-]/g, '')
+    // Documents repeat a handful of prop names; the cap bounds memory for adversarial input.
+    if (normalizedNames.size >= MAX_NORMALIZED_NAMES) normalizedNames.clear()
+    normalizedNames.set(attribute, name)
+  }
+  return name
 }
+
+const MAX_NORMALIZED_NAMES = 1024
+const normalizedNames = new Map<string, string>()
 
 /** Whether prop `key` carries a URL, by the same names as `validateProp()`. */
 export function isUrlPropKey(key: string): boolean {
@@ -451,6 +479,7 @@ export function isHtmlSinkKey(key: string): boolean {
 
 /** Whether attribute `key` is Vue's VNode marker: `h(tag, props)` renders a props bag that has it as a forged child. */
 export function isVNodeMarkerKey(key: string): boolean {
+  if (!key.includes('__')) return false
   return key.replace(/^(?::|v-bind:)/, '').toLowerCase() === '__v_isvnode'
 }
 
@@ -681,33 +710,37 @@ export function validateProps(
 
   if (!props) return {}
 
-  const entries = Object.entries(props)
-
-  if (entries.length === 0) return {}
-
-  props = Object.fromEntries(
-    entries.flatMap(([name, value]) => {
-      if (name === 'id' && !value) {
-        return []
-      }
-
-      // Parser metadata (`$.html`, `$.line`), not a prop
-      if (name === '$') {
-        return [[name, value]]
-      }
-
-      const result = validateProp(name, value, options)
-
-      if (result === REJECTED_PROP) {
+  // Copy only once a prop is dropped or changed: most elements pass unchanged.
+  let result: Record<string, any> | undefined
+  const keys = Object.keys(props)
+  for (let i = 0; i < keys.length; i++) {
+    const name = keys[i]
+    const value = props[name]
+    let validated: unknown = value
+    if (name === 'id' && !value) {
+      validated = REJECTED_PROP
+    } else if (name !== '$') {
+      // `$` is parser metadata (`$.html`, `$.line`), not a prop
+      validated = validateProp(name, value, options)
+      if (validated === REJECTED_PROP) {
         console.warn(`[comark/plugins/security] removing unsafe attribute: ${name}="${value}"`)
-        return []
       }
+    }
+    if (result === undefined && validated !== value) {
+      // Own data properties, so a JSON `__proto__` key stays a key instead of a prototype
+      result = {}
+      for (let j = 0; j < i; j++) Object.defineProperty(result, keys[j], ownProp(props[keys[j]]))
+    }
+    if (result !== undefined && validated !== REJECTED_PROP) {
+      Object.defineProperty(result, name, ownProp(validated))
+    }
+  }
 
-      return [[name, result]]
-    })
-  )
+  return result ?? (keys.length ? props : {})
+}
 
-  return props
+function ownProp(value: unknown): PropertyDescriptor {
+  return { value, writable: true, enumerable: true, configurable: true }
 }
 
 export interface SanitizeDataOptions extends PropsValidationOptions {
