@@ -1,6 +1,6 @@
 {
   "name": "@comark/plugin-beautiful-mermaid",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Mermaid diagram plugin for Comark, rendered with beautiful-mermaid. Supports HTML, ANSI, Vue, React, Svelte and Angular.",
   "keywords": [
     "comark",
