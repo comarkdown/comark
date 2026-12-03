@@ -2,8 +2,9 @@
  * DOM event names whose `on<name>` content attribute runs code: Chromium's handler
  * properties on `Window`, `Document`, `HTMLElement`, `SVGElement`, `HTMLBodyElement`,
  * `HTMLMediaElement` and `HTMLFrameSetElement`, wooorm's `html-event-attributes` and
- * `svg-event-attributes`, and Firefox and WebKit extras. Vendor-prefixed names are
- * matched by prefix in `isEventHandlerName()` instead.
+ * `svg-event-attributes`, and events desktop Chromium hides (touch, device sensors,
+ * WebVR) or other engines add. Vendor-prefixed names are matched by prefix in
+ * `isEventHandlerName()` instead.
  */
 export const eventNames: ReadonlySet<string> = new Set([
   'abort',
@@ -47,9 +48,11 @@ export const eventNames: ReadonlySet<string> = new Set([
   'cut',
   'dblclick',
   'deactivate',
+  'devicelight',
   'devicemotion',
   'deviceorientation',
   'deviceorientationabsolute',
+  'deviceproximity',
   'drag',
   'dragend',
   'dragenter',
@@ -147,21 +150,33 @@ export const eventNames: ReadonlySet<string> = new Set([
   'selectstart',
   'show',
   'slotchange',
+  'snapchanged',
+  'snapchanging',
   'stalled',
   'storage',
   'submit',
   'suspend',
   'timeupdate',
   'toggle',
+  'touchcancel',
+  'touchend',
   'touchforcechange',
+  'touchmove',
+  'touchstart',
   'transitioncancel',
   'transitionend',
   'transitionrun',
   'transitionstart',
   'unhandledrejection',
   'unload',
+  'userproximity',
   'visibilitychange',
   'volumechange',
+  'vrdisplayactivate',
+  'vrdisplayconnect',
+  'vrdisplaydeactivate',
+  'vrdisplaydisconnect',
+  'vrdisplaypresentchange',
   'waiting',
   'waitingforkey',
   'webkitanimationend',

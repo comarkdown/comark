@@ -529,7 +529,7 @@ describe('security plugin — component props beyond href/src', () => {
 describe('security plugin — event handler names', () => {
   it('strips DOM event handlers in every form and keeps other on* props', async () => {
     const tree = await parseWithSecurity(
-      '<span onclick="x" onwebkitanimationend="x" online="y" onfoo="y">t</span>\n\n' +
+      '<span onclick="x" ontouchstart="x" onwebkitanimationend="x" online="y" onfoo="y">t</span>\n\n' +
         ':span[x]{@click.once="x" v-on:mouseover="x" ^onclick="x" on-select="x" onMozFullscreenChange="x" onBoarding="y"}'
     )
 

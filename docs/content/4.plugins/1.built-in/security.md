@@ -19,7 +19,7 @@ links:
 
 The `comark/plugins/security` plugin sanitizes the parsed AST, removing dangerous HTML elements, blocking malicious protocols, and restricting allowed link destinations.
 
-`parseMarkdown()`, `createMarkdownParser()`, and the framework `<Markdown>` components run `security()` by default, after every other plugin. Pass your own `security()` to change its options: it replaces the default one. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run, so add `security()` yourself.
+`parseMarkdown()`, `createMarkdownParser()`, and the framework `<Markdown>` components run `security()` by default, after every other plugin. Pass your own `security()` to change its options: it replaces the default one and runs where you list it, so list it last to sanitize the output of every other plugin. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run, so add `security()` yourself.
 
 ## Usage
 
