@@ -442,7 +442,7 @@ Markdown input (string)
   -> markdown-exit tokenization + plugins (components, attributes, task-list, alert, ...)
   -> token processor -> compact node tuples
   -> autoUnwrap + post plugins (for example shiki, toc, summary)
-  -> security() (on by default, runs after user plugins; a user security() replaces it)
+  -> security() (default runs last unless replaced by a user security(), which runs at its position in plugins; place it last)
   -> MarkdownDocument { nodes, frontmatter, meta }
   -> renderer (@comark/vue, @comark/react, @comark/svelte, @comark/angular, @comark/html, @comark/ansi, comark/render)
 ```
