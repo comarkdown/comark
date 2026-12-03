@@ -32,6 +32,7 @@ The migration has two parts: the **core package** (programmatic API) and the **N
 |---|---|
 | `parseMarkdown(md, opts)` | `parseMarkdown(md, opts)` from `comark` |
 | `createMarkdownParser(opts)` (async) | `createMarkdownParser(opts)` (sync, no `await`) |
+| `parseFrontMatter(md)` (`remark-mdc`) | `parseFrontmatter(md)` from `comark/plugins/frontmatter` (YAML helpers in `comark/utils/yaml`) |
 | `stringifyMarkdown(body, data)` | `renderMarkdown(document)` from `comark/render` |
 | `result.body` (`MDCRoot`) | `document.nodes` (`Node[]`) |
 | `result.data` | `document.frontmatter` |
@@ -63,7 +64,8 @@ The migration has two parts: the **core package** (programmatic API) and the **N
   plugins: ComarkPlugin[],   // ordered array, not a record
   autoUnwrap: true,          // removes <p> from single-paragraph containers
   autoClose: true,           // completes incomplete syntax (useful for streaming)
-  // HTML, components, attributes, alerts, task-list, frontmatter are on by default
+  // HTML, components, attributes, alerts, task-list, frontmatter are on by default,
+  // and security() runs last unless you provide your own
 }
 ```
 
@@ -98,7 +100,7 @@ export default defineNuxtConfig({
 })
 ```
 
-`@comark/vue` auto-imports `Markdown`, `MarkdownDocument`, `defineMarkdownComponent`, and `defineMarkdownDocumentComponent`.
+`@comark/vue` auto-imports `Markdown`, `MarkdownDocument`, `defineMarkdownComponent`, `defineMarkdownDocumentComponent`, `parseMarkdown`, and `createMarkdownParser`. When `@nuxtjs/mdc` is also installed (for example via `@nuxt/content` or during an incremental migration), `@comark/vue` yields `parseMarkdown` and `createMarkdownParser` auto-imports to it, so import them explicitly from `comark`.
 
 ### Components
 
@@ -184,6 +186,8 @@ These are **only available with Nuxt UI**. Without it, use `::callout{icon="..."
 4. **`renderMarkdown` includes frontmatter**: reads `document.frontmatter` automatically.
 5. **No `unified` pipeline**: `mdc.config.ts` hooks (`pre`, `remark`, `rehype`, `post`) have no direct equivalent; write a `ComarkPlugin` instead.
 6. **Emoji is opt-in**: not enabled by default like MDC's `remark-emoji`.
+7. **Sanitized by default**: the `comark` entry point and framework components run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, markup props such as `innerHTML`, and bound `as` / `is` selectors. When passing a custom `security({ ... })`, place it last in `plugins` so it replaces the default at the end and later plugins cannot add unsanitized attributes after it. Use `registerDefaultPlugins: false` for trusted content. With `comark/core`, only the listed plugins run, so add `security()` explicitly.
+8. **Tight list items**: `- item` parses to `['li', {}, 'item']` without a `<p>` wrapper. Update AST walkers that expect `li > p`.
 
 ## Component syntax
 

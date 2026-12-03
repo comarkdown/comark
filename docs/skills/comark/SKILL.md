@@ -31,6 +31,7 @@ Comark extends Markdown with block and inline components, attributes, and plugin
   - Angular 21+ renderer: `@comark/angular`
   - HTML string renderer: `@comark/html`
   - ANSI terminal renderer: `@comark/ansi`
+  - Official plugin packages: `@comark/plugin-shiki`, `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-rangi`, `@comark/plugin-pierre-highlights`
 
 ## Quick start
 
@@ -206,8 +207,8 @@ Rendering Comark in Angular 21+ applications:
 - **Content projection:** named slots via `<ng-content select="[slot=name]">`
 - **Streaming mode:** incremental rendering with stream effects such as caret and fade
 - **Data binding:** `:prop` and `{{ }}` resolution with the `data` input
-- **Pre-configured components:** `defineMarkdownComponent` and `defineMarkdownDocumentComponent`
-- **Plugins:** Math (KaTeX), Mermaid, and Binding with Angular component wrappers
+- **Pre-configured components:** `provideMarkdown` and `provideMarkdownDocument` (AOT-safe), plus `defineMarkdownComponent` and `defineMarkdownDocumentComponent` (JIT)
+- **Plugins:** Math (`@comark/plugin-katex/angular`), Mermaid (`@comark/plugin-beautiful-mermaid/angular`), and named exports from `@comark/angular/plugins/*`
 
 [Read the Angular rendering guide](./references/rendering-angular.md)
 
@@ -279,6 +280,7 @@ interface MarkdownDocument {
 import { parseMarkdown } from 'comark'
 import { renderHtmlFromDocument } from '@comark/html'
 import shiki from '@comark/plugin-shiki'
+import githubDark from '@shikijs/themes/github-dark'
 
 async function processMarkdownFile(filePath: string) {
   const content = await readFile(filePath, 'utf-8')
@@ -286,7 +288,7 @@ async function processMarkdownFile(filePath: string) {
   const doc = await parseMarkdown(content, {
     plugins: [
       shiki({
-        themes: { light: 'github-dark', dark: 'github-dark' },
+        themes: { light: githubDark, dark: githubDark },
       }),
     ],
   })
@@ -368,6 +370,10 @@ createMarkdownParser(options?: ParserOptions): (source: string) => Promise<Markd
 
 // Auto-close unfinished syntax
 autoCloseMarkdown(source: string, options?: AutoCloseOptions): string
+
+// Frontmatter and YAML helpers (separate subpaths)
+// import { parseFrontmatter } from 'comark/plugins/frontmatter'
+// import { parseYaml, stringifyYaml } from 'comark/utils/yaml'
 ```
 
 ### HTML rendering functions (`@comark/html`)
@@ -435,7 +441,8 @@ Markdown input (string)
   -> frontmatter extraction (YAML -> document.frontmatter)
   -> markdown-exit tokenization + plugins (components, attributes, task-list, alert, ...)
   -> token processor -> compact node tuples
-  -> autoUnwrap + post plugins (for example shiki, toc, summary, security)
+  -> autoUnwrap + post plugins (for example shiki, toc, summary)
+  -> security() (default runs last unless replaced by a user security(), which runs at its position in plugins; place it last)
   -> MarkdownDocument { nodes, frontmatter, meta }
   -> renderer (@comark/vue, @comark/react, @comark/svelte, @comark/angular, @comark/html, @comark/ansi, comark/render)
 ```

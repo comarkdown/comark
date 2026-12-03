@@ -610,6 +610,13 @@ Both helpers return config `Provider` objects for `MARKDOWN_CONFIG` and `MARKDOW
 
 ## Plugins
 
+Core plugin re-exports under `@comark/angular/plugins/*` use **named exports** (camelCased from the plugin path, such as `toc`, `security`, `taskList`, `headingLinks`, or `binding`), because the Angular Package Format strips `export default`:
+
+```typescript
+import { toc } from '@comark/angular/plugins/toc'
+import { security } from '@comark/angular/plugins/security'
+```
+
 ### Math (KaTeX)
 
 ```typescript

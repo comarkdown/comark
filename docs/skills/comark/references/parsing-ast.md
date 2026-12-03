@@ -46,8 +46,11 @@ interface ParserOptions {
   autoUnwrap?: boolean      // Remove single-paragraph <p> wrappers (default: true)
   autoClose?: boolean       // Auto-close unfinished syntax (default: true)
   plugins?: ComarkPlugin[]  // Enable plugins (for example, shiki, emoji, toc)
+  registerDefaultPlugins?: boolean // Register the default plugins and security() (default: true)
 }
 ```
+
+`parseMarkdown()` and `createMarkdownParser()` from `comark` run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, and markup props such as `innerHTML`. Pass your own `security({ ... })` to change its options; it replaces the default at its position in `plugins`, so place it last. With `comark/core`, only the plugins you list run. With `comark` and `registerDefaultPlugins: false`, only the plugins you list run unless the deprecated `linkify: true` option is also set (which still registers `linkify()`; remove the deprecated option and register `linkify()` from `comark/plugins/linkify` explicitly when needed).
 
 ### Examples
 
@@ -122,6 +125,9 @@ For syntax highlighting, pass the `shiki` plugin:
 ```typescript
 import { parseMarkdown } from 'comark'
 import shiki from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
+import python from '@shikijs/langs/python'
 
 const content = `
 # Code Example
@@ -133,20 +139,20 @@ function hello() {
 \`\`\`
 `
 
-// Enable syntax highlighting
+// Enable syntax highlighting (uses default themes and languages)
 const result = await parseMarkdown(content, {
   plugins: [shiki()]
 })
 
-// With custom Shiki options
+// With custom Shiki themes and additional languages
 const result = await parseMarkdown(content, {
   plugins: [
     shiki({
       themes: {
-        light: 'github-light',
-        dark: 'github-dark'
+        light: githubLight,
+        dark: githubDark
       },
-      languages: ['javascript', 'typescript', 'python']
+      languages: [python]
     })
   ]
 })
@@ -184,17 +190,28 @@ interface ShikiCoreOptions {
 
 ```typescript
 import shiki from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
 
 const result = await parseMarkdown(content, {
   plugins: [
     shiki({
       themes: {
-        light: 'github-light',
-        dark: 'github-dark'
+        light: githubLight,
+        dark: githubDark
       }
     })
   ]
 })
+```
+
+### Frontmatter and YAML helpers
+
+`parseFrontmatter()` is exported from `comark/plugins/frontmatter` (not the root `comark` entry). For standalone YAML parsing or serialization, use `comark/utils/yaml`:
+
+```typescript
+import { parseFrontmatter } from 'comark/plugins/frontmatter'
+import { parseYaml, stringifyYaml } from 'comark/utils/yaml'
 ```
 
 ---

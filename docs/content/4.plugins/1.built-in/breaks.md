@@ -74,7 +74,7 @@ function App() {
 ```typescript [app.component.ts]
 import { Component } from '@angular/core'
 import { Markdown } from '@comark/angular'
-import breaks from '@comark/angular/plugins/breaks'
+import { breaks } from '@comark/angular/plugins/breaks'
 
 @Component({
   selector: 'app-root',
