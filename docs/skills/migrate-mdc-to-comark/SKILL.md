@@ -186,7 +186,7 @@ These are **only available with Nuxt UI**. Without it, use `::callout{icon="..."
 4. **`renderMarkdown` includes frontmatter**: reads `document.frontmatter` automatically.
 5. **No `unified` pipeline**: `mdc.config.ts` hooks (`pre`, `remark`, `rehype`, `post`) have no direct equivalent; write a `ComarkPlugin` instead.
 6. **Emoji is opt-in**: not enabled by default like MDC's `remark-emoji`.
-7. **Sanitized by default**: `security()` runs after your plugins and removes `on*` event handlers, `javascript:` URLs, markup props such as `innerHTML`, and bound `as` / `is` selectors. When passing a custom `security({ ... })`, place it last in `plugins` so it replaces the default at the end and later plugins cannot add unsanitized attributes after it. Use `registerDefaultPlugins: false` for trusted content.
+7. **Sanitized by default**: the `comark` entry point and framework components run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, markup props such as `innerHTML`, and bound `as` / `is` selectors. When passing a custom `security({ ... })`, place it last in `plugins` so it replaces the default at the end and later plugins cannot add unsanitized attributes after it. Use `registerDefaultPlugins: false` for trusted content. With `comark/core`, only the listed plugins run, so add `security()` explicitly.
 8. **Tight list items**: `- item` parses to `['li', {}, 'item']` without a `<p>` wrapper. Update AST walkers that expect `li > p`.
 
 ## Component syntax

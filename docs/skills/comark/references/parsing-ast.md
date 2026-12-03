@@ -50,7 +50,7 @@ interface ParserOptions {
 }
 ```
 
-`parseMarkdown()` and `createMarkdownParser()` run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, and markup props such as `innerHTML`. Pass your own `security({ ... })` to change its options; it replaces the default at its position in `plugins`, so place it last. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run (except when the deprecated `linkify: true` option is also set, which still registers `linkify()`; remove the deprecated option and register `linkify()` from `comark/plugins/linkify` explicitly when needed).
+`parseMarkdown()` and `createMarkdownParser()` from `comark` run `security()` after your plugins, removing `on*` event handlers, `javascript:` URLs, and markup props such as `innerHTML`. Pass your own `security({ ... })` to change its options; it replaces the default at its position in `plugins`, so place it last. With `comark/core`, only the plugins you list run. With `comark` and `registerDefaultPlugins: false`, only the plugins you list run unless the deprecated `linkify: true` option is also set (which still registers `linkify()`; remove the deprecated option and register `linkify()` from `comark/plugins/linkify` explicitly when needed).
 
 ### Examples
 
