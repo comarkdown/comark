@@ -1,6 +1,6 @@
 import type { ElementNode, Node } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
-import { visitAsync } from '../utils/index.ts'
+import { visit, visitAsync } from '../utils/index.ts'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import { isTagSelector, sanitizeData, unsafeTags, validateProps } from '../internal/sanitize.ts'
 import type { PropsValidationOptions } from '../internal/sanitize.ts'
@@ -83,51 +83,52 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     async post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
 
-      await visitAsync(
-        state.tree,
-        (node) => typeof node !== 'string' && node[0] !== null,
-        async (node) => {
-          const element = node as ElementNode
-
-          // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
-          // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
-          // renderers fall back to it when no component matches the `as` value.
-          const tagNames = [element[0].toLowerCase()]
-          for (const key of Object.keys(element[1])) {
-            const value = element[1][key]
-            const isLiteral = key === 'as' || key === 'is'
-            if (isLiteral && typeof value === 'string' && RE_TAG_NAME.test(value)) {
-              tagNames.push(value.toLowerCase())
-              continue
-            }
-            if (!isLiteral && !isTagSelector(key) && !(isObjectBinding(key) && bindsTagSelector(value))) continue
-            // A bound selector (`:as`, `v-bind:is`, `v-bind="{ as }"`) names its tag only at render
-            // time, after every check, and a non-string or malformed one names no valid tag.
-            console.warn(`[comark/plugins/security] removing unsafe attribute: ${key}="${value}"`)
-            delete element[1][key]
+      // Sanitizes an element in place, or returns true when its tag is filtered out.
+      const sanitize = (element: ElementNode): boolean => {
+        // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
+        // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
+        // renderers fall back to it when no component matches the `as` value.
+        const tagNames = [element[0].toLowerCase()]
+        for (const key of Object.keys(element[1])) {
+          const value = element[1][key]
+          const isLiteral = key === 'as' || key === 'is'
+          if (isLiteral && typeof value === 'string' && RE_TAG_NAME.test(value)) {
+            tagNames.push(value.toLowerCase())
+            continue
           }
+          if (!isLiteral && !isTagSelector(key) && !(isObjectBinding(key) && bindsTagSelector(value))) continue
+          // A bound selector (`:as`, `v-bind:is`, `v-bind="{ as }"`) names its tag only at render
+          // time, after every check, and a non-string or malformed one names no valid tag.
+          console.warn(`[comark/plugins/security] removing unsafe attribute: ${key}="${value}"`)
+          delete element[1][key]
+        }
 
-          const isBlocked = tagNames.some((tag) => dropSet.has(tag))
-          const isNotAllowed = allowSet.size > 0 && tagNames.some((tag) => !allowSet.has(tag))
+        const isBlocked = tagNames.some((tag) => dropSet.has(tag))
+        const isNotAllowed = allowSet.size > 0 && tagNames.some((tag) => !allowSet.has(tag))
 
-          if (isNotAllowed || isBlocked) {
-            if (typeof tagFallback === 'function') {
-              return await tagFallback(element)
-            }
+        if (isNotAllowed || isBlocked) return true
 
-            return false
-          }
+        const keys = Object.keys(element[1])
 
-          const keys = Object.keys(element[1])
+        if (keys.length) {
+          const type = tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]
+          element[1] = validateProps(type, element[1], propsOptions)
+        }
+        return false
+      }
 
-          if (keys.length) {
-            const type = tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]
-            element[1] = validateProps(type, element[1], propsOptions)
-          }
-          return undefined
-        },
-        { skip }
-      )
+      const isElement = (node: Node) => typeof node !== 'string' && node[0] !== null
+      // Without an async `tagFallback`, a synchronous walk skips a promise per element.
+      if (typeof tagFallback === 'function') {
+        await visitAsync(
+          state.tree,
+          isElement,
+          async (node) => (sanitize(node as ElementNode) ? await tagFallback(node as ElementNode) : undefined),
+          { skip }
+        )
+      } else {
+        visit(state.tree, isElement, (node) => (sanitize(node as ElementNode) ? false : undefined), { skip })
+      }
 
       markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
 
