@@ -16,6 +16,7 @@ import alert from './plugins/alert.ts'
 import html from './plugins/html.ts'
 import frontmatterPlugin from './plugins/frontmatter.ts'
 import linkify from './plugins/linkify.ts'
+import security from './plugins/security.ts'
 import { autoCloseMarkdown } from './auto-close.ts'
 import { createSerializedTask, dedupePlugins } from './utils/helpers.ts'
 import { noopTracer } from './utils/trace.ts'
@@ -33,7 +34,7 @@ let warnedLinkifyOption = false
 /**
  * Resolve public parser options into core options.
  *
- * Registers the built-in plugins and turns `autoClose: true` into a function the
+ * Registers the built-in plugins, with `security` last, and turns `autoClose: true` into a function the
  * core parser can call. Custom auto-close functions and `autoClose: false` pass
  * through unchanged.
  */
@@ -59,7 +60,9 @@ function resolveParserOptions<const TPlugins extends readonly ComarkPlugin<any, 
     ...(registerDefaults ? [frontmatterPlugin(), html(), alert(), taskList(), components(), attributes()] : []),
   ]
 
-  const plugins = dedupePlugins(defaultPlugins, userPlugins)
+  // `security` runs after the user's plugins so it sees the nodes their `post` hooks add. A user
+  // `security()` comes first in the list, so `dedupePlugins` keeps it and drops this one.
+  const plugins = dedupePlugins(defaultPlugins, registerDefaults ? [...userPlugins, security()] : userPlugins)
   const hasPlugin = (name: string) => plugins.some((plugin) => plugin.name === name)
   const pluginAutoClose = Object.assign({}, ...plugins.map((p) => p.autoClose))
 

@@ -79,7 +79,7 @@ packages/comark/
 │   │   ├── json-render.ts    # Expands `json-render` code fences into component nodes
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
-│   │   ├── security.ts       # URL, tag, and attribute sanitization
+│   │   ├── security.ts       # URL, tag, and attribute sanitization (default, runs after user plugins)
 │   │   ├── summary.ts        # Extracts summary before `<!-- more -->` into `meta.summary`
 │   │   ├── task-list.ts      # GFM task lists (default via registerDefaultPlugins)
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
@@ -95,6 +95,7 @@ packages/comark/
 
 │       ├── heading-id.ts     # Slug generation shared by parser and stringifier
 │       ├── list-item.ts      # List item content columns, shared by the component fence scan and auto-close
+│       ├── event-names.ts    # DOM event names behind `on*` handler checks
 │       ├── sanitize.ts       # Prop, URL, and frontmatter validation
 
 │       ├── parse/

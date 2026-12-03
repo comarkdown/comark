@@ -19,6 +19,8 @@ links:
 
 The `comark/plugins/security` plugin sanitizes the parsed AST, removing dangerous HTML elements, blocking malicious protocols, and restricting allowed link destinations.
 
+`parseMarkdown()`, `createMarkdownParser()`, and the framework `<Markdown>` components run `security()` by default, after every other plugin. Pass your own `security()` to change its options: it replaces the default one and runs where you list it, so list it last to sanitize the output of every other plugin. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run, so add `security()` yourself.
+
 ## Usage
 
 ```typescript
@@ -71,7 +73,7 @@ Several sanitizations are applied automatically and cannot be disabled:
 
 ### Event handlers
 
-All `on*` attributes are stripped regardless of case: `onclick`, `onerror`, `onload`, `onmouseover`, and any other `on*` attribute.
+Event handler attributes are stripped regardless of case or binding syntax: `onclick`, `onerror`, `@click`, `v-on:mouseover`, and every other `on` followed by a DOM event name. Vendor-prefixed handlers such as `onwebkitanimationend` count too. Other names that start with `on`, such as `online` or `onboarding`, are kept, because browsers only run handlers for events they know.
 
 ::code-group
 
@@ -157,7 +159,8 @@ The same check runs on `:href` and `:src` bindings both at parse time (on the JS
 
 Renderers spread frontmatter into components, so the plugin sanitizes frontmatter at any depth with the same rules as props:
 
-- Event handler and markup keys are removed using the same normalized name checks.
+- Event handler keys are removed using the same normalized name checks as props.
+- Markup sink keys such as `innerHTML` are removed. Other keys ending in `html`, such as `descriptionHtml`, are kept as data. The binding that hands one to a component, such as `:description-html="frontmatter.descriptionHtml"`, is a `*-html` prop and is removed.
 - URLs in URL keys (`to`, `link`, `imageSrc`, and others) must pass the protocol floor and URL prefix options.
 - An `as` or `is` value naming a blocked, unsafe, or disallowed tag is removed.
 
