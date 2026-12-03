@@ -92,6 +92,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         const props = element[1]
         const keys = Object.keys(props)
         let tagNames: string[] | undefined
+        let removed = false
         for (const key of keys) {
           const value = props[key]
           const isLiteral = key === 'as' || key === 'is'
@@ -104,6 +105,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
           // time, after every check, and a non-string or malformed one names no valid tag.
           console.warn(`[comark/plugins/security] removing unsafe attribute: ${key}="${value}"`)
           delete props[key]
+          removed = true
         }
         tagNames ??= [element[0].toLowerCase()]
 
@@ -113,7 +115,8 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
           if (isNotAllowed || isBlocked) return true
         }
 
-        if (keys.length) {
+        // A bag emptied by removed selectors stays as is; re-read the keys only after a removal
+        if (removed ? Object.keys(props).length : keys.length) {
           const type = tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]
           element[1] = validateProps(type, props, propsOptions)
         }
