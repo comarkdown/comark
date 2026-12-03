@@ -125,6 +125,9 @@ For syntax highlighting, pass the `shiki` plugin:
 ```typescript
 import { parseMarkdown } from 'comark'
 import shiki from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
+import python from '@shikijs/langs/python'
 
 const content = `
 # Code Example
@@ -136,20 +139,20 @@ function hello() {
 \`\`\`
 `
 
-// Enable syntax highlighting
+// Enable syntax highlighting (uses default themes and languages)
 const result = await parseMarkdown(content, {
   plugins: [shiki()]
 })
 
-// With custom Shiki options
+// With custom Shiki themes and additional languages
 const result = await parseMarkdown(content, {
   plugins: [
     shiki({
       themes: {
-        light: 'github-light',
-        dark: 'github-dark'
+        light: githubLight,
+        dark: githubDark
       },
-      languages: ['javascript', 'typescript', 'python']
+      languages: [python]
     })
   ]
 })
@@ -187,17 +190,28 @@ interface ShikiCoreOptions {
 
 ```typescript
 import shiki from '@comark/plugin-shiki'
+import githubLight from '@shikijs/themes/github-light'
+import githubDark from '@shikijs/themes/github-dark'
 
 const result = await parseMarkdown(content, {
   plugins: [
     shiki({
       themes: {
-        light: 'github-light',
-        dark: 'github-dark'
+        light: githubLight,
+        dark: githubDark
       }
     })
   ]
 })
+```
+
+### Frontmatter and YAML helpers
+
+`parseFrontmatter()` is exported from `comark/plugins/frontmatter` (not the root `comark` entry). For standalone YAML parsing or serialization, use `comark/utils/yaml`:
+
+```typescript
+import { parseFrontmatter } from 'comark/plugins/frontmatter'
+import { parseYaml, stringifyYaml } from 'comark/utils/yaml'
 ```
 
 ---

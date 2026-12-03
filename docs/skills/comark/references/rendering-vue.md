@@ -278,22 +278,24 @@ const activeTab = ref('tab1')
 
 ## Streaming mode
 
-Use `Markdown` with reactive content for streaming responses:
+Use `Markdown` with reactive content, `streaming`, and stream effects from `comark/effects` (define `effects` once so they keep their state between renders):
 
 ```vue
 <template>
   <div>
-    <Markdown>{{ content }}</Markdown>
-    <div v-if="isLoading">Loading...</div>
+    <Markdown :streaming="isStreaming" :effects="effects">{{ content }}</Markdown>
+    <div v-if="isStreaming">Loading...</div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Markdown } from '@comark/vue'
+import { caret } from 'comark/effects'
 
+const effects = [caret()]
 const content = ref('')
-const isLoading = ref(true)
+const isStreaming = ref(true)
 
 async function loadContent() {
   const response = await fetch('/api/content.md')
@@ -306,7 +308,7 @@ async function loadContent() {
     content.value += decoder.decode(value)
   }
 
-  isLoading.value = false
+  isStreaming.value = false
 }
 
 loadContent()

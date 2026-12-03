@@ -224,15 +224,18 @@ The React renderer converts HTML attributes to React props automatically:
 
 ## Streaming mode
 
-Use `Markdown` with reactive state for streaming content:
+Use `Markdown` with reactive state, `streaming`, and stream effects from `comark/effects` (define `effects` outside the component so they keep their state between renders):
 
 ```tsx
 import { useState, useEffect } from 'react'
 import { Markdown } from '@comark/react'
+import { caret } from 'comark/effects'
+
+const effects = [caret()]
 
 export default function StreamingContent() {
   const [content, setContent] = useState('')
-  const [isLoading, setIsLoading] = useState(true)
+  const [isStreaming, setIsStreaming] = useState(true)
 
   useEffect(() => {
     async function loadContent() {
@@ -246,7 +249,7 @@ export default function StreamingContent() {
         setContent(prev => prev + decoder.decode(value))
       }
 
-      setIsLoading(false)
+      setIsStreaming(false)
     }
 
     loadContent()
@@ -254,8 +257,8 @@ export default function StreamingContent() {
 
   return (
     <>
-      {isLoading && <div>Loading...</div>}
-      <Markdown>{content}</Markdown>
+      {isStreaming && <div>Loading...</div>}
+      <Markdown streaming={isStreaming} effects={effects}>{content}</Markdown>
     </>
   )
 }
