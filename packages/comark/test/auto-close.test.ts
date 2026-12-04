@@ -1125,3 +1125,22 @@ describe('autoCloseMarkdown - dropTrailingOpeners', () => {
     expect(autoCloseMarkdown('hello *')).toBe('hello *')
   })
 })
+
+describe('autoCloseMarkdown - tables inside list items', () => {
+  it('keeps the list item indentation on the inserted separator row', () => {
+    expect(autoCloseMarkdown('- item\n\n  | A | B |')).toBe('- item\n\n  | A | B |\n  | --- | --- |')
+  })
+
+  it('keeps the indentation when completing a trailing row', () => {
+    expect(autoCloseMarkdown('- item\n\n  | A | B |\n  |---|---|\n  | 1 | 2')).toBe(
+      '- item\n\n  | A | B |\n  |---|---|\n  | 1 | 2 |'
+    )
+  })
+
+  it('keeps the table inside the list item when parsed', async () => {
+    const doc = await parseMarkdown(autoCloseMarkdown('- item\n\n  | A | B |\n  |---|---|\n  | 1 | 2'))
+    expect(doc.nodes).toHaveLength(1)
+    expect(doc.nodes[0][0]).toBe('ul')
+    expect(JSON.stringify(doc.nodes)).toContain('"table"')
+  })
+})
