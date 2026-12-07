@@ -66,6 +66,7 @@
     "@nuxt/schema": "catalog:",
     "@vue/compiler-core": "catalog:",
     "@vue/server-renderer": "catalog:",
+    "happy-dom": "catalog:",
     "katex": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
