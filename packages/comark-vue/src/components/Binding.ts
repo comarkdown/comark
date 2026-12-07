@@ -1,4 +1,4 @@
-import { Text, computed, defineComponent, h } from 'vue'
+import { Fragment, computed, defineComponent, h } from 'vue'
 
 export const Binding = defineComponent({
   name: 'Binding',
@@ -21,6 +21,8 @@ export const Binding = defineComponent({
       return props.defaultValue ?? ''
     })
 
-    return () => h(Text, rendered.value)
+    // A fragment keeps the binding's text a sibling of the surrounding text: server rendering
+    // emits its anchors, so the browser keeps the nodes apart and hydration finds no mismatch.
+    return () => h(Fragment, null, [rendered.value])
   },
 })
