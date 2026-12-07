@@ -4,7 +4,7 @@ import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
 
 // HTML elements that always create an inline context for their children
-const INLINE_HTML_ELEMENTS = new Set(['a', 'strong', 'em', 'span'])
+const INLINE_HTML_ELEMENTS = new Set(['a', 'strong', 'em', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'th', 'td'])
 
 /** A named slot (`#name`). A `template` without `name` is a `:template` component. */
 function isSlot(node: Node): boolean {
@@ -18,8 +18,8 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
   const attributeEntries = Object.entries(attributes)
   const hasObjectAttributes = attributeEntries.some(([, value]) => typeof value === 'object')
 
-  // Component is inline if it has text siblings in parent,
-  // is inside an inline HTML element or an inline-rendering ancestor
+  // Component is inline if it has text siblings in parent, is inside an inline
+  // HTML element, a heading or a table cell, or has an inline-rendering ancestor
   const hasTextSiblings = parent?.some((child, index) => index > 1 && typeof child === 'string') ?? false
   const insideInlineElement = parent !== undefined && INLINE_HTML_ELEMENTS.has(String(parent[0]))
   let inline = hasTextSiblings || insideInlineElement || state.context.inline === true

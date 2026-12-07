@@ -50,9 +50,12 @@ export async function li(node: ElementNode, state: State) {
     if (Array.isArray(child)) {
       const tag = child[0] as string
 
-      if (result && blockElements.has(tag)) {
-        const indented = indent(await state.one(child, state, node), { width: prefixWidth })
-        result = result.trimEnd() + (loose ? '\n\n' : '\n') + indented.trimEnd() + '\n'
+      if (blockElements.has(tag)) {
+        // Opening the item, the block's first line follows the marker; the rest still need its indent.
+        const indented = indent(await state.one(child, state, node), { width: prefixWidth, ignoreFirstLine: !result })
+        result = result
+          ? result.trimEnd() + (loose ? '\n\n' : '\n') + indented.trimEnd() + '\n'
+          : indented.trimEnd() + '\n'
         continue
       }
 

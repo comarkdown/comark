@@ -37,3 +37,21 @@ describe('inline component round-trip (renderMarkdown → parseMarkdown)', () =>
     expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
   })
 })
+
+describe('component that is the only content of a heading or table cell', () => {
+  it.each([
+    ['an h1 span', '# [Draft]{.tag}\n'],
+    ['an h2 component', '## :badge[new]\n'],
+    ['an h3 component without content', '### :icon{name="a"}\n'],
+    ['a header cell component', '| :badge[x] | b |\n| - | - |\n| 1 | 2 |\n'],
+  ])('keeps %s inline', async (_, md) => {
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+    expect(rendered).not.toContain('\n::')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it('writes the heading in ATX form', async () => {
+    expect(await renderMarkdown(await parseMarkdown('## :badge[new]'))).toBe('## :badge[new]')
+  })
+})

@@ -1981,6 +1981,9 @@ importers:
       '@vue/server-renderer':
         specifier: 'catalog:'
         version: 3.5.46
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       katex:
         specifier: 'catalog:'
         version: 0.19.1
