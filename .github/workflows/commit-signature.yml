@@ -1,44 +1,131 @@
 name: commit-signature
 
-# `pull_request_target` rather than `pull_request`: on pull requests opened from
-# forks, `pull_request` runs get a read-only `GITHUB_TOKEN`, so posting the
-# "unsigned commits" comment failed with `Resource not accessible by integration`
-# (HTTP 403). This workflow never checks out or executes PR code — it only calls
-# the REST API, and every PR field is read from `context.payload.pull_request` in
-# JS, never interpolated into the YAML or a shell.
-on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+# The `signed commits` check must run on `pull_request` so its status is attached
+# to the PR head commit (branch protection sees it), but a `pull_request` run gets
+# a read-only `GITHUB_TOKEN` for PRs opened from forks, so it cannot comment.
+# Split it in two, like `ci.yml` → `bundle-snapshot.yml`:
+#
+#   1. `check` verifies signatures and reports the status. Read-only.
+#   2. `report` runs from the default branch via `workflow_run`, where the token
+#      can write — including on PRs from forks — and posts, updates or deletes the
+#      explanatory comment.
+#
+# `workflow_run.pull_requests` is empty for PRs from forks, so the PR number is
+# handed over in an artifact instead. Neither job checks out or executes PR code:
+# `report` only calls the REST API.
 
-permissions:
-  contents: read
-  pull-requests: write
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [commit-signature]
+    types: [completed]
+
+# Each job declares the permissions it needs.
+permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  # `pull_request` runs group per PR so a rapid push supersedes the previous check;
+  # `workflow_run` has no PR in the payload, so group per head commit instead.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Check: verify every commit on the PR is signed. No comments — see `report`.
+  # ---------------------------------------------------------------------------
   check:
     name: signed commits
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    # Skip draft PRs — only enforce when ready for review
-    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
 
     steps:
+      - name: Collect report
+        if: always()
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p commit-signature-report
+          printf '%s' "$PR_NUMBER" > commit-signature-report/pr-number
+
       - name: Check commit signatures
         uses: actions/github-script@v9
         with:
           script: |
             const { owner, repo } = context.repo
             const pr = context.payload.pull_request
-            const prNumber = pr.number
-            const author = pr.user.login
-            const baseSha = pr.base.sha
-            const headSha = pr.head.sha
+
+            // Fetch all commits on the PR (paginated)
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            })
+
+            const unsigned = commits.filter((c) => c.commit?.verification?.verified !== true)
+
+            if (unsigned.length === 0) {
+              core.info(`All ${commits.length} commit(s) are signed.`)
+              return
+            }
+
+            const shas = unsigned.map((c) => c.sha.slice(0, 7)).join(', ')
+            core.setFailed(
+              `${unsigned.length} unsigned commit(s) found (${shas}). @${pr.user.login} please sign and update the commits — the pull request comment explains how.`
+            )
+
+      # `if: always()` so the PR number is available to `report` on failure too.
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: commit-signature-report
+          path: commit-signature-report/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Report: post / update / remove the PR comment. This job has the write
+  # permissions, and never checks out or executes PR code.
+  # ---------------------------------------------------------------------------
+  report:
+    name: report
+    # A `report` run is itself a `commit-signature` run, which would trigger this
+    # workflow again; requiring `workflow_run.event == 'pull_request'` skips that.
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Download commit signature report
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: commit-signature-report
+          path: commit-signature-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Comment on the pull request
+        if: steps.download.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('node:fs')
+            const { owner, repo } = context.repo
             const marker = '<!-- commit-signature-check -->'
 
             // Commenting is best-effort: a locked thread or a restricted token
-            // must not hide the signature result reported at the end of this run.
+            // must not turn a clean result into a failed run.
             const comment = async (action, request) => {
               try {
                 await request()
@@ -47,7 +134,38 @@ jobs:
               }
             }
 
-            // Fetch all commits on the PR (paginated)
+            const read = (file) => {
+              try {
+                return fs.readFileSync(`commit-signature-report/${file}`, 'utf8').trim()
+              } catch {
+                return ''
+              }
+            }
+
+            // The artifact is produced by the PR's own workflow run, and its
+            // content is controlled by the PR author — validate before use.
+            const prNumberRaw = read('pr-number')
+            if (!/^\d+$/.test(prNumberRaw)) {
+              core.info('No usable commit signature report — nothing to do.')
+              return
+            }
+            const prNumber = Number(prNumberRaw)
+
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber })
+
+            // Confirm the referenced PR actually belongs to this run, otherwise a
+            // crafted artifact could target any issue number. A mismatch also means
+            // a newer push already superseded this run, which reports on itself.
+            if (pr.head.sha !== context.payload.workflow_run.head_sha) {
+              core.info(`#${prNumber} has moved past this run's head commit — skipping.`)
+              return
+            }
+            if (pr.draft) {
+              core.info(`#${prNumber} is a draft — skipping.`)
+              return
+            }
+
+            // Re-read the commits here rather than trusting the artifact.
             const commits = await github.paginate(github.rest.pulls.listCommits, {
               owner,
               repo,
@@ -89,6 +207,9 @@ jobs:
               }
               return
             }
+
+            const author = pr.user.login
+            const baseSha = pr.base.sha
 
             const list = unsigned
               .map(
@@ -142,7 +263,3 @@ jobs:
                 github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body })
               )
             }
-
-            core.setFailed(
-              `${unsigned.length} unsigned commit(s) found. @${author} please sign and update the commits.`
-            )
