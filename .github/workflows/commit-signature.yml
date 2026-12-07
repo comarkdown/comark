@@ -1,12 +1,21 @@
 name: commit-signature
 
+# `pull_request_target` rather than `pull_request`: on pull requests opened from
+# forks, `pull_request` runs get a read-only `GITHUB_TOKEN`, so posting the
+# "unsigned commits" comment failed with `Resource not accessible by integration`
+# (HTTP 403). This workflow never checks out or executes PR code — it only calls
+# the REST API, and every PR field is read from `context.payload.pull_request` in
+# JS, never interpolated into the YAML or a shell.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
   pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
 
 jobs:
   check:
@@ -27,6 +36,16 @@ jobs:
             const baseSha = pr.base.sha
             const headSha = pr.head.sha
             const marker = '<!-- commit-signature-check -->'
+
+            // Commenting is best-effort: a locked thread or a restricted token
+            // must not hide the signature result reported at the end of this run.
+            const comment = async (action, request) => {
+              try {
+                await request()
+              } catch (error) {
+                core.warning(`Could not ${action} the commit signature comment: ${error.message}`)
+              }
+            }
 
             // Fetch all commits on the PR (paginated)
             const commits = await github.paginate(github.rest.pulls.listCommits, {
@@ -64,11 +83,9 @@ jobs:
             if (unsigned.length === 0) {
               core.info(`All ${commits.length} commit(s) are signed.`)
               if (existing) {
-                await github.rest.issues.deleteComment({
-                  owner,
-                  repo,
-                  comment_id: existing.id,
-                })
+                await comment('delete', () =>
+                  github.rest.issues.deleteComment({ owner, repo, comment_id: existing.id })
+                )
               }
               return
             }
@@ -117,19 +134,13 @@ jobs:
             ].join('\n')
 
             if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body,
-              })
+              await comment('update', () =>
+                github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+              )
             } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: prNumber,
-                body,
-              })
+              await comment('create', () =>
+                github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body })
+              )
             }
 
             core.setFailed(
