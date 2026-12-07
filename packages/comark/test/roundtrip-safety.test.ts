@@ -184,6 +184,22 @@ describe('lists, emphasis and headings', () => {
   })
 
   it.each([
+    ['a code block', '1. ```bash\n   npm install\n   npm test\n   ```\n2. next\n'],
+    ['a code block with a blank line', '- ```js\n  a\n\n  b\n  ```\n'],
+    ['a code block followed by text', '- ~~~\n  code\n  ~~~\n  after\n'],
+    ['a multi-line blockquote', '- > a\n  > b\n'],
+    ['a table', '- | a | b |\n  | - | - |\n  | 1 | 2 |\n- next\n'],
+  ])('keeps a list item that starts with %s', async (_, md) => {
+    const { t1, t2 } = await roundTrip(md)
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it('indents a code block that opens a list item', async () => {
+    const { rendered } = await roundTrip('1. ```bash\n   npm install\n   ```\n')
+    expect(rendered).toBe('1. ```bash\n   npm install\n   ```')
+  })
+
+  it.each([
     ['- a\n\n  - b\n', '- a\n\n  - b'],
     ['- a\n\n  3. b\n', '- a\n\n  3. b'],
   ])('keeps one blank line before the nested list in %j', async (md, expected) => {
