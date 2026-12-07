@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createSSRApp, h } from 'vue'
+import { createSSRApp, defineComponent, h, Suspense } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { parseMarkdown } from 'comark'
+import binding from 'comark/plugins/binding'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
-import { If } from '../src/plugins/binding'
+import { Binding, If } from '../src/plugins/binding'
 import { nestedIfCases, nestedIfMarkdown } from '../../../test/fixtures/if'
 
 async function renderMarkdown(markdown: string, data: Record<string, unknown>): Promise<string> {
@@ -34,5 +35,16 @@ describe('@comark/vue plugins/binding — If component', () => {
 
     expect(await renderMarkdown(markdown, { age: 21 })).toContain('<section>Adult</section>')
     expect(await renderMarkdown(markdown, { age: 17 })).not.toContain('Adult')
+  })
+
+  it('wraps inline Binding value in Fragment markers for SSR hydration', async () => {
+    const tree = await parseMarkdown('---\nname: Ada\n---\n\nWelcome, {{ frontmatter.name || guest }}.', {
+      plugins: [binding()],
+    })
+    const app = createSSRApp({
+      render: () => h(Suspense, null, { default: () => h(MarkdownDocument, { value: tree, components: { Binding } }) }),
+    })
+    const html = await renderToString(app)
+    expect(html).toContain('Welcome, <!--[-->Ada<!--]-->.')
   })
 })
