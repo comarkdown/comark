@@ -180,4 +180,18 @@ Intro text.
     // The wrapper paragraph must not inherit the card's `title` attribute.
     expect(html).not.toContain('<p title=')
   })
+
+  it('strips one pair of matching quotes from default values (#674)', async () => {
+    const { Binding: HTMLBinding } = await import('../../../comark-html/src/plugins/binding')
+    const doubleQuoted = await parseWithBinding('Hello {{ data.name || "guest" }}!')
+    expect(await renderHtmlForTest(doubleQuoted, { components: { binding: HTMLBinding } })).toContain('Hello guest!')
+
+    const singleQuoted = await parseWithBinding("Hello {{ data.name || 'dear guest' }}!")
+    expect(await renderHtmlForTest(singleQuoted, { components: { binding: HTMLBinding } })).toContain(
+      'Hello dear guest!'
+    )
+
+    const mismatched = await parseWithBinding('Hello {{ data.name || "guest\' }}!')
+    expect(await renderHtmlForTest(mismatched, { components: { binding: HTMLBinding } })).toContain("&quot;guest'")
+  })
 })
