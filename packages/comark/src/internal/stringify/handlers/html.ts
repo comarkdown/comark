@@ -4,6 +4,9 @@ import { htmlAttributes } from '../html-attributes.ts'
 import { indent, toNativeAttributes } from '../../../utils/index.ts'
 
 const textBlocks = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'td', 'th'])
+// Parents that cannot hold a block in markdown: a heading ends at a blank line
+// and a table cell cannot carry padding whitespace.
+const oneLineParentTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'th', 'td'])
 const selfCloseTags = new Set(['br', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 export const inlineTags = new Set(['strong', 'em', 'del', 'code', 'a', 'br', 'span', 'img'])
 const blockTags = new Set([
@@ -56,6 +59,11 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
   }
 
   if (parent?.[0] === 'p' || inlineTags.has(String(parent?.[0])) || state.context.inline) {
+    oneLiner = true
+  }
+
+  // A lone component in a heading or table cell has no block form to fall back on.
+  if (!state.context.html && oneLineParentTags.has(String(parent?.[0]))) {
     oneLiner = true
   }
 

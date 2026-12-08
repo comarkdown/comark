@@ -38,6 +38,20 @@ describe('inline component round-trip (renderMarkdown → parseMarkdown)', () =>
   })
 })
 
+describe('paragraph with no plain-text sibling', () => {
+  it.each([
+    ['adjacent spans', '[a]{.x}[b]{.y}'],
+    ['a component next to inline formatting', '**bold**:badge[x]'],
+    ['adjacent components', ':badge[a]:badge[b]'],
+  ])('keeps %s inline in the paragraph', async (_, md) => {
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+})
+
 describe('component that is the only content of a heading or table cell', () => {
   it.each([
     ['an h1 span', '# [Draft]{.tag}\n'],
@@ -53,5 +67,19 @@ describe('component that is the only content of a heading or table cell', () => 
 
   it('writes the heading in ATX form', async () => {
     expect(await renderMarkdown(await parseMarkdown('## :badge[new]'))).toBe('## :badge[new]')
+  })
+})
+
+describe('markdown/html output of a component in a heading or table cell', () => {
+  it('keeps a heading component on one line', async () => {
+    const t = await parseMarkdown('## :badge[new]')
+    expect(await renderMarkdown(t, { format: 'markdown/html' })).toBe('## <badge>new</badge>')
+  })
+
+  it('keeps a table cell component on one line', async () => {
+    const t = await parseMarkdown('| :badge[x] | b |\n| - | - |\n| 1 | 2 |')
+    expect(await renderMarkdown(t, { format: 'markdown/html' })).toBe(
+      '| <badge>x</badge> | b   |\n| ---------------- | --- |\n| 1                | 2   |'
+    )
   })
 })

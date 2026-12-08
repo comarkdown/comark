@@ -82,12 +82,7 @@
 ```md
 # <span class="tag">Draft</span>
 
-<badge>
-
-new
-
-</badge>
----
+## <badge>new</badge>
 
 ### <icon name="a"></icon>
 ```
