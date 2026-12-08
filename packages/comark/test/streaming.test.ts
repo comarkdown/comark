@@ -386,9 +386,17 @@ describe('streaming mode', () => {
       const noDropResult = await parseNoDrop('hello *', { streaming: true })
       expect((noDropResult.nodes[0] as ElementNode).slice(2)).toEqual(['hello *'])
 
-      const parseUndefined = createMarkdownParser({ autoClose: { linkMode: 'text-only', syntax: undefined } })
-      const undefinedResult = await parseUndefined('::alert\nhi', { streaming: true })
-      expect((undefinedResult.nodes[0] as ElementNode)[0]).toBe('alert')
+      // `undefined` entries must not overwrite the flags derived from streaming and plugins.
+      const parseUndefined = createMarkdownParser({
+        autoClose: { linkMode: 'text-only', dropTrailingOpeners: undefined },
+      })
+      const undefinedResult = await parseUndefined('hello *', { streaming: true })
+      expect((undefinedResult.nodes[0] as ElementNode).slice(2)).toEqual(['hello'])
+
+      const parseFrontmatter = createMarkdownParser({ autoClose: { frontmatter: undefined } })
+      const frontmatterResult = await parseFrontmatter('---\ntitle: Hello', { streaming: true })
+      expect(frontmatterResult.frontmatter).toEqual({ title: 'Hello' })
+      expect(frontmatterResult.nodes).toEqual([])
     })
   })
 

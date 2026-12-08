@@ -407,7 +407,7 @@ export type ComarkPlugin<TMeta = {}, TFrontmatter = {}> = {
   markdownItPost?: (state: ComarkParseTokensState) => void
   pre?: (state: ComarkParsePreState) => Promise<void> | void
   post?: (state: ComarkParsePostState<Writable<TMeta>, Writable<TFrontmatter>>) => Promise<void> | void
-  /** Auto-close flags for syntax this plugin adds, applied when `autoClose` is `true`. */
+  /** Auto-close flags for syntax this plugin adds, applied when `autoClose` is `true` or an {@link AutoCloseOptions} object, whose explicit fields override them. */
   autoClose?: Pick<AutoCloseOptions, 'bracketMath'>
   /** Phantom marker for type inference only. Never set at runtime. */
   __meta?: TMeta
