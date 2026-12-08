@@ -16,6 +16,7 @@ import { parseBlockParams } from '../internal/parse/syntax/block-params.ts'
 import { parseYaml } from '../utils/yaml.ts'
 import { tokenizeDedented } from '../internal/parse/indent.ts'
 import { pushListItems } from '../internal/list-item.ts'
+import { isInlineComponentBoundary } from '../internal/component-boundary.ts'
 
 /**
  * A component name must start with a letter or `$`, followed by word chars,
@@ -453,15 +454,12 @@ const markdownItComarkBlock: PluginSimple = (md) => {
   )
 }
 
-const ALLOWED_PREV_CHARS = new Set([' ', '\t', '\n', '*', '_', '[', ']', '}', ')', '>'])
-
 const markdownItInlineComponent: PluginSimple = (md) => {
   md.inline.ruler.after('entity', 'comark_inline_component', (state, silent) => {
     const start = state.pos
     if (state.src[start] !== ':') return false
 
-    const prevChar = state.src[start - 1]
-    if (start > 0 && !ALLOWED_PREV_CHARS.has(prevChar)) return false
+    if (!isInlineComponentBoundary(state.src[start - 1])) return false
 
     let index = start + 1
     let nameEnd = -1
