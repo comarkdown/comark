@@ -123,7 +123,13 @@ const markdownItInlineBinding: PluginWithOptions<MdcInlineBindingOptions> = (md,
 
     const separator = inner.indexOf('||')
     const value = separator === -1 ? inner : inner.slice(0, separator).trim()
-    const defaultValue = separator === -1 ? '' : inner.slice(separator + 2).trim()
+    const rawDefault = separator === -1 ? '' : inner.slice(separator + 2).trim()
+    const defaultValue =
+      rawDefault.length >= 2 &&
+      ((rawDefault.startsWith('"') && rawDefault.endsWith('"')) ||
+        (rawDefault.startsWith("'") && rawDefault.endsWith("'")))
+        ? rawDefault.slice(1, -1)
+        : rawDefault
 
     if (!value) return false
 
