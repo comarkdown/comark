@@ -214,7 +214,7 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
 // (link/image), plus the Comark markers `:` (inline component) and `{`
 // (attribute block). `\` is included so a literal backslash is preserved
 // instead of merging with a following escape.
-const inlineSyntax = /[\\`*_<&~[\]{:]/g
+const inlineSyntax = /[\\`*_<&~[\]{]|:(?=[a-zA-Z$])/g
 
 // Characters after which a `:` can start an inline component (`:name`).
 // Mirrors ALLOWED_PREV_CHARS in the components plugin.
@@ -367,8 +367,7 @@ function escapeInline(text: string): string {
     if (char === ':') {
       const prev = source[offset - 1]
       const prevAllowed = prev === undefined || COLON_PREV_CHARS.has(prev)
-      const next = source[offset + 1]
-      if (prevAllowed && next !== undefined && /[a-zA-Z$]/.test(next)) {
+      if (prevAllowed) {
         return `\\${char}`
       }
       return char
