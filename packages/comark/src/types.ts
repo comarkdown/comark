@@ -574,13 +574,16 @@ export interface ParserOptions<
 > extends Omit<ParserCoreOptions<TPlugins>, 'autoClose'> {
   /**
    * Whether to automatically close unclosed markdown and Comark components,
-   * or a custom function that rewrites incomplete markdown before tokenization.
+   * an {@link AutoCloseOptions} object whose fields override the flags derived
+   * from the registered plugins, or a custom function that rewrites incomplete
+   * markdown before tokenization.
    * `true` (the default) runs the built-in auto-closer. `false` skips it.
+   * An options object acts like `true` with its fields taking precedence.
    * A function is forwarded to the core parser as-is; its second argument is
    * `true` when the parse was called with `{ streaming: true }`.
    * @default true
    */
-  autoClose?: boolean | AutoCloseFunction
+  autoClose?: boolean | AutoCloseFunction | AutoCloseOptions
 
   /**
    * @deprecated Use `registerDefaultPlugins: false` and register plugins explicitly
