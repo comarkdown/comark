@@ -44,7 +44,7 @@ interface MarkdownDocument {
 ```typescript
 interface ParserOptions {
   autoUnwrap?: boolean      // Remove single-paragraph <p> wrappers (default: true)
-  autoClose?: boolean       // Auto-close unfinished syntax (default: true)
+  autoClose?: boolean | AutoCloseFunction | AutoCloseOptions // Auto-close unfinished syntax (default: true)
   plugins?: ComarkPlugin[]  // Enable plugins (for example, shiki, emoji, toc)
   registerDefaultPlugins?: boolean // Register the default plugins and security() (default: true)
 }

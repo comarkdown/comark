@@ -357,6 +357,47 @@ describe('streaming mode', () => {
       expect(inputs[0]).not.toContain('Stable paragraph')
       expect(inputs[0].trim()).toBe('Partial tail')
     })
+
+    it('accepts an AutoCloseOptions object that overrides derived flags', async () => {
+      const parse = createMarkdownParser({ autoClose: { linkMode: 'text-only' } })
+
+      const result = await parse('See **bold** and [docs](https://example.com/pa', { streaming: true })
+      const p = result.nodes[0] as ElementNode
+
+      expect(p[0]).toBe('p')
+      expect(p.slice(2)).toEqual(['See ', ['strong', {}, 'bold'], ' and docs'])
+    })
+
+    it('preserves plugin-derived and streaming flags when given AutoCloseOptions', async () => {
+      const parse = createMarkdownParser({ autoClose: { linkMode: 'text-only' } })
+
+      const result = await parse('::alert\nhi\n\nhello *', { streaming: true })
+      const alert = result.nodes[0] as ElementNode
+
+      expect(alert[0]).toBe('alert')
+      expect(alert.slice(2)).toEqual([
+        ['p', {}, 'hi'],
+        ['p', {}, 'hello'],
+      ])
+    })
+
+    it('allows AutoCloseOptions to override derived flags explicitly and ignores undefined values', async () => {
+      const parseNoDrop = createMarkdownParser({ autoClose: { dropTrailingOpeners: false } })
+      const noDropResult = await parseNoDrop('hello *', { streaming: true })
+      expect((noDropResult.nodes[0] as ElementNode).slice(2)).toEqual(['hello *'])
+
+      // `undefined` entries must not overwrite the flags derived from streaming and plugins.
+      const parseUndefined = createMarkdownParser({
+        autoClose: { linkMode: 'text-only', dropTrailingOpeners: undefined },
+      })
+      const undefinedResult = await parseUndefined('hello *', { streaming: true })
+      expect((undefinedResult.nodes[0] as ElementNode).slice(2)).toEqual(['hello'])
+
+      const parseFrontmatter = createMarkdownParser({ autoClose: { frontmatter: undefined } })
+      const frontmatterResult = await parseFrontmatter('---\ntitle: Hello', { streaming: true })
+      expect(frontmatterResult.frontmatter).toEqual({ title: 'Hello' })
+      expect(frontmatterResult.nodes).toEqual([])
+    })
   })
 
   describe('streaming with autoUnwrap interaction', () => {

@@ -1,4 +1,5 @@
 import type {
+  AutoCloseFunction,
   ComarkParseFn,
   ComarkPlugin,
   MergePluginFrontmatter,
@@ -34,9 +35,9 @@ let warnedLinkifyOption = false
 /**
  * Resolve public parser options into core options.
  *
- * Registers the built-in plugins, with `security` last, and turns `autoClose: true` into a function the
- * core parser can call. Custom auto-close functions and `autoClose: false` pass
- * through unchanged.
+ * Registers the built-in plugins, with `security` last, and turns `autoClose: true`
+ * (or an `AutoCloseOptions` object) into a function the core parser can call.
+ * Custom auto-close functions and `autoClose: false` pass through unchanged.
  */
 function resolveParserOptions<const TPlugins extends readonly ComarkPlugin<any, any>[] = []>(
   options: ParserOptions<TPlugins>
@@ -66,22 +67,31 @@ function resolveParserOptions<const TPlugins extends readonly ComarkPlugin<any, 
   const hasPlugin = (name: string) => plugins.some((plugin) => plugin.name === name)
   const pluginAutoClose = Object.assign({}, ...plugins.map((p) => p.autoClose))
 
+  let resolvedAutoClose: AutoCloseFunction | undefined
+  if (autoClose === true || (typeof autoClose === 'object' && autoClose !== null)) {
+    const overrides =
+      typeof autoClose === 'object'
+        ? Object.fromEntries(Object.entries(autoClose).filter(([, value]) => value !== undefined))
+        : undefined
+    resolvedAutoClose = (markdown, streaming) =>
+      autoCloseMarkdown(markdown, {
+        ...pluginAutoClose,
+        frontmatter: hasPlugin('frontmatter') && streaming,
+        syntax: hasPlugin('components'),
+        attributes: hasPlugin('components') || hasPlugin('attributes'),
+        math: hasPlugin('math'), // enables blockMath + inlineMath
+        dropTrailingOpeners: streaming === true,
+        ...overrides,
+      })
+  } else if (typeof autoClose === 'function') {
+    resolvedAutoClose = autoClose
+  }
+
   return {
     ...rest,
     plugins,
     tracer,
-    autoClose:
-      autoClose === true
-        ? (markdown, streaming) =>
-            autoCloseMarkdown(markdown, {
-              ...pluginAutoClose,
-              frontmatter: hasPlugin('frontmatter') && streaming,
-              syntax: hasPlugin('components'),
-              attributes: hasPlugin('components') || hasPlugin('attributes'),
-              math: hasPlugin('math'), // enables blockMath + inlineMath
-              dropTrailingOpeners: streaming === true,
-            })
-        : autoClose || undefined,
+    autoClose: resolvedAutoClose,
   }
 }
 
