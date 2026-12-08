@@ -5,38 +5,35 @@ name: commit-signature
 # a read-only `GITHUB_TOKEN` for PRs opened from forks, so it cannot comment.
 # Split it in two, like `ci.yml` → `bundle-snapshot.yml`:
 #
-#   1. `check` verifies signatures and reports the status. Read-only.
-#   2. `report` runs from the default branch via `workflow_run`, where the token
-#      can write — including on PRs from forks — and posts, updates or deletes the
-#      explanatory comment.
+#   1. `check` (this file) verifies signatures and reports the status. Read-only.
+#   2. `report` (`.github/workflows/commit-signature-comment.yml`) runs from the
+#      default branch via `workflow_run`, where the token can write — including on
+#      PRs from forks — and posts, updates or deletes the explanatory comment.
 #
 # `workflow_run.pull_requests` is empty for PRs from forks, so the PR number is
-# handed over in an artifact instead. Neither job checks out or executes PR code:
-# `report` only calls the REST API.
+# handed over in an artifact instead. Neither workflow checks out or executes PR
+# code: `report` only calls the REST API.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  workflow_run:
-    workflows: [commit-signature]
-    types: [completed]
 
 # Each job declares the permissions it needs.
 permissions: {}
 
 concurrency:
-  # `pull_request` runs group per PR so a rapid push supersedes the previous check;
-  # `workflow_run` has no PR in the payload, so group per head commit instead.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
+  # Group per PR so a rapid push supersedes the previous check.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Check: verify every commit on the PR is signed. No comments — see `report`.
+  # Check: verify every commit on the PR is signed. No comments — see
+  # `commit-signature-comment.yml`.
   # ---------------------------------------------------------------------------
   check:
     name: signed commits
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,7 +41,9 @@ jobs:
 
     steps:
       - name: Collect report
-        if: always()
+        # `!cancelled()` rather than `always()` so a run superseded by a rapid
+        # push does not upload a report and trigger a redundant comment run.
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -79,187 +78,12 @@ jobs:
               `${unsigned.length} unsigned commit(s) found (${shas}). @${pr.user.login} please sign and update the commits — the pull request comment explains how.`
             )
 
-      # `if: always()` so the PR number is available to `report` on failure too.
+      # `!cancelled()` so the PR number is available to the companion report
+      # workflow on failure too, but not when a newer push cancelled this run.
       - name: Upload report
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: commit-signature-report
           path: commit-signature-report/
           retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # Report: post / update / remove the PR comment. This job has the write
-  # permissions, and never checks out or executes PR code.
-  # ---------------------------------------------------------------------------
-  report:
-    name: report
-    # A `report` run is itself a `commit-signature` run, which would trigger this
-    # workflow again; requiring `workflow_run.event == 'pull_request'` skips that.
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-      issues: write
-      pull-requests: write
-
-    steps:
-      - name: Download commit signature report
-        id: download
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: commit-signature-report
-          path: commit-signature-report
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Comment on the pull request
-        if: steps.download.outcome == 'success'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const fs = require('node:fs')
-            const { owner, repo } = context.repo
-            const marker = '<!-- commit-signature-check -->'
-
-            // Commenting is best-effort: a locked thread or a restricted token
-            // must not turn a clean result into a failed run.
-            const comment = async (action, request) => {
-              try {
-                await request()
-              } catch (error) {
-                core.warning(`Could not ${action} the commit signature comment: ${error.message}`)
-              }
-            }
-
-            const read = (file) => {
-              try {
-                return fs.readFileSync(`commit-signature-report/${file}`, 'utf8').trim()
-              } catch {
-                return ''
-              }
-            }
-
-            // The artifact is produced by the PR's own workflow run, and its
-            // content is controlled by the PR author — validate before use.
-            const prNumberRaw = read('pr-number')
-            if (!/^\d+$/.test(prNumberRaw)) {
-              core.info('No usable commit signature report — nothing to do.')
-              return
-            }
-            const prNumber = Number(prNumberRaw)
-
-            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber })
-
-            // Confirm the referenced PR actually belongs to this run, otherwise a
-            // crafted artifact could target any issue number. A mismatch also means
-            // a newer push already superseded this run, which reports on itself.
-            if (pr.head.sha !== context.payload.workflow_run.head_sha) {
-              core.info(`#${prNumber} has moved past this run's head commit — skipping.`)
-              return
-            }
-            if (pr.draft) {
-              core.info(`#${prNumber} is a draft — skipping.`)
-              return
-            }
-
-            // Re-read the commits here rather than trusting the artifact.
-            const commits = await github.paginate(github.rest.pulls.listCommits, {
-              owner,
-              repo,
-              pull_number: prNumber,
-              per_page: 100,
-            })
-
-            const unsigned = []
-            for (const commit of commits) {
-              const verified = commit.commit?.verification?.verified === true
-              if (!verified) {
-                unsigned.push({
-                  sha: commit.sha,
-                  short: commit.sha.slice(0, 7),
-                  message: (commit.commit?.message || '').split('\n')[0],
-                  author: commit.author?.login || commit.commit?.author?.name || 'unknown',
-                  reason: commit.commit?.verification?.reason || 'unsigned',
-                })
-              }
-            }
-
-            // Find an existing bot comment so we can update or remove it
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner,
-              repo,
-              issue_number: prNumber,
-              per_page: 100,
-            })
-            const existing = comments.find(
-              (c) => c.user?.type === 'Bot' && c.body?.includes(marker)
-            )
-
-            if (unsigned.length === 0) {
-              core.info(`All ${commits.length} commit(s) are signed.`)
-              if (existing) {
-                await comment('delete', () =>
-                  github.rest.issues.deleteComment({ owner, repo, comment_id: existing.id })
-                )
-              }
-              return
-            }
-
-            const author = pr.user.login
-            const baseSha = pr.base.sha
-
-            const list = unsigned
-              .map(
-                (c) =>
-                  `- \`${c.short}\` — ${c.message} _(by @${c.author}, reason: \`${c.reason}\`)`
-              )
-              .join('\n')
-
-            const body = [
-              marker,
-              '## ✍️ Unsigned commit(s) detected',
-              '',
-              `@${author} one or more commits on this PR are **not signed**. Please sign them and update the PR.`,
-              '',
-              '### Unsigned commits',
-              '',
-              list,
-              '',
-              '### How to fix',
-              '',
-              'Sign your commits with GPG or SSH, then force-push the updated history:',
-              '',
-              '```bash',
-              '# Configure signing once (GPG example)',
-              'git config --global commit.gpgsign true',
-              '# or SSH: git config --global gpg.format ssh && git config --global user.signingkey ~/.ssh/id_ed25519.pub',
-              '',
-              '# Re-sign all commits on this branch (from the merge base)',
-              `git rebase --exec 'git commit --amend --no-edit -S' ${baseSha}`,
-              '',
-              '# Push the rewritten history',
-              'git push --force-with-lease',
-              '```',
-              '',
-              'If you only need to re-sign the tip commit:',
-              '',
-              '```bash',
-              'git commit --amend --no-edit -S',
-              'git push --force-with-lease',
-              '```',
-              '',
-              'See GitHub\'s guide: [About commit signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).',
-            ].join('\n')
-
-            if (existing) {
-              await comment('update', () =>
-                github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
-              )
-            } else {
-              await comment('create', () =>
-                github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body })
-              )
-            }
