@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { renderMarkdown } from '../src/render'
+import emoji from '../src/plugins/emoji'
 import type { MarkdownDocument } from '../src'
 
 /**
@@ -38,10 +39,91 @@ describe('inline component round-trip (renderMarkdown → parseMarkdown)', () =>
   })
 })
 
+describe('inline component boundaries', () => {
+  it.each(['"', "'", '»', '（', '\v', '\f', '\u00A0', '\uFEFF'])(
+    'recognizes a bare component after %j',
+    async (boundary) => {
+      const prefix = `See${boundary}`
+      const document = await parseMarkdown(`${prefix}:badge here.`)
+      expect(document.nodes).toEqual([['p', {}, prefix, ['badge', {}], ' here.']])
+    }
+  )
+
+  it('round-trips props and nested inline content after punctuation', async () => {
+    const markdown = 'See (:Reference{text="More information"}) and **“:badge[New]{color="blue"}”**.'
+    const document = await parseMarkdown(markdown)
+    expect(document.nodes).toEqual([
+      [
+        'p',
+        {},
+        'See (',
+        ['Reference', { text: 'More information' }],
+        ') and ',
+        ['strong', {}, '“', ['badge', { color: 'blue' }, 'New'], '”'],
+        '.',
+      ],
+    ])
+    const rendered = await renderMarkdown(document)
+    expect(rendered).toBe(markdown)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(document.nodes)
+  })
+
+  it('preserves literal colons in URLs, link destinations, and code', async () => {
+    const url = 'https://example.com/path/(:id)'
+    const document = await parseMarkdown(`See ${url}, <${url}>, [route](${url}), and \`(:id)\`.`)
+    expect(document.nodes).toEqual([
+      [
+        'p',
+        {},
+        'See ',
+        ['a', { href: url }, url],
+        ', ',
+        ['a', { href: url }, url],
+        ', ',
+        ['a', { href: url }, 'route'],
+        ', and ',
+        ['code', {}, '(:id)'],
+        '.',
+      ],
+    ])
+    expect((await parseMarkdown(await renderMarkdown(document))).nodes).toEqual(document.nodes)
+  })
+
+  it('preserves component-like text inside HTML and Comark attributes', async () => {
+    const markdown = 'See <span title="(:badge)">text</span> and (:Reference{text="(:badge)"}).'
+    const document = await parseMarkdown(markdown)
+    expect(document.nodes).toEqual([
+      [
+        'p',
+        {},
+        'See ',
+        ['span', { $: { html: 1, block: 0 }, title: '(:badge)' }, 'text'],
+        ' and (',
+        ['Reference', { text: '(:badge)' }],
+        ').',
+      ],
+    ])
+    expect(await renderMarkdown(document)).toBe(markdown)
+  })
+
+  it('keeps a colon after an ASCII opening brace literal', async () => {
+    const markdown = 'See x{:badge'
+    const document = await parseMarkdown(markdown, { autoClose: false })
+    expect(document.nodes).toEqual([['p', {}, markdown]])
+  })
+
+  it('lets the emoji plugin handle shortcodes after punctuation', async () => {
+    const document = await parseMarkdown('See (:smile:).', { plugins: [emoji()] })
+    expect(document.nodes).toEqual([['p', {}, 'See (😄).']])
+  })
+})
+
 describe('paragraph with no plain-text sibling', () => {
   it.each([
     ['adjacent spans', '[a]{.x}[b]{.y}'],
     ['a component next to inline formatting', '**bold**:badge[x]'],
+    ['a component after a link', '[link](/guide):badge[x]'],
+    ['a component after inline HTML', '<i>html</i>:badge[x]'],
     ['adjacent components', ':badge[a]:badge[b]'],
   ])('keeps %s inline in the paragraph', async (_, md) => {
     const t1 = await parseMarkdown(md)
