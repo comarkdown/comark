@@ -213,9 +213,10 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
 // `\` (escape), `` ` `` (code span), `*`/`_` (emphasis), `<` (raw HTML /
 // autolink), `&` (character reference), `~` (strikethrough), `[`/`]`
 // (link/image), plus the Comark markers `:` (inline component) and `{`
-// (attribute block). `\` is included so a literal backslash is preserved
-// instead of merging with a following escape.
-const inlineSyntax = /[\\`*_<&~[\]{:]/g
+// (attribute block). The colon lookahead requires a following ASCII letter or `$`.
+// `\` is included so a literal backslash is preserved instead of merging
+// with a following escape.
+const inlineSyntax = /[\\`*_<&~[\]{]|:(?=[a-zA-Z$])/g
 
 // Elements whose content the HTML tokenizer reads as text: only the matching
 // end tag can end it, so nothing else inside is markup. `textarea` (RCDATA)
@@ -359,12 +360,8 @@ function escapeInline(text: string): string {
     if (char === '&' && !/^&#?[a-zA-Z0-9]+;/.test(source.slice(offset))) {
       return char
     }
-    // `:` only starts an inline component in allowed positions, followed by a
-    // component-name character (`:name`, `:name[...]`, `:name{...}`).
     if (char === ':') {
-      const prevAllowed = isInlineComponentBoundary(source[offset - 1])
-      const next = source[offset + 1]
-      if (prevAllowed && next !== undefined && /[a-zA-Z$]/.test(next)) {
+      if (isInlineComponentBoundary(source[offset - 1])) {
         return `\\${char}`
       }
       return char
