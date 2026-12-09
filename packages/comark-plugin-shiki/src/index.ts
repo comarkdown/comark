@@ -1,6 +1,6 @@
 import type { MarkdownDocument } from 'comark'
 import type { ShikiPrimitive } from 'shiki'
-import type { ShikiLanguageLoader, ShikiOptions, ShikiPlugin, ShikiThemeLoader } from './internal/shiki.ts'
+import type { ShikiLanguageLoader, ShikiOptions, ShikiThemeLoader } from './internal/shiki.ts'
 import {
   createShikiPlugin,
   getHighlighter as getCoreHighlighter,
@@ -12,7 +12,6 @@ export type {
   ShikiCoreOptions,
   ShikiLanguageLoader,
   ShikiOptions,
-  ShikiPlugin,
   ShikiThemeInput,
   ShikiThemeLoader,
 } from './internal/shiki.ts'
@@ -44,6 +43,4 @@ export function highlightCodeBlocks(tree: MarkdownDocument, options: ShikiOption
   return highlightCoreCodeBlocks(tree, options, defaultThemeLoaders, defaultLanguageLoaders)
 }
 
-const shiki: (options?: ShikiOptions) => ShikiPlugin = createShikiPlugin(defaultThemeLoaders, defaultLanguageLoaders)
-
-export default shiki
+export default createShikiPlugin(defaultThemeLoaders, defaultLanguageLoaders)

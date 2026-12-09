@@ -1,5 +1,5 @@
 import type { LanguageRegistration, ShikiTransformer, ShikiPrimitive, ThemeRegistration, ThemedToken } from 'shiki'
-import type { ComarkPlugin, ElementNode, Node, MarkdownDocument, ElementNodeAttributes } from 'comark'
+import type { ElementNode, Node, MarkdownDocument, ElementNodeAttributes } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { createShikiPrimitive } from 'shiki'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
@@ -149,8 +149,6 @@ export interface CodeBlockAttributes {
 
 export type ShikiThemeLoader = () => Promise<ThemeRegistration>
 export type ShikiLanguageLoader = () => Promise<LanguageRegistration | LanguageRegistration[]>
-
-export type ShikiPlugin = ComarkPlugin & { getHighlighter: () => Promise<ShikiPrimitive> }
 
 const DEFAULT_LIGHT_THEME = 'material-theme-lighter'
 const DEFAULT_DARK_THEME = 'material-theme-palenight'
@@ -759,24 +757,20 @@ export function resetHighlighter(): void {
 export function createShikiPlugin<TOptions extends ShikiOptions = ShikiOptions>(
   defaultThemeLoaders: ShikiThemeLoader[] = [],
   defaultLanguageLoaders: ShikiLanguageLoader[] = []
-): (options?: TOptions) => ShikiPlugin {
-  const create = defineComarkPlugin<TOptions>((options) => {
+) {
+  return defineComarkPlugin<TOptions>((options) => {
     const tokensCache: TokensCache = new WeakMap()
-    const resolved = (options || {}) as ShikiOptions
     return {
       name: 'shiki',
       async post(state) {
         state.tree = await highlightCodeBlocks(
           state.tree,
-          resolved,
+          (options || {}) as ShikiOptions,
           defaultThemeLoaders,
           defaultLanguageLoaders,
           tokensCache
         )
       },
-      getHighlighter: () => getHighlighter(resolved, defaultThemeLoaders, defaultLanguageLoaders),
     }
   })
-
-  return create as (options?: TOptions) => ShikiPlugin
 }

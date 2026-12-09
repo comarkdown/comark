@@ -283,42 +283,19 @@ Set `preStyles: true` to add inline background and foreground colors to `<pre>` 
 
 ```typescript
 import shiki from '@comark/plugin-shiki'
-// shiki(options?: ShikiOptions): ShikiPlugin
+// shiki(options?: ShikiOptions): ComarkPlugin
 ```
 
-Returns a `ShikiPlugin` with bundled Material themes and the default language set. Options are optional.
+Returns a `ComarkPlugin` with bundled Material themes and the default language set. Options are optional.
 
 ### `shiki(options)` (core entry)
 
 ```typescript
 import shiki from '@comark/plugin-shiki/core'
-// shiki(options: ShikiCoreOptions): ShikiPlugin
+// shiki(options: ShikiCoreOptions): ComarkPlugin
 ```
 
-Returns a `ShikiPlugin` with **no** bundled themes or languages. `themes` and `languages` are required unless you pass an existing `highlighter`. Import them from `@shikijs/themes` and `@shikijs/langs`.
-
-### `plugin.getHighlighter()`
-
-Every plugin returned by either entry exposes the highlighter it highlights with:
-
-```typescript
-const plugin = shiki()
-const highlighter = await plugin.getHighlighter()
-```
-
-The result is a `ShikiPrimitive`, so the `shiki/core` helpers work with it directly:
-
-```typescript
-import { codeToHtml, codeToTokens } from 'shiki/core'
-
-const html = codeToHtml(highlighter, 'const answer = 42', { lang: 'typescript', theme: 'material-theme-lighter' })
-const { tokens } = codeToTokens(highlighter, 'const answer = 42', {
-  lang: 'typescript',
-  theme: 'material-theme-lighter'
-})
-```
-
-When the plugin was created with `highlighter`, this returns that instance. Otherwise it returns the shared instance with the plugin's configured themes and languages loaded.
+Returns a `ComarkPlugin` with **no** bundled themes or languages. `themes` and `languages` are required unless you pass an existing `highlighter`. Import them from `@shikijs/themes` and `@shikijs/langs`.
 
 ### `getHighlighter(options?)`
 
@@ -339,6 +316,18 @@ import githubLight from '@shikijs/themes/github-light'
 
 const highlighter = await getHighlighter({ languages: [javascript], themes: { light: githubLight } })
 const again = await getHighlighter()
+```
+
+The result is a `ShikiPrimitive`, so the `shiki/core` helpers work with it directly:
+
+```typescript
+import { codeToHtml, codeToTokens } from 'shiki/core'
+
+const html = codeToHtml(highlighter, 'const answer = 42', { lang: 'typescript', theme: 'material-theme-lighter' })
+const { tokens } = codeToTokens(highlighter, 'const answer = 42', {
+  lang: 'typescript',
+  theme: 'material-theme-lighter'
+})
 ```
 
 ### `highlightCodeBlocks(document, options?)`

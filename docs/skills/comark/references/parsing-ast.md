@@ -190,7 +190,7 @@ interface ShikiCoreOptions {
 }
 ```
 
-A highlighter passed to `highlighter` is never mixed with the shared one: the plugin loads no default themes, default languages, or Comark grammar into it, and only the `themes` registrations and `languages` it does not have yet. `plugin.getHighlighter()` returns either that instance or the shared one as a `ShikiPrimitive`, ready for `codeToHtml(hl, ...)` and `codeToTokens(hl, ...)` from `shiki/core`.
+A highlighter passed to `highlighter` is never mixed with the shared one: the plugin loads no default themes, default languages, or Comark grammar into it, and only the `themes` registrations and `languages` it does not have yet. The exported `getHighlighter()` returns the shared highlighter as a `ShikiPrimitive`, ready for `codeToHtml(hl, ...)` and `codeToTokens(hl, ...)` from `shiki/core`.
 
 ### Dual theme support
 

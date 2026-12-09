@@ -9,9 +9,8 @@ import typescript from 'shiki/dist/langs/typescript.mjs'
 import githubDark from 'shiki/dist/themes/github-dark.mjs'
 import githubLight from 'shiki/dist/themes/github-light.mjs'
 import { parseMarkdown } from 'comark'
-import type { ElementNode } from 'comark'
+import type { ComarkPlugin, ElementNode } from 'comark'
 import shiki, { getHighlighter, resetHighlighter } from '../src/index.ts'
-import type { ShikiPlugin } from '../src/index.ts'
 import shikiCore, { getHighlighter as getCoreHighlighter } from '../src/core.ts'
 
 afterEach(resetHighlighter)
@@ -29,15 +28,14 @@ function primitive(
   return createShikiPrimitive({ themes, langs, engine: engine() })
 }
 
-async function highlight(source: string, plugin: ShikiPlugin): Promise<ElementNode> {
+async function highlight(source: string, plugin: ComarkPlugin): Promise<ElementNode> {
   const document = await parseMarkdown(source, { plugins: [plugin] })
   return document.nodes[0] as ElementNode
 }
 
-describe('plugin.getHighlighter()', () => {
+describe('getHighlighter()', () => {
   it('returns the shared highlighter with the standard entry themes and languages loaded', async () => {
-    const plugin = shiki({ themes: { light: githubLight }, languages: [rust] })
-    const hl = await plugin.getHighlighter()
+    const hl = await getHighlighter({ themes: { light: githubLight }, languages: [rust] })
 
     expect(hl).toBe(await getHighlighter())
     expect(hl.getLoadedThemes()).toEqual(expect.arrayContaining(['github-light', 'material-theme-lighter']))
@@ -52,7 +50,7 @@ describe('plugin.getHighlighter()', () => {
     const plugin = shikiCore({ languages: [javascript], themes: { light: githubLight, dark: githubDark } })
     await highlight(fence, plugin)
 
-    const hl = await plugin.getHighlighter()
+    const hl = await getCoreHighlighter()
     expect(hl).toBe(await getCoreHighlighter())
     expect(hl.getLoadedThemes()).toEqual(expect.arrayContaining(['github-light', 'github-dark']))
     expect(hl.getLoadedLanguages()).toContain('javascript')
@@ -82,7 +80,6 @@ describe('custom highlighter', () => {
     expect(pre[1].class).toContain('github-dark')
     expect(pre[1].style).toBeUndefined()
     expect((pre[2] as ElementNode)[2]).not.toBe('const answer = 42')
-    expect(await plugin.getHighlighter()).toBe(hl)
   })
 
   it('highlights inline code with a custom highlighter', async () => {
@@ -119,7 +116,6 @@ describe('custom highlighter', () => {
     const plugin = shiki({ highlighter: hl })
 
     expect((await highlight(fence, plugin))[1].class).toContain('github-light')
-    expect(await plugin.getHighlighter()).toBe(hl)
   })
 
   it('accepts a promise of a highlighter', async () => {
@@ -127,7 +123,6 @@ describe('custom highlighter', () => {
     const plugin = shiki({ highlighter: Promise.resolve(hl) })
 
     expect((await highlight(fence, plugin))[1].class).toContain('github-light')
-    expect(await plugin.getHighlighter()).toBe(hl)
   })
 
   it('accepts a highlighter on the core entry without themes or languages', async () => {
@@ -136,7 +131,6 @@ describe('custom highlighter', () => {
     const pre = await highlight(fence, plugin)
 
     expect(pre[1].class).toContain('github-light')
-    expect(await plugin.getHighlighter()).toBe(hl)
   })
 
   it('uses theme names with a dark class suffix and pre styles', async () => {
