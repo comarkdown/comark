@@ -54,6 +54,10 @@ describe('text node escaping', () => {
       '1.2 version',
       'C# and F#',
       'a heading # mid line',
+      'v-bind:prop, foo/:bar, foo=:bar, foo::bar',
+      '例:bar, ٤:bar, 😀:bar',
+      'See (:8100).',
+      'x）:bar, x\u0085:bar',
     ]
 
     for (const text of clean) {
@@ -81,17 +85,21 @@ describe('text node escaping', () => {
     expect(md).not.toContain('\\*')
   })
 
-  it('escapes literal text before colon-prefixed component names to prevent reparsing as an inline component', async () => {
-    const text = 'word]:name'
-    const { node } = await roundTrip(text)
-    expect(node).toEqual(['p', {}, text])
-  })
+  it.each(['word]:name', 'See (:hover).', 'See “:badge[New]{color="blue"}”.', 'See\u00A0:badge.'])(
+    'escapes a literal component-like colon in %j',
+    async (text) => {
+      const { md, node } = await roundTrip(text)
+      expect(md).toContain('\\:')
+      expect(node).toEqual(['p', {}, text])
+    }
+  )
 
-  it('escapes literal text before colon-prefixed component names to prevent reparsing as an inline component', async () => {
-    const text = 'word]:name'
-    const { md, node } = await roundTrip(text)
-    expect(md).toContain('\\:name')
-    expect(node).toEqual(['p', {}, text])
+  it.each(['\\:', '&#58;'])('preserves a literal colon written as %s right after an element', async (colon) => {
+    const document = await parseMarkdown(`See **bold**${colon}hover.`)
+    expect(document.nodes).toEqual([['p', {}, 'See ', ['strong', {}, 'bold'], ':hover.']])
+    const md = await renderMarkdown(document)
+    expect(md).toBe('See **bold**\\:hover.')
+    expect((await parseMarkdown(md)).nodes).toEqual(document.nodes)
   })
 })
 
