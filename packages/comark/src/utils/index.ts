@@ -125,8 +125,10 @@ export function visit(
   visitor: (node: Node) => VisitResult,
   options?: VisitOptions
 ) {
+  const nodes = document.nodes
   // Same walk as `walkGenerator`, without resuming a generator for every node.
   // Returns whether the node at `parent[index]` was removed.
+  const isArray = Array.isArray
   const walk = (parent: Node[], index: number, depth: number): boolean => {
     if (depth >= TREE_WALK_MAX_DEPTH) {
       parent.splice(index, 1)
@@ -146,18 +148,20 @@ export function visit(
       }
     }
 
-    if (Array.isArray(node) && node.length > 2) {
+    if (isArray(node) && node.length > 2) {
+      const children = node as Node[]
       let i = 2
-      while (i < node.length) {
-        if (!walk(node as Node[], i, depth + 1)) i += 1
+      // Re-read the length each step: a nested removal can shrink the array.
+      while (i < children.length) {
+        if (!walk(children, i, depth + 1)) i += 1
       }
     }
     return false
   }
 
   let i = options?.skip ?? 0
-  while (i < document.nodes.length) {
-    if (!walk(document.nodes, i, 0)) i += 1
+  while (i < nodes.length) {
+    if (!walk(nodes, i, 0)) i += 1
   }
 }
 

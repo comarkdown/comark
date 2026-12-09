@@ -1,6 +1,7 @@
 import type { NodeRenderData, State, Context, RendererOptions, FlowOptions } from 'comark/render'
 import type { ElementNode, Node, MarkdownDocument, ConditionalNodeHandler, CreateContext, NodeHandler } from 'comark'
 import { escapeHtml, pascalCase } from '../../utils/index.ts'
+import { isInlineComponentBoundary } from '../component-boundary.ts'
 import { resolveAttributes } from './html-attributes.ts'
 import { applyNodeTransforms } from './transform-node.ts'
 
@@ -217,10 +218,6 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
 // with a following escape.
 const inlineSyntax = /[\\`*_<&~[\]{]|:(?=[a-zA-Z$])/g
 
-// Characters after which a `:` can start an inline component (`:name`).
-// Mirrors ALLOWED_PREV_CHARS in the components plugin.
-const COLON_PREV_CHARS = new Set([' ', '\t', '\n', '*', '_', '[', ']', '}', ')', '>'])
-
 // Elements whose content the HTML tokenizer reads as text: only the matching
 // end tag can end it, so nothing else inside is markup. `textarea` (RCDATA)
 // decodes entities, so its end tag is escaped as `&lt;/`; `script` / `style`
@@ -364,9 +361,7 @@ function escapeInline(text: string): string {
       return char
     }
     if (char === ':') {
-      const prev = source[offset - 1]
-      const prevAllowed = prev === undefined || COLON_PREV_CHARS.has(prev)
-      if (prevAllowed) {
+      if (isInlineComponentBoundary(source[offset - 1])) {
         return `\\${char}`
       }
       return char

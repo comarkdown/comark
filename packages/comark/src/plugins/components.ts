@@ -16,6 +16,7 @@ import { parseBlockParams } from '../internal/parse/syntax/block-params.ts'
 import { parseYaml } from '../utils/yaml.ts'
 import { tokenizeDedented } from '../internal/parse/indent.ts'
 import { pushListItems } from '../internal/list-item.ts'
+import { isInlineComponentBoundary } from '../internal/component-boundary.ts'
 
 /**
  * A component name must start with a letter or `$`, followed by word chars,
@@ -252,6 +253,7 @@ const markdownItComarkBlock: PluginSimple = (md) => {
       // Prevent lazy continuations from going past our end marker
       state.lineMax = nextLine
 
+      const openIndex = state.tokens.length
       const tokenOpen = state.push('mdc_block_open', params.name, 1)
       tokenOpen.markup = markup
       tokenOpen.block = true
@@ -285,18 +287,25 @@ const markdownItComarkBlock: PluginSimple = (md) => {
 
       state.env.comarkBlockTokens.shift()
 
+      const closeIndex = state.tokens.length
       const tokenClose = state.push('mdc_block_close', params.name, -1)
       tokenClose.map = [startLine, nextLine]
       tokenClose.markup = state.src.slice(start, pos)
       tokenClose.block = true
 
-      // Hide the wrapper paragraph for single-paragraph blocks
-      state.tokens
-        .slice(state.tokens.indexOf(tokenOpen) + 1, state.tokens.indexOf(tokenClose))
-        .filter((i) => i.level === tokenOpen.level + 1)
-        .forEach((i, _, arr) => {
-          if (arr.length <= 2 && i.tag === 'p') i.hidden = true
-        })
+      // Hide the wrapper paragraph for single-paragraph blocks: scan the tokens we
+      // just pushed between open and close instead of re-scanning the whole array.
+      const childLevel = tokenOpen.level + 1
+      let childCount = 0
+      for (let index = openIndex + 1; index < closeIndex; index++) {
+        if (state.tokens[index].level === childLevel && ++childCount > 2) break
+      }
+      if (childCount <= 2) {
+        for (let index = openIndex + 1; index < closeIndex; index++) {
+          const child = state.tokens[index]
+          if (child.level === childLevel && child.tag === 'p') child.hidden = true
+        }
+      }
 
       state.parentType = old_parent
       state.lineMax = old_line_max
@@ -453,15 +462,12 @@ const markdownItComarkBlock: PluginSimple = (md) => {
   )
 }
 
-const ALLOWED_PREV_CHARS = new Set([' ', '\t', '\n', '*', '_', '[', ']', '}', ')', '>'])
-
 const markdownItInlineComponent: PluginSimple = (md) => {
   md.inline.ruler.after('entity', 'comark_inline_component', (state, silent) => {
     const start = state.pos
     if (state.src[start] !== ':') return false
 
-    const prevChar = state.src[start - 1]
-    if (start > 0 && !ALLOWED_PREV_CHARS.has(prevChar)) return false
+    if (!isInlineComponentBoundary(state.src[start - 1])) return false
 
     let index = start + 1
     let nameEnd = -1

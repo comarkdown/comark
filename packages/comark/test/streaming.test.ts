@@ -247,6 +247,20 @@ describe('streaming mode', () => {
   })
 
   describe('streaming with MDC components', () => {
+    it('matches a full parse when an inline component after punctuation finishes streaming', async () => {
+      const parse = createMarkdownParser()
+      const prefix = 'Intro.\n\nSee ('
+      for (const suffix of ['', ':', ':badge', ':badge[New']) {
+        await parse(prefix + suffix, { streaming: true })
+      }
+
+      const markdown = prefix + ':badge[New])'
+      const streamed = await parse(markdown, { streaming: true })
+      const complete = await parse(markdown)
+      expect(complete.nodes[1]).toEqual(['p', {}, 'See (', ['badge', {}, 'New'], ')'])
+      expect(streamed).toMatchObject(complete)
+    })
+
     it('closes quoted attributes after reusing a completed component', async () => {
       const parse = createMarkdownParser()
       const source = '::note\nContent\n::\n\n:button{label="'

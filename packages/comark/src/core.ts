@@ -54,6 +54,9 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
   // Tag set to strip from the top level of the tree (MDC `unwrap`). Resolved once.
   const unwrapTags = resolveUnwrapTags(options.unwrap)
   const plugins = options.plugins ?? []
+  // The default tracer records nothing, so skip the span wrappers (and the
+  // per-phase closures / label strings they allocate) entirely.
+  const traceSpans = tracer !== noopTracer
 
   const mdPlugins: MarkdownExitPlugin[] = []
   for (const plugin of plugins) {
@@ -88,7 +91,7 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
     // startSpan calls become children (OTel active context, or a stack in a
     // simple recorder), forming a hierarchical trace:
     //   comark:parse -> autoclose / pre / tokenize / nodes / post
-    return await withSpan(tracer, 'comark:parse', async () => {
+    const runParse = async (): Promise<MarkdownDocument> => {
       const state = {
         options,
         tokens: [] as Token[],
@@ -123,16 +126,21 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       }
 
       if (typeof autoClose === 'function') {
-        state.markdown = withSpan(tracer, 'comark:autoclose', () => autoClose(state.markdown, opts.streaming))
+        state.markdown = traceSpans
+          ? withSpan(tracer, 'comark:autoclose', () => autoClose(state.markdown, opts.streaming))
+          : autoClose(state.markdown, opts.streaming)
       }
 
       for (const plugin of plugins) {
         if (!plugin.pre) continue
-        await withSpan(tracer, `comark:pre:${plugin.name}`, () => plugin.pre!(state))
+        if (traceSpans) await withSpan(tracer, `comark:pre:${plugin.name}`, () => plugin.pre!(state))
+        else await plugin.pre!(state)
       }
 
       try {
-        state.tokens = withSpan(tracer, 'comark:tokenize', () => md.parse(state.markdown, {}))
+        state.tokens = traceSpans
+          ? withSpan(tracer, 'comark:tokenize', () => md.parse(state.markdown, {}))
+          : md.parse(state.markdown, {})
       } catch (e) {
         // Keep the previous tree on a streaming parse failure instead of flashing empty.
         if (opts.streaming && prevOutput) {
@@ -143,9 +151,13 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
 
       for (const plugin of plugins) {
         if (!plugin.markdownItPost) continue
-        withSpan(tracer, `comark:markdownItPost:${plugin.name}`, () =>
+        if (traceSpans) {
+          withSpan(tracer, `comark:markdownItPost:${plugin.name}`, () =>
+            plugin.markdownItPost!(state as ComarkParsePostState)
+          )
+        } else {
           plugin.markdownItPost!(state as ComarkParsePostState)
-        )
+        }
       }
 
       const nodesSpan = tracer.startSpan('comark:nodes')
@@ -157,7 +169,7 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       })
 
       if (autoUnwrap) {
-        nodes = nodes.map((node: Node) => applyAutoUnwrap(node))
+        for (let i = 0; i < nodes.length; i++) nodes[i] = applyAutoUnwrap(nodes[i])
       }
 
       if (unwrapTags.length > 0) {
@@ -192,7 +204,9 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
 
       for (const plugin of plugins) {
         if (!plugin.post) continue
-        await withSpan(tracer, `comark:post:${plugin.name}`, () => plugin.post!(state as ComarkParsePostState))
+        if (traceSpans)
+          await withSpan(tracer, `comark:post:${plugin.name}`, () => plugin.post!(state as ComarkParsePostState))
+        else await plugin.post!(state as ComarkParsePostState)
       }
 
       if (opts.streaming) {
@@ -201,7 +215,9 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       }
 
       return state.tree
-    })
+    }
+
+    return traceSpans ? await withSpan(tracer, 'comark:parse', runParse) : await runParse()
   }
 
   return parseFn as ComarkParseFn<
