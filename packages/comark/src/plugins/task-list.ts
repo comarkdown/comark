@@ -51,6 +51,10 @@ interface TaskListOptions {
   labelAfter?: boolean
 }
 
+/** Text swapped in before inline parsing, matched by the post pass. */
+const CHECKED_PLACEHOLDER = 'TASK_CHECKBOX_CHECKED'
+const UNCHECKED_PLACEHOLDER = 'TASK_CHECKBOX_UNCHECKED'
+
 function attrSet(token: MarkdownItToken, name: string, value: string) {
   const index = token.attrIndex(name)
   const attr: [string, string] = [name, value]
@@ -70,6 +74,9 @@ function markdownItTaskList(md: MarkdownIt, options?: TaskListOptions) {
 
   md.core.ruler.before('inline', 'task-lists-mdc', (state: MarkdownItState) => {
     const tokens = state.tokens
+    // `env` is per parse in the core pipeline; reset defensively so a shared
+    // env cannot carry markers from an earlier parse.
+    state.env.comarkTaskListMarked = undefined
 
     // Track open list items and their enclosing lists in one forward pass;
     // scanning backwards per inline token would make list-free documents O(n^2).
@@ -100,6 +107,9 @@ function markdownItTaskList(md: MarkdownIt, options?: TaskListOptions) {
       }
 
       if (token.type === 'inline' && token.content && openItems.length > 0) {
+        // A checkbox marker always starts with `[`; skip the regex otherwise.
+        if (token.content.charCodeAt(0) !== 91 /* [ */) continue
+
         const match = token.content.match(/^(\[[ x]\])\s+/i)
 
         if (match) {
@@ -116,6 +126,9 @@ function markdownItTaskList(md: MarkdownIt, options?: TaskListOptions) {
           // so `[x]` isn't parsed as a Comark span.
           const checkboxPlaceholder = `TASK_CHECKBOX_${isChecked ? 'CHECKED' : 'UNCHECKED'} `
           token.content = token.content.replace(/^\[[ x]\]\s+/i, checkboxPlaceholder)
+
+          // Remember marked inline tokens so the post pass walks only those (`env` is per parse).
+          ;((state.env.comarkTaskListMarked as MarkdownItToken[] | undefined) ??= []).push(token)
         }
       }
     }
@@ -123,40 +136,51 @@ function markdownItTaskList(md: MarkdownIt, options?: TaskListOptions) {
 
   // @ts-expect-error - after is not a valid method on the ruler types
   md.core.ruler.after('inline', 'task-lists-mdc-post', (state: MarkdownItState) => {
-    const tokens = state.tokens
+    // Only tokens marked by the pre pass can hold a placeholder, so a document
+    // without task lists skips the walk entirely.
+    const marked = state.env.comarkTaskListMarked as MarkdownItToken[] | undefined
+    if (!marked) return
 
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i]
+    for (let i = 0; i < marked.length; i++) {
+      const children = marked[i].children
+      if (!children) continue
 
-      if (token.type === 'inline' && token.children) {
-        for (let j = 0; j < token.children.length; j++) {
-          const child = token.children[j]
+      for (let j = 0; j < children.length; j++) {
+        const child = children[j]
 
-          if (child.type === 'text' && child.content) {
-            const checkedMatch = child.content.match(/^TASK_CHECKBOX_CHECKED/)
-            const uncheckedMatch = child.content.match(/^TASK_CHECKBOX_UNCHECKED/)
+        if (child.type === 'text' && child.content) {
+          const content = child.content
+          // Placeholder text always starts with `T`; skip everything else cheaply.
+          if (content.charCodeAt(0) !== 84 /* T */) continue
 
-            if (checkedMatch || uncheckedMatch) {
-              const isChecked = !!checkedMatch
-
-              const checkbox = new state.Token('mdc_inline_component', 'input', 0)
-              checkbox.attrs = [
-                ['class', 'task-list-item-checkbox'],
-                ['type', 'checkbox'],
-              ]
-              if (disableCheckboxes) {
-                checkbox.attrs.push([':disabled', 'true'])
-              }
-              if (isChecked) {
-                checkbox.attrs.push([':checked', 'true'])
-              }
-
-              child.content = child.content.replace(/^TASK_CHECKBOX_(CHECKED|UNCHECKED)/, '')
-
-              token.children.splice(j, 0, checkbox)
-              j++
-            }
+          let isChecked: boolean
+          let prefixLength: number
+          if (content.startsWith(CHECKED_PLACEHOLDER)) {
+            isChecked = true
+            prefixLength = CHECKED_PLACEHOLDER.length
+          } else if (content.startsWith(UNCHECKED_PLACEHOLDER)) {
+            isChecked = false
+            prefixLength = UNCHECKED_PLACEHOLDER.length
+          } else {
+            continue
           }
+
+          const checkbox = new state.Token('mdc_inline_component', 'input', 0)
+          checkbox.attrs = [
+            ['class', 'task-list-item-checkbox'],
+            ['type', 'checkbox'],
+          ]
+          if (disableCheckboxes) {
+            checkbox.attrs.push([':disabled', 'true'])
+          }
+          if (isChecked) {
+            checkbox.attrs.push([':checked', 'true'])
+          }
+
+          child.content = content.slice(prefixLength)
+
+          children.splice(j, 0, checkbox)
+          j++
         }
       }
     }
