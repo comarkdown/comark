@@ -174,20 +174,39 @@ export function extractAttributes(
 }
 
 /**
- * Merge adjacent string nodes in an array of nodes
+ * Merge adjacent string nodes in an array of nodes.
+ * Returns `nodes` unchanged (no allocation) when there is nothing to merge,
+ * which is the common case.
  */
 export function mergeAdjacentTextNodes(nodes: Node[]): Node[] {
+  let hasAdjacent = false
+  for (let i = 1; i < nodes.length; i++) {
+    if (typeof nodes[i] === 'string' && typeof nodes[i - 1] === 'string') {
+      hasAdjacent = true
+      break
+    }
+  }
+  if (!hasAdjacent) return nodes
+
   const merged: Node[] = []
-
-  for (const node of nodes) {
-    const lastNode = merged[merged.length - 1]
-
-    if (typeof node === 'string' && typeof lastNode === 'string') {
-      merged[merged.length - 1] = lastNode + node
+  let run = ''
+  let inRun = false
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (typeof node === 'string') {
+      if (inRun) run += node
+      else {
+        run = node
+        inRun = true
+      }
     } else {
+      if (inRun) {
+        merged.push(run)
+        inRun = false
+      }
       merged.push(node)
     }
   }
-
+  if (inRun) merged.push(run)
   return merged
 }

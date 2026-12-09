@@ -17,6 +17,9 @@ import { searchProps } from '../internal/parse/syntax/props.ts'
 
 const TEXT_TOKENS = new Set(['text', 'text_special', 'softbreak', 'hardbreak'])
 
+/** Container open tokens whose trailing `{props}` may lift onto the container itself. */
+const LIFTABLE_OPEN_TYPES = new Set(['heading_open', 'paragraph_open', 'list_item_open'])
+
 const markdownItInlineProps: PluginSimple = (md) => {
   // End of the last brace group rejected as text, per inline state. A later `{`
   // after text inside it would be rejected too, so it is skipped without
@@ -125,32 +128,38 @@ const markdownItInlineProps: PluginSimple = (md) => {
     // (If the props follow a closing tag, they belong to that inline tag, not
     // the parent; leave them alone.)
     tokens.forEach((token, index) => {
-      const prev = tokens[index - 1]
-      const next = tokens[index + 1]
-      if (!prev || !['heading_open', 'paragraph_open', 'list_item_open'].includes(prev.type) || prev.hidden) return
+      // Tight-list paragraph: a hidden open token hides the inline one slot ahead.
+      let inline = token
+      if (token.hidden) {
+        const next = tokens[index + 1]
+        if (next?.type === 'inline') inline = next
+      }
+      // Cheap reject first: only an inline token ever carries the props child.
+      if (inline.type !== 'inline') return
 
-      // Tight-list paragraph: the inline lives one slot ahead
-      if (token.hidden && next?.type === 'inline') token = next
+      const children = inline.children
+      if (!children?.length) return
 
-      if (token.type !== 'inline' || !token.children?.length) return
-
-      const last = token.children[token.children.length - 1]
+      const last = children[children.length - 1]
       if (last.type !== 'mdc_inline_props') return
+
+      const prev = tokens[index - 1]
+      if (!prev || !LIFTABLE_OPEN_TYPES.has(prev.type) || prev.hidden) return
 
       // Find the previous non-empty child. Markdown-it's emphasis tokenizer
       // can leave an empty text token between the closing delimiter and the
       // props; skipping it distinguishes "props on the parent" from
       // "props on the preceding inline tag".
-      let beforeIdx = token.children.length - 2
+      let beforeIdx = children.length - 2
       while (beforeIdx >= 0) {
-        const child = token.children[beforeIdx]
+        const child = children[beforeIdx]
         if (child.type === 'text' && !child.content) {
           beforeIdx--
           continue
         }
         break
       }
-      const beforeProps = beforeIdx >= 0 ? token.children[beforeIdx] : undefined
+      const beforeProps = beforeIdx >= 0 ? children[beforeIdx] : undefined
       if (!beforeProps || beforeProps.type !== 'text') return
 
       // Strip the trailing space the text picked up before the `{...}` token.
@@ -160,7 +169,7 @@ const markdownItInlineProps: PluginSimple = (md) => {
 
       const props = last.attrs
       // Drop the props token (last) plus any empty text tokens it left behind.
-      token.children.length = beforeProps.content ? beforeIdx + 1 : beforeIdx
+      children.length = beforeProps.content ? beforeIdx + 1 : beforeIdx
       props?.forEach(([key, value]) => {
         if (key === 'class') prev.attrJoin('class', value)
         else prev.attrSet(key, value)

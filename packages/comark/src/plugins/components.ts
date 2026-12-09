@@ -253,6 +253,7 @@ const markdownItComarkBlock: PluginSimple = (md) => {
       // Prevent lazy continuations from going past our end marker
       state.lineMax = nextLine
 
+      const openIndex = state.tokens.length
       const tokenOpen = state.push('mdc_block_open', params.name, 1)
       tokenOpen.markup = markup
       tokenOpen.block = true
@@ -286,18 +287,25 @@ const markdownItComarkBlock: PluginSimple = (md) => {
 
       state.env.comarkBlockTokens.shift()
 
+      const closeIndex = state.tokens.length
       const tokenClose = state.push('mdc_block_close', params.name, -1)
       tokenClose.map = [startLine, nextLine]
       tokenClose.markup = state.src.slice(start, pos)
       tokenClose.block = true
 
-      // Hide the wrapper paragraph for single-paragraph blocks
-      state.tokens
-        .slice(state.tokens.indexOf(tokenOpen) + 1, state.tokens.indexOf(tokenClose))
-        .filter((i) => i.level === tokenOpen.level + 1)
-        .forEach((i, _, arr) => {
-          if (arr.length <= 2 && i.tag === 'p') i.hidden = true
-        })
+      // Hide the wrapper paragraph for single-paragraph blocks: scan the tokens we
+      // just pushed between open and close instead of re-scanning the whole array.
+      const childLevel = tokenOpen.level + 1
+      let childCount = 0
+      for (let index = openIndex + 1; index < closeIndex; index++) {
+        if (state.tokens[index].level === childLevel && ++childCount > 2) break
+      }
+      if (childCount <= 2) {
+        for (let index = openIndex + 1; index < closeIndex; index++) {
+          const child = state.tokens[index]
+          if (child.level === childLevel && child.tag === 'p') child.hidden = true
+        }
+      }
 
       state.parentType = old_parent
       state.lineMax = old_line_max

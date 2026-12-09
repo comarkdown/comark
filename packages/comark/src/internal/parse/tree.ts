@@ -135,8 +135,11 @@ function makeElementNode(tag: string, attrs: Record<string, unknown>, children: 
 }
 
 function pushNode(nodes: Node[], node: Node) {
-  if (node[0] === 'fragment') appendNodes(nodes, node.slice(2) as Node[])
-  else nodes.push(node)
+  if (node[0] === 'fragment') {
+    for (let i = 2; i < node.length; i++) nodes.push(node[i] as Node)
+  } else {
+    nodes.push(node)
+  }
 }
 
 function isInlineish(node: Node, inlineContent = false): boolean {
@@ -209,23 +212,26 @@ function deliverInline(state: ProcessState, node: Node | undefined, inlineConten
  */
 function tryCommentTag(content: string, state: ProcessState): ProcessorResult | null {
   const top = state.htmlStack[state.htmlStack.length - 1]
+  const inComment = top !== undefined && top.tag === null
+  // Only a comment frame or a `<!--` opener can match; anything else (the vast
+  // majority of text tokens) bails before scanning for the close marker.
+  if (!inComment && content.charCodeAt(0) !== 60 /* < */) return null
 
-  if (top?.tag === null && content.includes('-->')) {
-    const i = content.indexOf('-->')
-    if (i > 0) deliverInline(state, content.slice(0, i))
+  const arrow = content.indexOf('-->')
+
+  if (inComment && arrow !== -1) {
+    if (arrow > 0) deliverInline(state, content.slice(0, arrow))
     const frame = state.htmlStack.pop()!
     return { nextIndex: -1, node: frameToNode(frame) } // nextIndex filled by caller
   }
 
-  if (content.startsWith('<!--') && !content.includes('-->')) {
-    const body = content.slice(4)
-    state.htmlStack.push({ tag: null, attrs: {}, children: body ? [body] : [], block: true, pendingInline: [] })
-    return { nextIndex: -1, node: undefined }
-  }
-
-  if (content.startsWith('<!--') && content.includes('-->')) {
-    const end = content.indexOf('-->')
-    return { nextIndex: -1, node: [null, {}, content.slice(4, end)] as CommentNode }
+  if (content.startsWith('<!--')) {
+    if (arrow === -1) {
+      const body = content.slice(4)
+      state.htmlStack.push({ tag: null, attrs: {}, children: body ? [body] : [], block: true, pendingInline: [] })
+      return { nextIndex: -1, node: undefined }
+    }
+    return { nextIndex: -1, node: [null, {}, content.slice(4, arrow)] as CommentNode }
   }
 
   return null
@@ -269,10 +275,11 @@ function processToken(tokens: Token[], i: number, state: ProcessState): Processo
     // Inline pairs (mark, ins) keep the surrounding HTML stack; block
     // containers (markdown-it-container, deflist) own an HTML scope like
     // blockquote and lists, so open tags inside cannot capture their siblings.
-    const result = openCloseToken(closeType, '', token.block === true)(tokens, i, state)
+    const result: ProcessorResult = openCloseToken(closeType, '', token.block === true)(tokens, i, state)
     // Every token a block state pushes sets `block`, so a false one comes from an
     // inline plugin (mark, ins): mark the node as inline content of an HTML frame.
-    return token.block === true ? result : { ...result, inlineContent: true }
+    if (token.block !== true) result.inlineContent = true
+    return result
   }
   return undefined
 }
@@ -368,6 +375,16 @@ function processPossibleAttributesSyntax(
   value: { nextIndex: number; node: Node },
   skipEmptyText: boolean = true
 ) {
+  // Fast path: nothing follows that could carry `{attrs}`. Probing with an index
+  // scan avoids the object `extractAttributes` allocates on every element node.
+  let propsIndex = value.nextIndex
+  if (skipEmptyText) {
+    while (propsIndex < tokens.length && tokens[propsIndex].type === 'text' && !tokens[propsIndex].content?.trim()) {
+      propsIndex++
+    }
+  }
+  if (propsIndex >= tokens.length || tokens[propsIndex].type !== 'mdc_inline_props') return value
+
   const extractedAttributes = extractAttributes(tokens, value.nextIndex, skipEmptyText)
   if (value.nextIndex < extractedAttributes.nextIndex) {
     const attrs = extractedAttributes.attrs
@@ -543,9 +560,26 @@ function closeHtmlFrames(state: ProcessState, children: Node[], depth = 0, block
 function openCloseToken(closeType: string, tag: string = '', nest = false) {
   return (tokens: Token[], start: number, state: ProcessState) => {
     const open = tokens[start]
-    const { children, nextIndex } = nest
-      ? withHtmlScope(state, () => processChildren(tokens, start, closeType, state, true))
-      : processChildren(tokens, start, closeType, state)
+    let children: Node[]
+    let nextIndex: number
+    if (nest) {
+      // Own child paragraphs/inlines so a tag opened outside cannot capture them;
+      // inlined `withHtmlScope` to avoid allocating a closure per container token.
+      const outerStack = state.htmlStack
+      state.htmlStack = []
+      try {
+        const result = processChildren(tokens, start, closeType, state, true)
+        closeHtmlFrames(state, result.children)
+        children = result.children
+        nextIndex = result.nextIndex
+      } finally {
+        state.htmlStack = outerStack
+      }
+    } else {
+      const result = processChildren(tokens, start, closeType, state)
+      children = result.children
+      nextIndex = result.nextIndex
+    }
     const attrs = processAttributes(open.attrs)
     return processPossibleAttributesSyntax(tokens, {
       nextIndex,
@@ -669,8 +703,17 @@ const processors: Record<string, Processor> = {
       return { nextIndex: result.nextIndex, node: unwrapped }
     }
 
-    if ((result.node as ElementNode).every((n, i) => i < 2 || (n?.[1] as ElementNodeAttributes)?.$?.html)) {
-      ;(result.node as ElementNode)[0] = 'fragment'
+    const resultNode = result.node as ElementNode
+    let allHtml = true
+    for (let i = 2; i < resultNode.length; i++) {
+      const child = resultNode[i]
+      if (!(child?.[1] as ElementNodeAttributes)?.$?.html) {
+        allHtml = false
+        break
+      }
+    }
+    if (allHtml) {
+      resultNode[0] = 'fragment'
     } else if (
       tokens[start].hidden &&
       state.autoUnwrap &&
@@ -701,9 +744,12 @@ const processors: Record<string, Processor> = {
     if (content === '') return { nextIndex: start + 1, node: undefined }
 
     // `<!--` / `-->` are HTML open/close with tag null (may arrive as plain text
-    // when blank lines split a multi-line comment).
-    const comment = tryCommentTag(content, state)
-    if (comment) return { nextIndex: start + 1, node: comment.node }
+    // when blank lines split a multi-line comment). No frame and no `<` means
+    // the check cannot match, so skip it for the common inline text token.
+    if (content.charCodeAt(0) === 60 /* < */ || state.htmlStack.length > 0) {
+      const comment = tryCommentTag(content, state)
+      if (comment) return { nextIndex: start + 1, node: comment.node }
+    }
 
     return { nextIndex: start + 1, node: content }
   },
