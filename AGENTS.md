@@ -180,7 +180,8 @@ Official Mermaid diagram plugin: the `mermaid()` parser plugin, which turns ` ``
 
 Official Shiki highlighting plugin: the `shiki()` plugin that highlights `<pre><code>` blocks and language-tagged inline code, with `shiki` as a regular dependency so installing the package is enough.
 
-- Entry points: `.` (plugin with Material light/dark defaults and a default language set), `./core` (no default themes or languages; `themes` and `languages` are required), `./language-comark` (the Comark TextMate grammar and the Shiki registrations it depends on).
+- Entry points: `.` (plugin with Material light/dark defaults and a default language set), `./core` (no default themes or languages; `themes` and `languages` are required unless a `highlighter` is passed), `./language-comark` (the Comark TextMate grammar and the Shiki registrations it depends on).
+- `highlighter` reuses an existing Shiki highlighter without loading defaults into it, and `plugin.getHighlighter()` returns that instance or the shared one as a `ShikiPrimitive`.
 - Renderer agnostic: there are no framework entries, because the plugin only transforms the document AST. Every renderer accepts the same import.
 - Built with `tsc -p tsconfig.build.json`. `src/internal/shiki.ts` holds the highlighter singleton and the token cache.
 - `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/internal/shiki.ts`: only highlighters need them, so they stay out of `comark`. `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights` carry equivalent copies that must be kept in sync.
@@ -257,7 +258,7 @@ import { Math as MathVue } from '@comark/plugin-katex/vue' // also /react, /svel
 import '@comark/plugin-katex/katex.css' // KaTeX stylesheet
 import mermaid, { type MermaidConfig, type ThemeNames } from '@comark/plugin-beautiful-mermaid' // parse only
 import { Mermaid as MermaidVue } from '@comark/plugin-beautiful-mermaid/vue' // also /react, /svelte, /angular, /html, /ansi
-import shiki, { getHighlighter, highlightCodeBlocks } from '@comark/plugin-shiki'
+import shiki, { getHighlighter, highlightCodeBlocks, resetHighlighter } from '@comark/plugin-shiki'
 import shikiCore from '@comark/plugin-shiki/core'
 import shikiComarkLanguages from '@comark/plugin-shiki/language-comark'
 import rangi, { comarkLanguage, comarkLanguages, tokenizeCode } from '@comark/plugin-rangi'

@@ -17,6 +17,7 @@ Shiki syntax highlighting for [Comark](https://comark.dev). Highlights code bloc
 - Language-tagged inline code: `` `Ref<T>`{lang="ts-type"} ``
 - Line highlighting from fence metadata: ```` ```ts {2-3,5} ````
 - Shiki transformers, including Twoslash
+- Reuse an existing Shiki highlighter, or read the plugin's one back with `plugin.getHighlighter()`
 - A `@comark/plugin-shiki/core` entry with no default themes or languages
 - A `@comark/plugin-shiki/language-comark` grammar for Comark documents
 
@@ -72,6 +73,25 @@ const plugin = shiki({
 })
 ```
 
+### Existing highlighter
+
+Pass a Shiki highlighter to reuse it, and with `themes: { light, dark }` you can name themes it already loaded:
+
+```ts
+import shiki from '@comark/plugin-shiki'
+import { createHighlighter } from 'shiki'
+
+const highlighter = await createHighlighter({
+  themes: ['github-light', 'github-dark'],
+  langs: ['typescript', 'javascript'],
+})
+
+const plugin = shiki({
+  highlighter,
+  themes: { light: 'github-light', dark: 'github-dark' },
+})
+```
+
 ### Comark grammar
 
 `@comark/plugin-shiki/language-comark` exports the TextMate grammar and the Shiki registrations it depends on:
@@ -82,8 +102,9 @@ import { comarkLanguages } from '@comark/plugin-shiki/language-comark'
 
 ## API
 
-- `shiki(options?)` returns the plugin. Options: `themes`, `languages`, `transformers`, `preStyles`, `inlineCode`, `registerDefaultThemes`, `registerDefaultLanguages`.
-- `getHighlighter(options?)` returns the Shiki highlighter; `highlightCodeBlocks(document, options?)` highlights an existing document.
+- `shiki(options?)` returns the plugin. Options: `highlighter`, `themes`, `languages`, `transformers`, `preStyles`, `inlineCode`, `registerDefaultThemes`, `registerDefaultLanguages`.
+- `plugin.getHighlighter()` returns the highlighter the plugin highlights with, as a `ShikiPrimitive` that works with `shiki/core` helpers such as `codeToHtml(hl, ...)` and `codeToTokens(hl, ...)`.
+- `getHighlighter(options?)` returns the shared Shiki highlighter; `highlightCodeBlocks(document, options?)` highlights an existing document.
 - `resetHighlighter()` drops the cached highlighter, for tests.
 
 ## Documentation

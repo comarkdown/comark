@@ -1,7 +1,6 @@
 import type { MarkdownDocument } from 'comark'
-import type { ComarkPlugin } from 'comark'
 import type { ShikiPrimitive } from 'shiki'
-import type { ShikiCoreOptions } from './internal/shiki.ts'
+import type { ShikiCoreOptions, ShikiPlugin } from './internal/shiki.ts'
 import {
   createShikiPlugin,
   getHighlighter as getCoreHighlighter,
@@ -13,14 +12,17 @@ export type {
   ShikiCoreOptions,
   ShikiLanguageLoader,
   ShikiOptions,
+  ShikiPlugin,
+  ShikiThemeInput,
   ShikiThemeLoader,
 } from './internal/shiki.ts'
+
 export { resetHighlighter } from './internal/shiki.ts'
 export { comarkLanguage, comarkLanguages } from './language-comark.ts'
 
 const shiki = createShikiPlugin<ShikiCoreOptions>()
 
-export function getHighlighter(options: ShikiCoreOptions): Promise<ShikiPrimitive> {
+export function getHighlighter(options?: ShikiCoreOptions): Promise<ShikiPrimitive> {
   return getCoreHighlighter(options)
 }
 
@@ -30,8 +32,8 @@ export function highlightCodeBlocks(tree: MarkdownDocument, options: ShikiCoreOp
 
 /**
  * Core Shiki plugin without default themes or languages.
- * `themes` and `languages` are required.
+ * `themes` and `languages` are required unless an existing `highlighter` is passed.
  */
-export default function (options: ShikiCoreOptions): ComarkPlugin {
+export default function (options: ShikiCoreOptions): ShikiPlugin {
   return shiki(options)
 }

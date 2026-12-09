@@ -163,28 +163,34 @@ const result = await parseMarkdown(content, {
 ```typescript
 // Standard entry: @comark/plugin-shiki
 interface ShikiOptions {
+  highlighter?: ShikiPrimitive | Promise<ShikiPrimitive>  // reuse an existing Shiki highlighter
   registerDefaultLanguages?: boolean  // default: true
   registerDefaultThemes?: boolean     // default: true
   themes?: {
-    light?: ThemeRegistration         // default: material-theme-lighter
-    dark?: ThemeRegistration          // default: material-theme-palenight
+    light?: ThemeRegistration | string // default: material-theme-lighter
+    dark?: ThemeRegistration | string  // default: material-theme-palenight
   }
   languages?: Array<LanguageRegistration | LanguageRegistration[]>  // merged onto default set
   transformers?: ShikiTransformer[]
   preStyles?: boolean
+  inlineCode?: boolean                // default: true
 }
 
 // Core entry: @comark/plugin-shiki/core (no defaults, no registerDefault* options)
 interface ShikiCoreOptions {
-  themes: {                           // required
-    light?: ThemeRegistration
-    dark?: ThemeRegistration
+  highlighter?: ShikiPrimitive | Promise<ShikiPrimitive>  // makes themes and languages optional
+  themes: {                           // required without `highlighter`
+    light?: ThemeRegistration | string
+    dark?: ThemeRegistration | string
   }
-  languages: Array<LanguageRegistration | LanguageRegistration[]>  // required
+  languages: Array<LanguageRegistration | LanguageRegistration[]>  // required without `highlighter`
   transformers?: ShikiTransformer[]
   preStyles?: boolean
+  inlineCode?: boolean
 }
 ```
+
+A highlighter passed to `highlighter` is never mixed with the shared one: the plugin loads no default themes, default languages, or Comark grammar into it, and only the `themes` registrations and `languages` it does not have yet. `plugin.getHighlighter()` returns either that instance or the shared one as a `ShikiPrimitive`, ready for `codeToHtml(hl, ...)` and `codeToTokens(hl, ...)` from `shiki/core`.
 
 ### Dual theme support
 

@@ -1,5 +1,5 @@
 import type { LanguageRegistration, ShikiTransformer, ShikiPrimitive, ThemeRegistration, ThemedToken } from 'shiki'
-import type { ElementNode, Node, MarkdownDocument, ElementNodeAttributes } from 'comark'
+import type { ComarkPlugin, ElementNode, Node, MarkdownDocument, ElementNodeAttributes } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { createShikiPrimitive } from 'shiki'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
@@ -31,20 +31,20 @@ function inlineCodeLanguage(attrs: ElementNodeAttributes): string | undefined {
   return raw.trim() || undefined
 }
 
-export interface ShikiCoreOptions {
-  /**
-   * Languages to register. Required; core has no default language set.
-   */
-  languages: Array<LanguageRegistration | LanguageRegistration[]>
+/**
+ * A theme the plugin can highlight with: a registration object, or the name of
+ * a theme already loaded in the highlighter.
+ */
+export type ShikiThemeInput = ThemeRegistration | string
 
+/** Options shared by both plugin entries. */
+export interface ShikiOptionsBase {
   /**
-   * Themes to register. Required; core has no default themes.
-   * Provide at least one of `light` or `dark`.
+   * An existing Shiki highlighter to reuse instead of the shared instance. The
+   * plugin loads no default themes or languages into it; only `themes` passed
+   * as registrations and `languages` it does not have yet are loaded.
    */
-  themes: {
-    light?: ThemeRegistration
-    dark?: ThemeRegistration
-  }
+  highlighter?: ShikiPrimitive | Promise<ShikiPrimitive>
 
   /**
    * Transformers to apply to the code blocks
@@ -68,11 +68,51 @@ export interface ShikiCoreOptions {
   inlineCode?: boolean
 }
 
+/** Core options when the plugin creates its own highlighter. */
+export interface ShikiCoreOptionsWithRegistrations extends ShikiOptionsBase {
+  highlighter?: undefined
+
+  /**
+   * Languages to register. Required; core has no default language set.
+   */
+  languages: Array<LanguageRegistration | LanguageRegistration[]>
+
+  /**
+   * Themes to register. Required; core has no default themes.
+   * Provide at least one of `light` or `dark`.
+   */
+  themes: {
+    light?: ThemeRegistration
+    dark?: ThemeRegistration
+  }
+}
+
+/** Core options when an existing highlighter is reused. */
+export interface ShikiCoreOptionsWithHighlighter extends ShikiOptionsBase {
+  highlighter: ShikiPrimitive | Promise<ShikiPrimitive>
+
+  /**
+   * Extra languages to load into `highlighter` when it does not have them yet.
+   */
+  languages?: Array<LanguageRegistration | LanguageRegistration[]>
+
+  /**
+   * Themes to use. Accepts registrations or the names of themes already
+   * loaded in `highlighter`; defaults to the themes `highlighter` has loaded.
+   */
+  themes?: {
+    light?: ShikiThemeInput
+    dark?: ShikiThemeInput
+  }
+}
+
+export type ShikiCoreOptions = ShikiCoreOptionsWithRegistrations | ShikiCoreOptionsWithHighlighter
+
 /**
  * Options for the standard `@comark/plugin-shiki` entry.
  * Themes and languages are optional; defaults ship with that entry.
  */
-export interface ShikiOptions extends Omit<ShikiCoreOptions, 'languages' | 'themes'> {
+export interface ShikiOptions extends ShikiOptionsBase {
   /**
    * Whether to register the built-in default language set.
    * @default true
@@ -95,8 +135,8 @@ export interface ShikiOptions extends Omit<ShikiCoreOptions, 'languages' | 'them
    * Themes to use. Defaults to Material light/dark when `registerDefaultThemes` is true.
    */
   themes?: {
-    light?: ThemeRegistration
-    dark?: ThemeRegistration
+    light?: ShikiThemeInput
+    dark?: ShikiThemeInput
   }
 }
 
@@ -109,6 +149,11 @@ export interface CodeBlockAttributes {
 
 export type ShikiThemeLoader = () => Promise<ThemeRegistration>
 export type ShikiLanguageLoader = () => Promise<LanguageRegistration | LanguageRegistration[]>
+
+export type ShikiPlugin = ComarkPlugin & { getHighlighter: () => Promise<ShikiPrimitive> }
+
+const DEFAULT_LIGHT_THEME = 'material-theme-lighter'
+const DEFAULT_DARK_THEME = 'material-theme-palenight'
 
 let highlighter: ShikiPrimitive | null = null
 let highlighterPromise: Promise<ShikiPrimitive> | null = null
@@ -126,27 +171,32 @@ export async function getHighlighter(
   defaultThemeLoaders: ShikiThemeLoader[] = [],
   defaultLanguageLoaders: ShikiLanguageLoader[] = []
 ): Promise<ShikiPrimitive> {
+  // A user-provided highlighter is never mixed with the shared instance. Only
+  // the registrations passed alongside it are loaded, and only when missing.
+  if (options.highlighter) {
+    const hl = await options.highlighter
+    await loadExplicitRegistrations(hl, options)
+    return hl
+  }
+
   if (highlighter) {
     // Fast path: skip resolveRegistrations() when no custom themes/languages are requested
-    if (
-      !options.themes &&
-      !options.languages &&
-      (defaultThemeLoaders.length === 0 || defaultThemesLoaded) &&
-      (defaultLanguageLoaders.length === 0 || defaultLanguagesLoaded)
-    ) {
+    if (!needsLoad(options, defaultThemeLoaders, defaultLanguageLoaders)) {
       return highlighter
     }
-    const { themes, languages } = await resolveRegistrations(options, defaultThemeLoaders, defaultLanguageLoaders)
-    await Promise.all(themes.map((theme) => loadTheme(highlighter!, theme)))
-    await Promise.all(languages.map((language) => loadLanguage(highlighter!, language)))
-    if (defaultThemeLoaders.length > 0 && options.registerDefaultThemes !== false) defaultThemesLoaded = true
-    if (defaultLanguageLoaders.length > 0 && options.registerDefaultLanguages !== false) defaultLanguagesLoaded = true
+    await loadOptions(highlighter, options, defaultThemeLoaders, defaultLanguageLoaders)
 
     return highlighter
   }
 
   if (highlighterPromise) {
-    return highlighterPromise
+    // The in-flight highlighter may not be loading this caller's themes or
+    // languages, so load the extras once it resolves instead of returning early.
+    const pending = await highlighterPromise
+    if (needsLoad(options, defaultThemeLoaders, defaultLanguageLoaders)) {
+      await loadOptions(pending, options, defaultThemeLoaders, defaultLanguageLoaders)
+    }
+    return pending
   }
 
   try {
@@ -183,12 +233,68 @@ export async function getHighlighter(
   }
 }
 
+function needsLoad(
+  options: ShikiOptions,
+  defaultThemeLoaders: ShikiThemeLoader[],
+  defaultLanguageLoaders: ShikiLanguageLoader[]
+): boolean {
+  return (
+    Boolean(options.themes || options.languages) ||
+    (defaultThemeLoaders.length > 0 && !defaultThemesLoaded) ||
+    (defaultLanguageLoaders.length > 0 && !defaultLanguagesLoaded)
+  )
+}
+
+async function loadOptions(
+  hl: ShikiPrimitive,
+  options: ShikiOptions,
+  defaultThemeLoaders: ShikiThemeLoader[],
+  defaultLanguageLoaders: ShikiLanguageLoader[]
+): Promise<void> {
+  const { themes, languages } = await resolveRegistrations(options, defaultThemeLoaders, defaultLanguageLoaders)
+  await Promise.all(themes.map((theme) => loadTheme(hl, theme)))
+  await Promise.all(languages.map((language) => loadLanguage(hl, language)))
+  if (defaultThemeLoaders.length > 0 && options.registerDefaultThemes !== false) defaultThemesLoaded = true
+  if (defaultLanguageLoaders.length > 0 && options.registerDefaultLanguages !== false) defaultLanguagesLoaded = true
+}
+
+/**
+ * Load only the registrations a caller passed next to `highlighter`, checking
+ * that highlighter's own registries instead of the shared ones.
+ */
+async function loadExplicitRegistrations(hl: ShikiPrimitive, options: ShikiOptions): Promise<void> {
+  const themes = Object.values(options.themes || {}).filter(
+    (theme): theme is ThemeRegistration => typeof theme === 'object' && theme !== null
+  )
+  if (themes.length > 0) {
+    const loaded = new Set(hl.getLoadedThemes())
+    await Promise.all(themes.filter((theme) => !loaded.has(theme.name || '')).map((theme) => hl.loadTheme(theme)))
+  }
+
+  const languages = (options.languages || []) as Array<LanguageRegistration | LanguageRegistration[]>
+  if (languages.length > 0) {
+    const loaded = new Set(hl.getLoadedLanguages())
+    await Promise.all(
+      languages
+        .filter((language) => {
+          const entries = Array.isArray(language) ? language : [language]
+          return entries.some((entry) => !loaded.has(entry.name || ''))
+        })
+        .map((language) => hl.loadLanguage(language))
+    )
+  }
+}
+
 async function resolveRegistrations(
   options: ShikiOptions,
   defaultThemeLoaders: ShikiThemeLoader[],
   defaultLanguageLoaders: ShikiLanguageLoader[]
 ) {
-  const themes = Object.values(options.themes || {}).filter(Boolean) as ThemeRegistration[]
+  // Theme names are resolved by the highlighter that loaded them, so only
+  // registration objects can be loaded here.
+  const themes = Object.values(options.themes || {}).filter(
+    (theme): theme is ThemeRegistration => typeof theme === 'object' && theme !== null
+  )
   const languages = [...(options.languages || [])] as Array<LanguageRegistration | LanguageRegistration[]>
   const promises: Array<Promise<{ type: 'theme' | 'lang'; value: any }>> = []
 
@@ -231,6 +337,79 @@ async function loadLanguage(hl: ShikiPrimitive, language: LanguageRegistration |
   }
   await hl.loadLanguage(language)
   loadedLanguages.add(Array.isArray(language) ? language.map((l) => l.name || '').join(',') : language.name || '')
+}
+
+function themeName(theme: ShikiThemeInput | undefined): string | undefined {
+  if (!theme) return undefined
+  return typeof theme === 'string' ? theme : theme.name
+}
+
+function themeType(hl: ShikiPrimitive, name: string): 'light' | 'dark' | undefined {
+  try {
+    return hl.getTheme(name).type
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Pick the theme names to tokenize with. Configured themes win; otherwise a
+ * user-provided highlighter reports its own themes, since the Material
+ * defaults are not loaded in it.
+ */
+function resolveThemes(options: ShikiOptions, hl: ShikiPrimitive): { light: string; dark?: string } {
+  const configuredLight = themeName(options.themes?.light)
+  const configuredDark = themeName(options.themes?.dark)
+  if (configuredLight || configuredDark) {
+    const light = configuredLight || configuredDark || DEFAULT_LIGHT_THEME
+    const dark = configuredDark || configuredLight || DEFAULT_DARK_THEME
+    return { light, dark: light !== dark ? dark : undefined }
+  }
+  if (!options.highlighter) return { light: DEFAULT_LIGHT_THEME, dark: DEFAULT_DARK_THEME }
+
+  const loaded = hl.getLoadedThemes()
+  let light: string | undefined
+  let dark: string | undefined
+  for (const name of loaded) {
+    const type = themeType(hl, name)
+    if (type === 'light' && !light) light = name
+    else if (type === 'dark' && !dark) dark = name
+  }
+  if (light && dark) return { light, dark }
+  if (light) return { light }
+  if (dark) return { light: dark }
+  // No theme declares a type: take the first as light, the second as its dark pair.
+  if (loaded.length > 1) return { light: loaded[0], dark: loaded[1] }
+  return { light: loaded[0] ?? DEFAULT_LIGHT_THEME }
+}
+
+interface ThemeColors {
+  name?: string
+  background?: string
+  foreground?: string
+}
+
+function resolvedThemeColors(hl: ShikiPrimitive, name: string | undefined): ThemeColors | undefined {
+  if (!name) return undefined
+  try {
+    const theme = hl.getTheme(name)
+    return { name: theme.name || name, background: theme.bg, foreground: theme.fg }
+  } catch {
+    return { name }
+  }
+}
+
+function themeColors(hl: ShikiPrimitive, theme: ShikiThemeInput | undefined): ThemeColors | undefined {
+  if (!theme) return undefined
+  if (typeof theme === 'string') return resolvedThemeColors(hl, theme)
+  const background = theme.colors?.['editor.background']
+  const foreground = theme.colors?.['editor.foreground']
+  const resolved = background && foreground ? undefined : resolvedThemeColors(hl, theme.name)
+  return {
+    name: theme.name,
+    background: background || resolved?.background,
+    foreground: foreground || resolved?.foreground,
+  }
 }
 
 /**
@@ -364,16 +543,15 @@ export async function highlightCodeBlocks(
   if (codeBlocks.length === 0 && inlineCodes.length === 0) return tree
 
   const hl = await getHighlighter(options, defaultThemeLoaders, defaultLanguageLoaders)
-  const { themes = { light: 'material-theme-lighter', dark: 'material-theme-palenight' } } = options
-  const lightTheme = themes.light || themes.dark || 'material-theme-lighter'
-  const darkTheme = themes.dark || themes.light || 'material-theme-palenight'
+  const resolvedThemes = resolveThemes(options, hl)
   const themeOptions = {
-    light: lightTheme,
-    dark: lightTheme !== darkTheme ? darkTheme : undefined,
+    light: resolvedThemes.light,
+    dark: resolvedThemes.dark,
   }
 
   const hasTransformers = options.transformers && options.transformers.length > 0
-  const darkClassSuffix = options.themes?.dark?.name ? ` dark:${options.themes.dark.name}` : ''
+  const configuredDarkTheme = themeName(options.themes?.dark)
+  const darkClassSuffix = configuredDarkTheme ? ` dark:${configuredDarkTheme}` : ''
 
   const newNodes = [...tree.nodes] as Node[]
 
@@ -487,26 +665,26 @@ export async function highlightCodeBlocks(
       class: userClass ? `${classStr} . ${userClass}` : classStr,
     }
 
-    if (options.preStyles) {
-      const lightTheme = options.themes?.light
-      const darkTheme = options.themes?.dark
+    if (options.preStyles && (options.themes || options.highlighter)) {
+      const lightTheme = themeColors(hl, options.themes ? options.themes.light : resolvedThemes.light)
+      const darkTheme = themeColors(hl, options.themes ? options.themes.dark : resolvedThemes.dark)
       const styles: string[] = []
 
-      if (lightTheme?.colors?.['editor.background']) {
-        styles.push(`background-color:${lightTheme.colors['editor.background']}`)
+      if (lightTheme?.background) {
+        styles.push(`background-color:${lightTheme.background}`)
       }
-      if (lightTheme?.colors?.['editor.foreground']) {
-        styles.push(`color:${lightTheme.colors['editor.foreground']}`)
+      if (lightTheme?.foreground) {
+        styles.push(`color:${lightTheme.foreground}`)
       }
       if (lightTheme?.name !== darkTheme?.name) {
-        if (darkTheme?.colors?.['editor.background']) {
-          styles.push(`--shiki-dark-bg:${darkTheme.colors['editor.background']}`)
+        if (darkTheme?.background) {
+          styles.push(`--shiki-dark-bg:${darkTheme.background}`)
         }
-        if (darkTheme?.colors?.['editor.foreground']) {
-          styles.push(`--shiki-dark:${darkTheme.colors['editor.foreground']}`)
+        if (darkTheme?.foreground) {
+          styles.push(`--shiki-dark:${darkTheme.foreground}`)
         }
       }
-      newPreAttrs.style = styles.join(';')
+      if (options.themes || styles.length > 0) newPreAttrs.style = styles.join(';')
     }
 
     const codeEl = node[2] as ElementNode
@@ -581,20 +759,24 @@ export function resetHighlighter(): void {
 export function createShikiPlugin<TOptions extends ShikiOptions = ShikiOptions>(
   defaultThemeLoaders: ShikiThemeLoader[] = [],
   defaultLanguageLoaders: ShikiLanguageLoader[] = []
-) {
-  return defineComarkPlugin<TOptions>((options) => {
+): (options?: TOptions) => ShikiPlugin {
+  const create = defineComarkPlugin<TOptions>((options) => {
     const tokensCache: TokensCache = new WeakMap()
+    const resolved = (options || {}) as ShikiOptions
     return {
       name: 'shiki',
       async post(state) {
         state.tree = await highlightCodeBlocks(
           state.tree,
-          (options || {}) as ShikiOptions,
+          resolved,
           defaultThemeLoaders,
           defaultLanguageLoaders,
           tokensCache
         )
       },
+      getHighlighter: () => getHighlighter(resolved, defaultThemeLoaders, defaultLanguageLoaders),
     }
   })
+
+  return create as (options?: TOptions) => ShikiPlugin
 }

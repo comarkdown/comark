@@ -88,7 +88,7 @@ const result = await parseMarkdown(content, {
 
 ### Core entry (minimal bundle)
 
-To exclude the default theme and language chunks from your bundle, import from `@comark/plugin-shiki/core`. Both `themes` and `languages` are **required** (`ShikiCoreOptions`), and there are no `registerDefault*` flags:
+To exclude the default theme and language chunks from your bundle, import from `@comark/plugin-shiki/core`. Both `themes` and `languages` are **required** (`ShikiCoreOptions`) unless you pass an existing `highlighter`, and there are no `registerDefault*` flags:
 
 ```typescript
 import shiki from '@comark/plugin-shiki/core'
@@ -283,19 +283,85 @@ Set `preStyles: true` to add inline background and foreground colors to `<pre>` 
 
 ```typescript
 import shiki from '@comark/plugin-shiki'
-// shiki(options?: ShikiOptions): ComarkPlugin
+// shiki(options?: ShikiOptions): ShikiPlugin
 ```
 
-Returns a `ComarkPlugin` with bundled Material themes and the default language set. Options are optional.
+Returns a `ShikiPlugin` with bundled Material themes and the default language set. Options are optional.
 
 ### `shiki(options)` (core entry)
 
 ```typescript
 import shiki from '@comark/plugin-shiki/core'
-// shiki(options: ShikiCoreOptions): ComarkPlugin
+// shiki(options: ShikiCoreOptions): ShikiPlugin
 ```
 
-Returns a `ComarkPlugin` with **no** bundled themes or languages. `themes` and `languages` are required. Import them from `@shikijs/themes` and `@shikijs/langs`.
+Returns a `ShikiPlugin` with **no** bundled themes or languages. `themes` and `languages` are required unless you pass an existing `highlighter`. Import them from `@shikijs/themes` and `@shikijs/langs`.
+
+### `plugin.getHighlighter()`
+
+Every plugin returned by either entry exposes the highlighter it highlights with:
+
+```typescript
+const plugin = shiki()
+const highlighter = await plugin.getHighlighter()
+```
+
+The result is a `ShikiPrimitive`, so the `shiki/core` helpers work with it directly:
+
+```typescript
+import { codeToHtml, codeToTokens } from 'shiki/core'
+
+const html = codeToHtml(highlighter, 'const answer = 42', { lang: 'typescript', theme: 'material-theme-lighter' })
+const { tokens } = codeToTokens(highlighter, 'const answer = 42', {
+  lang: 'typescript',
+  theme: 'material-theme-lighter'
+})
+```
+
+When the plugin was created with `highlighter`, this returns that instance. Otherwise it returns the shared instance with the plugin's configured themes and languages loaded.
+
+### `getHighlighter(options?)`
+
+Returns the highlighter the entry shares between plugins, creating it on first call:
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki'
+
+const highlighter = await getHighlighter()
+```
+
+On the core entry, pass `ShikiCoreOptions` the first time. Later calls can omit them and reuse the initialized highlighter:
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki/core'
+import javascript from '@shikijs/langs/javascript'
+import githubLight from '@shikijs/themes/github-light'
+
+const highlighter = await getHighlighter({ languages: [javascript], themes: { light: githubLight } })
+const again = await getHighlighter()
+```
+
+### `highlightCodeBlocks(document, options?)`
+
+Highlights the code blocks in an already parsed document and returns a new document:
+
+```typescript
+import { highlightCodeBlocks } from '@comark/plugin-shiki'
+
+const highlighted = await highlightCodeBlocks(document, {
+  themes: { light: githubLight, dark: githubDark }
+})
+```
+
+### `resetHighlighter()`
+
+Drops the shared highlighter so the next `getHighlighter()` call builds a new one. Useful in tests:
+
+```typescript
+import { resetHighlighter } from '@comark/plugin-shiki'
+
+resetHighlighter()
+```
 
 ---
 
@@ -304,13 +370,14 @@ Returns a `ComarkPlugin` with **no** bundled themes or languages. `themes` and `
 Each entry point has its own options type:
 
 - **`ShikiOptions`** (`@comark/plugin-shiki`): `themes` and `languages` are optional, with `registerDefaultThemes` and `registerDefaultLanguages` flags.
-- **`ShikiCoreOptions`** (`@comark/plugin-shiki/core`): `themes` and `languages` are **required**, with nothing bundled by default.
+- **`ShikiCoreOptions`** (`@comark/plugin-shiki/core`): `themes` and `languages` are **required** unless you pass a [`highlighter`](#highlighter), with nothing bundled by default.
 
 ### Standard (`ShikiOptions`)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| [`themes`](#themes) | `object` | Material themes | Light and dark theme registrations |
+| [`highlighter`](#highlighter) | `ShikiPrimitive \| Promise<ShikiPrimitive>` | `undefined` | Reuse an existing Shiki highlighter |
+| [`themes`](#themes) | `object` | Material themes | Light and dark theme registrations, or names of themes the highlighter loaded |
 | [`languages`](#languages) | `Array<LanguageRegistration \| LanguageRegistration[]>` | `undefined` | Extra languages (merged onto the default set) |
 | [`transformers`](#transformers-1) | `ShikiTransformer[]` | `undefined` | Shiki transformers applied to every block |
 | [`preStyles`](#prestyles) | `boolean` | `false` | Add inline background/foreground styles to `<pre>` |
@@ -322,7 +389,8 @@ Each entry point has its own options type:
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `themes` | `object` | **required** | Light and/or dark theme registrations |
+| [`highlighter`](#highlighter) | `ShikiPrimitive \| Promise<ShikiPrimitive>` | `undefined` | Reuse an existing Shiki highlighter; makes `themes` and `languages` optional |
+| `themes` | `object` | **required** | Light and/or dark theme registrations, or names of themes the highlighter loaded |
 | `languages` | `Array<LanguageRegistration \| LanguageRegistration[]>` | **required** | Languages to register |
 | `transformers` | `ShikiTransformer[]` | `undefined` | Shiki transformers applied to every block |
 | `preStyles` | `boolean` | `false` | Add inline background/foreground styles to `<pre>` |
@@ -348,7 +416,9 @@ shiki({
 })
 ```
 
-**Standard default:** `{ light: materialThemeLighter, dark: materialThemePalenight }` (when `registerDefaultThemes` is true). **Core:** required (at least one of `light` / `dark`).
+A value can also be the name of a theme the highlighter already loaded, for example `'github-light'` on a plugin created with [`highlighter`](#highlighter).
+
+**Standard default:** `{ light: materialThemeLighter, dark: materialThemePalenight }` (when `registerDefaultThemes` is true). **Core:** required (at least one of `light` / `dark`) unless `highlighter` is passed.
 
 ### `languages`
 
@@ -367,7 +437,41 @@ shiki({
 })
 ```
 
-**Standard default:** `undefined` (default set still registered via `registerDefaultLanguages`). **Core:** required.
+**Standard default:** `undefined` (default set still registered via `registerDefaultLanguages`). **Core:** required unless `highlighter` is passed.
+
+### `highlighter`
+
+Reuse a Shiki highlighter you already created instead of the plugin's shared instance. This is useful when the same highlighter also powers other parts of your app:
+
+```typescript
+import { createHighlighter } from 'shiki'
+import shiki from '@comark/plugin-shiki'
+
+const highlighter = await createHighlighter({
+  themes: ['github-light', 'github-dark'],
+  langs: ['typescript', 'javascript'],
+})
+
+const plugin = shiki({ highlighter })
+```
+
+The plugin never loads its default themes, default languages, or the Comark grammar into a highlighter you pass. When you omit `themes`, the first light and the first dark theme the highlighter loaded are used. The `themes` and `languages` you pass alongside it are loaded only when the highlighter does not have them yet.
+
+Theme names are accepted in `themes` when the highlighter already loaded them:
+
+```typescript
+shiki({
+  highlighter,
+  themes: { light: 'github-light', dark: 'github-dark' },
+  preStyles: true,
+})
+```
+
+::note
+On the core entry, `highlighter` makes `themes` and `languages` optional, because the highlighter already ships its own.
+::
+
+**Default:** `undefined`
 
 ### `transformers`
 
@@ -388,7 +492,7 @@ shiki({
 
 ### `preStyles`
 
-Add inline background and foreground color styles to `<pre>` elements based on the active theme.
+Add inline background and foreground color styles to `<pre>` elements based on the active theme. With a [`highlighter`](#highlighter) and no `themes`, the colors come from the themes it loaded.
 
 ```typescript
 shiki({ preStyles: true })
