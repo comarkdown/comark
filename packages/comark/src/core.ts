@@ -105,11 +105,17 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
 
       const prevOutput = lastOutput
       const isStartsWithLastInput = markdown.startsWith(lastInput ?? '')
+      // A leading `---` (optionally after a byte order mark) may be frontmatter,
+      // whose body auto-close hides until the block closes. A shorter frame cannot
+      // tell an opener from a rule, so reusing its nodes would keep ones the
+      // frontmatter block replaces; fall back to a full parse.
+      const frontmatterCandidate =
+        markdown.charCodeAt(0) === 0xfeff ? markdown.startsWith('---', 1) : markdown.startsWith('---')
       // TODO(streaming): `]:` and the heading-tail check force a full reparse so
       // reference definitions / heading IDs stay correct. Find a way to keep
       // incremental reuse here (carry env.references + id counters into the tail
       // parse, or patch completed nodes) without scanning/reparsing the prefix.
-      if (opts.streaming && prevOutput && isStartsWithLastInput && !markdown.includes(']:')) {
+      if (opts.streaming && prevOutput && isStartsWithLastInput && !frontmatterCandidate && !markdown.includes(']:')) {
         const { remainingMarkdownStartLine, reusedNodes, remainingMarkdown } = extractReusableNodes(
           markdown,
           prevOutput
@@ -178,13 +184,16 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       nodesSpan.end()
 
       const frontmatterData = (state.frontmatter ?? {}) as Record<string, any>
-      const frontmatterText = (state.frontmatterText ?? '') as string
 
       let nextCachedOutput: MarkdownDocument | null = null
       if (opts.streaming) {
+        // A leading `---` skips reuse (see `frontmatterCandidate` above), so the
+        // frontmatter plugin always parses the full markdown here; when it does run
+        // over a reused suffix there is no frontmatter to carry, so `frontmatterData`
+        // is authoritative. Carrying the previous frame's value would keep a
+        // frontmatter the new text no longer has.
         state.tree = {
-          frontmatter:
-            frontmatterText || !isStartsWithLastInput ? frontmatterData : (prevOutput?.frontmatter ?? frontmatterData),
+          frontmatter: frontmatterData,
           meta: {},
           nodes: [...state.reusableNodes, ...nodes],
         }

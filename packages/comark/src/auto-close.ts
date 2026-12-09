@@ -131,6 +131,9 @@ export function autoCloseMarkdown(markdown: string, options: AutoCloseOptions = 
   }
 
   let source = options.dropTrailingOpeners === true ? dropTrailingOpeners(markdown, o.inlineCode) : markdown
+  // A marker that ends a finished block (a rule, a fence closer, a closing `$$`)
+  // is not a half-typed opener, so a streaming frame keeps it.
+  if (source !== markdown && endsWithFinishedBlock(markdown, o)) source = markdown
   let doc = scanBlocks(source, o)
   if (options.dropTrailingOpeners === true && !doc.openShield) {
     const lineStart = source.lastIndexOf('\n') + 1
@@ -154,7 +157,11 @@ export function autoCloseMarkdown(markdown: string, options: AutoCloseOptions = 
 
   if (o.blockMath && doc.mathOpen) result += result.endsWith('\n') ? '$$' : '\n$$'
 
-  if (doc.fmOpen && doc.fmContent) result = closeDelimiterLine(result, '-', 3)
+  // A stream still inside a leading frontmatter block shows nothing: close the block so
+  // the frontmatter plugin strips it, or, with no body, drop the opener and its blank lines.
+  // A trailing half-typed closer (`-` or `--`) is not body, so completing it in place would
+  // leave an empty frontmatter the plugin keeps; that case drops the block instead.
+  if (doc.fmOpen) result = doc.fmContent ? closeDelimiterLine(result, '-', 3) : ''
 
   if (o.syntax) result = closeComponents(result, source, doc.comps, doc.start >= 0)
 
@@ -230,6 +237,24 @@ function scanBlocks(src: string, o: Opts): DocState {
     let en = le
     while (en > st && isSpaceCode(src.charCodeAt(en - 1))) en--
     const c0 = st < en ? src.charCodeAt(st) : -1
+
+    // An open leading frontmatter block swallows every later line: none of them opens a
+    // fence, a raw tag, or math. Only a column-0 `---` with optional trailing whitespace
+    // closes it, the line `findClosingDelimiter` accepts (an indented or longer run does not).
+    if (fmOpen) {
+      if (
+        st === ls &&
+        en - st === 3 &&
+        src.charCodeAt(ls) === 45 &&
+        src.charCodeAt(ls + 1) === 45 &&
+        src.charCodeAt(ls + 2) === 45
+      ) {
+        fmOpen = false
+      } else if (c0 !== -1 && !isPartialDashLine(src, st, en)) {
+        fmContent = true
+      }
+      continue
+    }
 
     if (raw !== null) {
       if (RAW_TEXT_CLOSE_RE[raw].test(src.slice(ls, le))) raw = null
@@ -307,11 +332,6 @@ function scanBlocks(src: string, o: Opts): DocState {
           src.charCodeAt(st + 3) === 45))
     ) {
       fmOpen = true
-      continue
-    }
-    if (fmOpen) {
-      if (dashes) fmOpen = false
-      else if (c0 !== -1) fmContent = true
       continue
     }
 
@@ -457,6 +477,13 @@ function columnsOf(src: string, from: number, to: number): number {
 
 function isIndentCode(c: number): boolean {
   return c === 32 || c === 9
+}
+
+/** A half-typed closing delimiter: one or two dashes and nothing else (`-`, `--`). */
+function isPartialDashLine(src: string, st: number, en: number): boolean {
+  const len = en - st
+  if (len === 0 || len > 2 || src.charCodeAt(st) !== 45) return false
+  return len === 1 || src.charCodeAt(st + 1) === 45
 }
 
 /** True when a line opens a new block, so paragraph joining must not cross it. */
@@ -1248,6 +1275,53 @@ function dropTrailingOpeners(text: string, inlineCode: boolean): string {
   if (isAlnum(codePointBefore(text, i))) return text
 
   return text.slice(0, trimBack(text, i)) + text.slice(ws)
+}
+
+/**
+ * True when the last non-blank line is a finished block marker a streaming frame
+ * must keep: a thematic break, a fence closer, or a `$$` line that closes an
+ * open `$$` block. Unlike a half-typed opener these end a complete block, so the
+ * trailing-opener drop leaves them alone (SPEC/auto-close.md, Trailing openers).
+ */
+function endsWithFinishedBlock(text: string, o: Opts): boolean {
+  let en = text.length
+  while (en > 0 && isSpaceCode(text.charCodeAt(en - 1))) en--
+  if (en === 0) return false
+  const ls = text.lastIndexOf('\n', en - 1) + 1
+  let st = ls
+  while (st < en && isIndentCode(text.charCodeAt(st))) st++
+  if (st === en) return false
+  const c0 = text.charCodeAt(st)
+  const column = columnsOf(text, ls, st)
+
+  // A thematic break: three or more of one of `*`, `-`, `_`, optionally
+  // separated by spaces or tabs, and nothing else.
+  if ((c0 === 42 || c0 === 45 || c0 === 95) && column <= 3) {
+    let markers = 0
+    for (let i = st; i < en; i++) {
+      const c = text.charCodeAt(i)
+      if (c === c0) markers++
+      else if (c !== 32 && c !== 9) return false
+    }
+    if (markers >= 3) return true
+  }
+
+  // A fence line: a bare run of three or more backticks or tildes. It is a
+  // closer only when it closes the fence opened before it, which the block scan
+  // decides; an opener leaves EOF inside the fence.
+  if ((c0 === 96 || c0 === 126) && column <= 3) {
+    let run = 1
+    while (st + run < en && text.charCodeAt(st + run) === c0) run++
+    if (run >= 3 && st + run === en) return !scanBlocks(text, o).openShield
+  }
+
+  // A `$$` line is a closer only when it closes the `$$` block opened before it,
+  // so read the math toggle whether or not the caller enabled block math.
+  if (c0 === 36 && column <= 3 && en - st === 2 && text.charCodeAt(st + 1) === 36) {
+    return !scanBlocks(text, { ...o, blockMath: true }).openShield
+  }
+
+  return false
 }
 
 /** True when `text[from, to)` holds anything other than whitespace. */

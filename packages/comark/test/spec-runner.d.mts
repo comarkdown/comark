@@ -22,6 +22,7 @@ export interface SpecOptions {
   comparisonOperators: boolean
   dropTrailingOpeners: boolean
   setextGuard: boolean
+  frontmatter: boolean
   streaming: boolean
   [key: string]: unknown
 }

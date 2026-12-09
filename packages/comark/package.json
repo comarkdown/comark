@@ -80,7 +80,9 @@
   "devDependencies": {
     "@json-render/core": "catalog:",
     "@shikijs/twoslash": "catalog:",
+    "@tanstack/oracles": "catalog:",
     "@types/markdown-it": "catalog:",
+    "fast-check": "catalog:",
     "github-slugger": "catalog:",
     "hast-util-to-string": "catalog:",
     "shiki": "catalog:",

@@ -43,6 +43,7 @@ export const DEFAULT_SPEC_OPTIONS = {
   comparisonOperators: true,
   dropTrailingOpeners: false,
   setextGuard: false,
+  frontmatter: false,
   streaming: false,
 }
 
