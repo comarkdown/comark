@@ -44,6 +44,8 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 ├── vitest.config.ts      # Root Vitest config, scoped to `test/`
 ├── .oxlintrc.json        # oxlint rules
 ├── .oxfmtrc.json         # oxfmt formatting rules
+├── eslint.oracle.config.mjs # @tanstack/eslint-plugin-oracles rules for oracle files and src probes
+├── .agents/skills/       # Pointers to the @tanstack/oracles skills in node_modules
 └── package.json          # Root scripts
 ```
 
@@ -107,7 +109,7 @@ packages/comark/
 │       │   └── syntax/       # Scanners for `{props}`, `[brackets]`, and block params
 │       └── stringify/        # AST to Markdown/HTML string engine (`state.ts`, `handlers/`, `transform-node.ts`)
 ├── SPEC/                     # Behavioral spec fixtures (CommonMark, GFM, HTML, COMARK, auto-close.md)
-└── test/                     # Vitest unit and spec tests
+└── test/                     # Vitest unit and spec tests; *oracle*.test.ts are @tanstack/oracles oracles
 ```
 
 ## Renderer packages
@@ -366,7 +368,10 @@ pnpm test           # Run all package test suites
 pnpm test:spec      # Run SPEC fixtures only
 pnpm test:sanitizer # Run vercel-labs/markdown-sanitizers fixtures against `security`
 pnpm bench          # Run CodSpeed Vitest benches (`benchmarks/*.bench.ts`)
-pnpm lint           # oxlint + oxfmt --check + comark-lint on docs/content
+pnpm lint           # oxlint + oxfmt --check + oracle ESLint rules + comark-lint on docs/content
+pnpm lint:oracles   # @tanstack/eslint-plugin-oracles on oracle files and production probes
+pnpm test:oracles   # Run the oracle files (packages/comark/test/*oracle*.test.ts)
+pnpm test:oracle-gaps # Gap check: run the oracles against mutants of the owned source
 pnpm lint:fix       # oxlint --fix + oxfmt
 pnpm typecheck      # Root `tsc --noEmit`
 pnpm verify         # lint + test + typecheck
@@ -386,6 +391,81 @@ pnpm dev:<name>     # Start an example app (vue, react, svelte, angular, html, a
 - **Benchmarks (`benchmarks/*.bench.ts`)**: Run through `benchmarks/vitest.config.ts` with `@codspeed/vitest-plugin` (a no-op outside CodSpeed). Benches use the Vitest 5 API: one `test('group', async ({ bench }) => ...)` per group calling `bench.compare(bench('name', fn), ...)`; CodSpeed ids are `<file>::<test name>::<bench name>`, and `pnpm bench -t <pattern>` matches the group name (e.g. `pnpm bench -t 'parse html'`). Shared inputs live in `benchmarks/fixtures.ts`. Never rename an existing bench or edit a shared fixture (it resets CodSpeed history); add a new one instead. Warm parsers at module scope. Give each streaming bench a dedicated parser and reset it with `{ streaming: false }` inside the bench body so the incremental cache does not short-circuit.
 - **Bundle size snapshot (`test/bundle.test.ts`)**: Measures unpacked published size via `npm pack --dry-run`. Check after a real build with `pnpm prepack && pnpm vitest run test/bundle.test.ts`, update with `-u` when size changes are expected, then restore dev stubs with `pnpm stub`. In `bundle-snapshot.yml`, PR code runs only in the tokenless `build` job; the write-scoped `update` job verifies the artifact against the head SHA, and fork PRs get the patch posted as a comment instead. `GITHUB_TOKEN` commits do not reliably re-trigger `ci`, so re-run it manually to refresh a stale red check. Requires repo workflow permissions set to *Read and write*.
 - **Commits and releases**: Use Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`, `feat!:`). Merging the `release/vX.Y.Z` PR created by `uppt` tags, creates the GitHub Release, packs packages (`workspace:*` rewritten to exact versions), and stages tarballs on npm (`pack` installs with `--ignore-scripts`; approve staged versions on npmjs.com). Prereleases: `gh workflow run release.yml -f prerelease=beta`. Release notes live in GitHub Releases; there are no `CHANGELOG.md` files. Agent skills are served from `comark.dev` (`docs/skills/`), not packed into npm tarballs.
+
+<!-- BEGIN @tanstack/oracles (template 4) -->
+
+## Oracle tests
+
+This repository tests its design with `@tanstack/oracles`. An oracle
+captures the code's design as laws and enforces them against an independent
+model. Work oracle first, production second.
+
+**Who owns what.** The laws belong to the people who maintain this
+repository: what the code promises, the authority for each promise, and its
+limits. Propose a law, but do not adopt or change one without their
+approval. The production code that the oracles own is yours. Whenever you
+change it, do a good job, not a minimal or lazy one: the fast, small,
+elegant version, as an optimizing compiler for the oracle would write it.
+Anything that keeps every oracle passing is allowed, so a big refactor is
+fine when it makes the code better; the oracle is the review. Keep it in
+proportion to the task: improve the code the work touches, and when you see
+a larger win elsewhere, offer it instead of turning the task into a long
+optimization project.
+
+**How the work goes.**
+
+- **Probe first.** Before you propose anything, call the real code with
+  small scripts and show what they print. Every law and every finding comes
+  with a probe that can be rerun.
+- **Propose the laws, then build only the approved ones.** Each law is a
+  "For every …" sentence with where its promise is written: the docs, a
+  test, or a maintainer's decision. A question nobody has decided is fine:
+  state it as a limit.
+- **Red first, like TDD, but the oracle goes red.** A bug becomes a law and
+  a history that fail on the unchanged code. Then fix production at once,
+  and show the run going green.
+- **Never weaken or quarantine an oracle:** no skip, no `test.fails`, no
+  loosened expectation, no switch that turns a check off.
+- **Build the strongest model the laws need.** Compare every observable
+  result they speak about. The model states the rule a user relies on,
+  never the code's algorithm, even when the docs describe that algorithm.
+  Give each law a calibration: a wrong answer the check must reject.
+- **Run the oracles only through the gap check, never Vitest alone.** It
+  prints each test file's result first, then each gap as it is judged, and
+  ends with one `oracle-gaps: done` line. A run
+  can take minutes: start it in the background with output to a log at a
+  path of its own (never a fixed path under `/tmp`), and read the new lines
+  every few seconds, acting on a failure first. Stop a
+  run only by the process ID you recorded, never by name.
+- **Green is not done.** A gap is a change to the owned code that no law
+  notices. There are no equivalent mutants: never call one equivalent.
+  Widen the histories or the check until the oracle sees it, and keep going
+  until a bug or a design question turns up.
+- **Report classes of bugs:** the rule broken, and the measured share of
+  generated inputs that break it. Never call one minor.
+
+**Skills.**
+
+- To explore an area of the code (or the whole repository), find where an
+  oracle would help, or propose a new one, read
+  `node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md` in full
+  and follow it.
+- Before you create or change an oracle, or change production code that an
+  oracle owns, read `node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`
+  in full and follow it.
+- Before you review oracle work, read
+  `node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md` in full.
+- Before you act on review findings, read
+  `node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md` in
+  full.
+- Lint each oracle file and each changed production file after you edit it
+  (`pnpm lint:oracles`). Fix every report. Do not disable a rule.
+- Typecheck each oracle file after you edit it (`pnpm typecheck`; Vitest strips types without
+  checking them).
+- Oracle files: `packages/*/test/**/*oracle*.test.ts`. Gap check: `pnpm test:oracle-gaps`
+  (`pnpm exec oracle-gaps --package packages/comark --source src/core.ts,src/auto-close.ts,src/plugins/frontmatter.ts,src/internal/parse/utils.ts --seed 1`).
+
+<!-- END @tanstack/oracles -->
 
 ## Documentation maintenance
 
