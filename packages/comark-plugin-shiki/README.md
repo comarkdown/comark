@@ -83,7 +83,7 @@ import { comarkLanguages } from '@comark/plugin-shiki/language-comark'
 ## API
 
 - `shiki(options?)` returns the plugin. Options: `themes`, `languages`, `transformers`, `preStyles`, `inlineCode`, `registerDefaultThemes`, `registerDefaultLanguages`.
-- `getHighlighter(options?)` returns the shared `ShikiPrimitive` highlighter, compatible with the `shiki/core` helpers `codeToHtml` and `codeToTokens`; `highlightCodeBlocks(document, options?)` highlights an existing document and returns a new one.
+- `getHighlighter(options?)` returns the shared `ShikiPrimitive` highlighter, compatible with the `shiki/core` helpers `codeToHtml` and `codeToTokens`; `highlightCodeBlocks(document, options?)` highlights an existing document and returns a new document when there is code to highlight (otherwise the input document).
 - `resetHighlighter()` drops the cached highlighter, for tests.
 
 ## Documentation

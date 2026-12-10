@@ -46,9 +46,10 @@ npm install @shikijs/themes @shikijs/langs
 | `@comark/plugin-shiki` | Always |
 | [`@shikijs/themes`](https://www.npmjs.com/package/@shikijs/themes) | Importing themes such as `@shikijs/themes/github-dark` |
 | [`@shikijs/langs`](https://www.npmjs.com/package/@shikijs/langs) | Importing languages such as `@shikijs/langs/typescript` |
+| [`shiki`](https://www.npmjs.com/package/shiki) | Importing the `shiki/core` helpers, such as `codeToHtml`, directly. Under strict package managers like pnpm, a transitive dependency is not importable, so install it explicitly (`npm install shiki` / `pnpm add shiki`) |
 
 ::tip
-The standard entry ships Material themes and a default language set, so you can call `shiki()` with no options after installing only `@comark/plugin-shiki`. Install `@shikijs/themes` and `@shikijs/langs` when you pass custom `themes` or `languages`, or when you use `@comark/plugin-shiki/core`.
+The standard entry ships Material themes and a default language set, so you can call `shiki()` with no options after installing only `@comark/plugin-shiki`. Install `@shikijs/themes` and `@shikijs/langs` when you pass custom `themes` or `languages`, or when you use `@comark/plugin-shiki/core`. The only case that needs one more package is importing helpers from `shiki/core` yourself, which requires `shiki` as a direct dependency.
 ::
 
 ## Usage
@@ -331,6 +332,16 @@ const { tokens } = codeToTokens(highlighter, 'const answer: number = 42', {
 })
 ```
 
+::note
+Importing from `shiki/core` requires `shiki` as a direct dependency of your project. It ships as a dependency of `@comark/plugin-shiki`, but strict package managers such as pnpm do not expose transitive dependencies, so install it yourself first:
+
+```bash [terminal]
+npm install shiki
+# or
+pnpm add shiki
+```
+::
+
 On the core entry, `options` is required (`ShikiCoreOptions`), because nothing is bundled there:
 
 ```typescript
@@ -351,7 +362,7 @@ import { highlightCodeBlocks } from '@comark/plugin-shiki'
 // highlightCodeBlocks(tree: MarkdownDocument, options?: ShikiOptions): Promise<MarkdownDocument>
 ```
 
-Highlights every code block, and every inline code span that declares a language, in a document that is already parsed, and returns a new document. The input document is left untouched. Use it when highlighting has to happen outside `parseMarkdown()`, for example in a renderer or a separate pipeline stage:
+Highlights every code block, and every inline code span that declares a language, in a document that is already parsed. When there is code to highlight it returns a new document and leaves the input untouched; when the document has no eligible code it returns the input document as-is, so do not rely on a new identity in that case. Use it when highlighting has to happen outside `parseMarkdown()`, for example in a renderer or a separate pipeline stage:
 
 ```typescript
 import { parseMarkdown } from 'comark'
