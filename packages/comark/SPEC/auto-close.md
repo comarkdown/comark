@@ -3323,6 +3323,55 @@ opener:
 + hello
 ```
 
+A finished block marker on its own line is not a half-typed opener, so the drop keeps
+it: a fence closer (backtick or tilde), a thematic break (`*`, `-` or `_`, with or without
+spaces), and a `$$` line that closes an open `$$` block:
+
+```diff opts="dropTrailingOpeners: true"
+- ```\nx\n```
++ ```\nx\n```
+```
+
+```diff opts="dropTrailingOpeners: true"
+- ```\nx\n```\n
++ ```\nx\n```\n
+```
+
+```diff opts="dropTrailingOpeners: true"
+- ~~~\nx\n~~~
++ ~~~\nx\n~~~
+```
+
+```diff opts="dropTrailingOpeners: true"
+- ***
++ ***
+```
+
+```diff opts="dropTrailingOpeners: true"
+- ___
++ ___
+```
+
+```diff opts="dropTrailingOpeners: true"
+- * * *
++ * * *
+```
+
+```diff opts="dropTrailingOpeners: true"
+- p\n\n***
++ p\n\n***
+```
+
+```diff opts="dropTrailingOpeners: true"
+- $$\nx\n$$
++ $$\nx\n$$
+```
+
+```diff opts="dropTrailingOpeners: true"
+- - a\n\n  ```\n  x\n  ```
++ - a\n\n  ```\n  x\n  ```
+```
+
 ---
 
 ## Markers stay when the drop flag is off
@@ -3807,4 +3856,92 @@ Dropping a partial closer is safe: the heal still emits the full one.
 ```diff opts="dropTrailingOpeners: true"
 - ~~strike.~
 + ~~strike.~~
+```
+
+## Frontmatter
+
+A stream whose first line is `---` (optionally after a byte order mark) may be frontmatter, so
+auto-close shows nothing until a closing line arrives. With `frontmatter: true` an opener and
+blank lines vanish, and an open block is completed so the parser strips it. Only a column-0
+`---` with optional trailing spaces or tabs closes the block: an indented ` ---` and a longer
+run do not, and each stays body content.
+
+```diff opts="frontmatter: true"
+- ---
++
+```
+
+```diff opts="frontmatter: true"
+- ---\n
++
+```
+
+```diff opts="frontmatter: true"
+- ---\n\n
++
+```
+
+```diff opts="frontmatter: true"
+- ---\n```js
++ ---\n```js\n---
+```
+
+```diff opts="frontmatter: true"
+- ---\n```\nx
++ ---\n```\nx\n---
+```
+
+```diff opts="frontmatter: true"
+- ---\na\n ---
++ ---\na\n ---\n---
+```
+
+```diff opts="frontmatter: true"
+- ---\ntitle: x
++ ---\ntitle: x\n---
+```
+
+```diff opts="frontmatter: true"
+- ---\na\n```
++ ---\na\n```\n---
+```
+
+```diff opts="frontmatter: true"
+- ﻿---\nhi
++ ﻿---\nhi\n---
+```
+
+```diff opts="frontmatter: true"
+- ---\ntitle: x\n---\n\nhi
++ ---\ntitle: x\n---\n\nhi
+```
+
+```diff opts="frontmatter: true"
+- ---\ntitle: x\n---  
++ ---\ntitle: x\n---  
+```
+
+A trailing half-typed closer with no body before it is not content, so the block still shows
+nothing; with body before it the closer completes in place:
+
+```diff opts="frontmatter: true"
+- ---\n-
++
+```
+
+```diff opts="frontmatter: true"
+- ---\n--
++
+```
+
+```diff opts="frontmatter: true"
+- ---\ntitle: Test\n-
++ ---\ntitle: Test\n---
+```
+
+A document that does not start with the opener keeps its rule:
+
+```diff opts="frontmatter: true"
+- intro\n\n---\n\nhi
++ intro\n\n---\n\nhi
 ```

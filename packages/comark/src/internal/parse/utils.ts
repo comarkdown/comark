@@ -128,32 +128,92 @@ function lineStartOffset(markdown: string, line: number): number {
 }
 
 /**
+ * True when line `line` of `markdown` is blank (spaces or tabs only), or past the
+ * last line. A blank line is the only place a later block cannot merge across, so
+ * it is the only safe place to cut the reusable prefix from the residual text.
+ */
+function isBlankLineAt(markdown: string, line: number): boolean {
+  const offset = lineStartOffset(markdown, line)
+  if (offset === -1) return true
+  for (let i = offset; i < markdown.length; i++) {
+    const c = markdown.charCodeAt(i)
+    if (c === 10 /* \n */) return true
+    if (!isSpaceCode(c)) return false
+  }
+  return true
+}
+
+/** `$.line` of a node, or `undefined` for text nodes and nodes without a position. */
+function nodeLine(node: Node): number | undefined {
+  return Array.isArray(node) ? (node[1] as ElementNodeAttributes | undefined)?.$?.line : undefined
+}
+
+/**
+ * Blocks that can still absorb a following block across a blank line: a loose list
+ * keeps taking items, a block quote keeps taking paragraphs, and an indented code
+ * block (`pre`) keeps taking indented lines. Reusing one and reparsing a matching
+ * residual would split (or duplicate) what a fresh parse keeps whole. Fenced
+ * `pre` really is terminated by its fence, but it shares the tag and staying
+ * conservative there only costs an occasional reparse.
+ */
+const CONTINUABLE_TAGS = new Set(['ul', 'ol', 'blockquote', 'pre'])
+
+/**
+ * A boundary node may be reused only when nothing after it can still change it:
+ * the residual `markdown` starts at a blank line, and the reused nodes' lines
+ * strictly increase. A node placed by a wrong or shared `$.line` (adjacent raw
+ * HTML blocks, a row under a paragraph, an inline component sharing a heading's
+ * line) fails one of these, so the boundary steps back until it holds.
+ */
+function isReusableBoundary(markdown: string, nodes: readonly Node[], boundary: number): boolean {
+  let previousLine = -1
+  for (let j = 0; j <= boundary; j++) {
+    const line = nodeLine(nodes[j])
+    if (line === undefined) continue
+    if (line <= previousLine) return false
+    previousLine = line
+  }
+  if (previousLine === -1) return false
+  const last = nodes[boundary]
+  if (Array.isArray(last) && CONTINUABLE_TAGS.has(last[0] as string)) return false
+  return isBlankLineAt(markdown, previousLine)
+}
+
+/**
  * Split `lastOutput.nodes` into completed prefix nodes that can be reused and
  * the unparsed tail of `markdown`.
+ *
+ * The candidate boundary is the last positioned node before the one still
+ * streaming, then stepped back to the deepest node that sits on a blank line
+ * with strictly increasing lines ({@link isReusableBoundary}). A node the new
+ * text can still merge into or move would otherwise persist its error for the
+ * rest of the stream.
  */
 export function extractReusableNodes(markdown: string, lastOutput: MarkdownDocument) {
-  let lastValidNodeIndex = -1
-  let i = lastOutput.nodes.length - 1
+  const nodes = lastOutput.nodes
+  let boundary = -1
+  let i = nodes.length - 1
   let lastNodeIgnored = false
   while (i >= 0) {
-    const node = lastOutput.nodes[i] as ElementNode
+    const node = nodes[i] as ElementNode
     if (node[1] && node[1].$?.line) {
       if (lastNodeIgnored) {
-        lastValidNodeIndex = i
+        boundary = i
         break
-      } else {
-        lastNodeIgnored = true
       }
+      lastNodeIgnored = true
     }
     i--
   }
-  const lastNode = lastValidNodeIndex !== -1 ? lastOutput.nodes[lastValidNodeIndex] : null
+  while (boundary >= 0 && !isReusableBoundary(markdown, nodes, boundary)) boundary--
+
+  const lastNode = boundary !== -1 ? nodes[boundary] : null
   if (lastNode) {
     const remainingMarkdownStartLine = (lastNode[1] as ElementNodeAttributes).$?.line ?? 0
     const remainingOffset = lineStartOffset(markdown, remainingMarkdownStartLine)
     return {
       remainingMarkdownStartLine,
-      reusedNodes: lastOutput.nodes.slice(0, lastValidNodeIndex + 1),
+      reusedNodes: nodes.slice(0, boundary + 1),
       remainingMarkdown: remainingOffset === -1 ? '' : markdown.slice(remainingOffset),
     }
   }

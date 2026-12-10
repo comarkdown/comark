@@ -45,6 +45,12 @@ type HtmlOpenFrame = {
   block: boolean
   /** Bare-inline nodes waiting to be flushed as a single <p> on a block frame. */
   pendingInline: Node[]
+  /**
+   * Line of the close tag that popped this frame while streaming. The closing tag
+   * can sit partway into a shared paragraph token (two adjacent raw HTML blocks),
+   * so the token map alone overshoots and the exact close line has to be recorded.
+   */
+  closeLine?: number
 }
 
 /** Shared mutable context for a whole document walk. */
@@ -53,6 +59,8 @@ interface ProcessState {
   /** `undefined` when auto-generated heading ids are disabled */
   headingIds?: HeadingIdTracker
   startLine: number
+  /** Absolute line of the inline token being processed, or `-1` when unknown. */
+  inlineLine: number
   autoUnwrap: boolean
   /** Whether each list item's lead paragraph drops its `<p>`, decided once per list. */
   tightItems: Map<Token, boolean>
@@ -68,9 +76,11 @@ interface ProcessState {
 
 type Processor = (tokens: Token[], start: number, state: ProcessState) => ProcessorResult
 
-function makeHtmlAttrs(attrs: Record<string, unknown>, block: boolean): Record<string, unknown> {
+function makeHtmlAttrs(attrs: Record<string, unknown>, block: boolean, line?: number): Record<string, unknown> {
+  const $: Record<string, unknown> = block ? { html: 1, block: 1 } : { html: 1, block: 0 }
+  if (line !== undefined) $.line = line
   return {
-    $: block ? { html: 1, block: 1 } : { html: 1, block: 0 },
+    $,
     ...attrs,
   }
 }
@@ -178,7 +188,8 @@ function frameToNode(frame: HtmlOpenFrame): ElementNode | CommentNode {
     const body = chunks.length > 0 ? `\n\n${chunks.join('\n\n')}\n\n` : ''
     return [null, {}, body] as CommentNode
   }
-  return makeElementNode(frame.tag as string, makeHtmlAttrs(frame.attrs, frame.block), frame.children)
+  const line = frame.closeLine === undefined ? undefined : frame.closeLine + 1
+  return makeElementNode(frame.tag as string, makeHtmlAttrs(frame.attrs, frame.block, line), frame.children)
 }
 
 /** Nest a finished block node into the open HTML frame, or return it free. */
@@ -292,33 +303,67 @@ function processToken(tokens: Token[], i: number, state: ProcessState): Processo
  *   on the HTML stack as a whole unit via deliverBlock. Tags opened within
  *   the run always receive the nodes up to their close tag.
  */
-function processInline(inlineTokens: Token[], state: ProcessState, nestHtml = true): Node[] {
+function processInline(inlineTokens: Token[], state: ProcessState, nestHtml = true, startLine = -1): Node[] {
   const nodes: Node[] = []
   const depth = state.htmlStack.length
   let i = 0
+  let line = startLine
 
   while (i < inlineTokens.length) {
+    // Only the HTML close path reads this: it records the exact close line, which
+    // a shared paragraph token would otherwise overshoot (adjacent raw HTML blocks).
+    if (line >= 0) state.inlineLine = line
     const result = processToken(inlineTokens, i, state)
-    if (!result) {
-      i += 1
-      continue
+    const next = result ? result.nextIndex : i + 1
+    if (line >= 0) {
+      for (let k = i; k < next; k++) line = advanceLine(inlineTokens[k], line)
     }
-    const node =
-      nestHtml || state.htmlStack.length > depth ? deliverInline(state, result.node, result.inlineContent) : result.node
-    if (node !== undefined) pushNode(nodes, node)
-    i = result.nextIndex
+    if (result) {
+      const node =
+        nestHtml || state.htmlStack.length > depth
+          ? deliverInline(state, result.node, result.inlineContent)
+          : result.node
+      if (node !== undefined) pushNode(nodes, node)
+    }
+    i = next
   }
 
   return nodes
 }
 
-function preserveLineNumber(tokens: Token[], node: Node, start: number, nextIndex: number, state: ProcessState) {
-  let endLine = state.startLine
-  if (!Array.isArray(node)) return
+/** Absolute line after `token` starting from `line`, for close-tag line tracking. */
+function advanceLine(token: Token, line: number): number {
+  const content = token.content
+  if (content) {
+    for (let i = 0; i < content.length; i++) {
+      if (content.charCodeAt(i) === 10 /* \n */) line++
+    }
+  }
+  const type = token.type
+  if (type === 'softbreak' || type === 'hardbreak') line++
+  return line
+}
 
+/** Absolute start line of an inline token when positions are tracked, else `-1`. */
+function inlineStartLine(token: Token, state: ProcessState): number {
+  if (!state.preservePositions || !token.map) return -1
+  return token.map[0] + state.startLine
+}
+
+function preserveLineNumber(tokens: Token[], node: Node, start: number, nextIndex: number, state: ProcessState) {
+  if (!Array.isArray(node)) return
+  const attrs = node[1] as Record<string, unknown>
+  // An HTML frame popped by a close tag already records the exact end line.
+  if ((attrs.$ as Record<string, unknown> | undefined)?.line !== undefined) return
+  let endLine = state.startLine
   for (let j = start; j < nextIndex; j++) {
-    if (tokens[j].map && tokens[j].map?.[1]) {
-      endLine = (tokens[j].map?.[1] as number) + state.startLine + (tokens[j].type?.endsWith('_close') ? 1 : 0)
+    const token = tokens[j]
+    const map = token.map
+    if (map && map[1]) {
+      // A closing-fence token (`::`, marked with `markup`) sits on a line its own
+      // map excludes, so the block end is one past it. The shorthand close sets an
+      // already-exclusive end and must not be bumped.
+      endLine = (map[1] as number) + state.startLine + (token.type.endsWith('_close') && token.markup ? 1 : 0)
     }
   }
   if (!(node[1] as Record<string, unknown>).$) {
@@ -347,7 +392,7 @@ function processChildren(
     }
 
     if (token.type === 'inline') {
-      appendNodes(children, processInline(token.children ?? [], state, nestHtml))
+      appendNodes(children, processInline(token.children ?? [], state, nestHtml, inlineStartLine(token, state)))
       i += 1
       continue
     }
@@ -448,7 +493,7 @@ function processBlockChildrenWithSlots(
     }
 
     if (token.type === 'inline') {
-      const free = processInline(token.children ?? [], state)
+      const free = processInline(token.children ?? [], state, true, inlineStartLine(token, state))
       if (currentSlot) appendNodes(currentSlot.children, free)
       else appendNodes(nodes, free)
       i += 1
@@ -791,8 +836,11 @@ const processors: Record<string, Processor> = {
       }
 
       let closed: Node | undefined
+      const closeLine = state.preservePositions && state.inlineLine >= 0 ? state.inlineLine : undefined
       while (state.htmlStack.length > idx) {
-        const node = frameToNode(state.htmlStack.pop()!)
+        const frame = state.htmlStack.pop()!
+        if (frame.closeLine === undefined) frame.closeLine = closeLine
+        const node = frameToNode(frame)
         // Nested auto-closed frames nest into the next outer open frame.
         if (state.htmlStack.length > idx) {
           deliverInline(state, node)
@@ -826,6 +874,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     preservePositions: options.preservePositions ?? false,
     headingIds: createHeadingIdTracker(options.headingIds ?? true),
     startLine: options.startLine ?? 0,
+    inlineLine: -1,
     autoUnwrap: options.autoUnwrap ?? false,
     tightItems: new Map(),
     htmlStack: [],
@@ -838,7 +887,7 @@ export function tokenListToTree(tokens: Token[], options: ProcessorOptions = {})
     const token = tokens[i]
 
     if (token.type === 'inline') {
-      const free = processInline(token.children ?? [], state)
+      const free = processInline(token.children ?? [], state, true, inlineStartLine(token, state))
       // Free inline at block level (rare): nest when stack is open, else emit.
       if (state.htmlStack.length > 0) {
         for (const n of free) state.htmlStack[state.htmlStack.length - 1].children.push(n)

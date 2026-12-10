@@ -23,23 +23,52 @@ function outputWithLine(line: number): MarkdownDocument {
 }
 
 describe('extractReusableNodes', () => {
-  const markdowns = ['', 'one', 'one\ntwo\nthree', 'one\n', 'a\r\nb\r\nc\n\nd', '\n\nx']
-  const cases: Array<[string, number]> = []
-  for (const markdown of markdowns) {
-    for (const line of [1, 2, 3, 5, 9]) {
-      cases.push([markdown, line])
-    }
-  }
+  // The candidate boundary is the last positioned node before the one still
+  // streaming. It is reused only when it sits on a blank line (so no following
+  // block can merge into it, a row under a paragraph being the documented defect)
+  // and its line strictly exceeds the previous node's (so a wrong or shared
+  // `$.line` cannot reorder the prefix). Lists, quotes and code blocks absorb a
+  // following block across a blank line and are never a boundary.
 
-  it.each(cases)('slices the tail of %j from line %i', (markdown, line) => {
-    const lastOutput = outputWithLine(line)
+  it('reuses the prefix up to a boundary that sits on a blank line', () => {
+    const lastOutput = outputWithLine(3)
+    // line 3 is the blank line between `y` and `z`.
+    const result = extractReusableNodes('x\n\ny\n\nz', lastOutput)
+
+    expect(result.remainingMarkdownStartLine).toBe(3)
+    expect(result.reusedNodes).toEqual(lastOutput.nodes.slice(0, 2))
+    expect(result.remainingMarkdown).toBe('\nz')
+  })
+
+  it('reuses nothing when the residual can still merge into the boundary', () => {
+    // `z` follows `y` with no blank line, so the paragraph at line 2 is unfinished.
+    const lastOutput = outputWithLine(2)
+    const markdown = 'x\ny\nz\n\nw'
     const result = extractReusableNodes(markdown, lastOutput)
 
-    expect(result.reusedNodes).toEqual(lastOutput.nodes.slice(0, 2))
-    // Equivalent to `markdown.split('\n').slice(startLine).join('\n') || ''`.
-    expect(result.remainingMarkdown).toBe(
-      markdown.split('\n').slice(result.remainingMarkdownStartLine).join('\n') || ''
-    )
+    expect(result.remainingMarkdownStartLine).toBe(0)
+    expect(result.reusedNodes).toEqual([])
+    expect(result.remainingMarkdown).toBe(markdown)
+  })
+
+  it('never stops on a list, quote, or code block boundary', () => {
+    // A blank line does not end these blocks: a following item, paragraph, or
+    // indented line still joins them, so reuse would split one block in two.
+    for (const tag of ['ul', 'ol', 'blockquote', 'pre']) {
+      const lastOutput: MarkdownDocument = {
+        frontmatter: {},
+        meta: {},
+        nodes: [
+          ['p', { $: { line: 1 } }, 'keep'],
+          [tag, { $: { line: 3 } }, 'block'],
+          ['p', { $: { line: 5 } }, 'tail'],
+        ],
+      }
+      const result = extractReusableNodes('x\n\ny\n\nz', lastOutput)
+
+      expect(result.remainingMarkdownStartLine).toBe(1)
+      expect(result.reusedNodes).toEqual([lastOutput.nodes[0]])
+    }
   })
 
   it('returns the whole markdown when no node carries a line', () => {
@@ -50,9 +79,8 @@ describe('extractReusableNodes', () => {
     expect(result.reusedNodes).toEqual([])
   })
 
-  it('returns an empty tail past the last line and keeps the preceding line', () => {
+  it('returns an empty tail past the last line', () => {
     expect(extractReusableNodes('one\ntwo\nthree\n', outputWithLine(4)).remainingMarkdown).toBe('')
-    expect(extractReusableNodes('one\ntwo\nthree\n', outputWithLine(2)).remainingMarkdown).toBe('three\n')
   })
 })
 

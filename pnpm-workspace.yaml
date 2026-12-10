@@ -166,6 +166,11 @@ catalog:
 
   # Testing
   "@codspeed/vitest-plugin": ^6.1.1
+  "@tanstack/eslint-plugin-oracles": ^0.0.1
+  "@tanstack/oracles": ^0.0.4
+  "@typescript-eslint/parser": ^8.75.0
+  eslint: ^9.39.5
+  fast-check: ^4.11.0
   happy-dom: ^21.0.4
   tinybench: ^6.2.5
   vitest: ^5.1.2
@@ -202,3 +207,4 @@ minimumReleaseAgeExclude:
   - markdown-exit@2.1.0
   - esrap@2.4.2
   - svelte@5.58.0
+  - "@tanstack/oracles@0.0.4"

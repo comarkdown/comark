@@ -40,7 +40,8 @@ function map(opts: SpecOptions): Record<string, unknown> {
     inlineMath: generic.inlineMath === true,
     // SPEC is CommonMark/GFM: disable Comark component closing.
     syntax: false,
-    frontmatter: false,
+    // Frontmatter completion is comark-only and opt-in per case.
+    frontmatter: opts.frontmatter === true,
   }
 }
 

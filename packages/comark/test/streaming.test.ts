@@ -220,6 +220,45 @@ describe('streaming mode', () => {
       expect(result.nodes).toEqual([])
     })
 
+    it.each([
+      ['the opener alone', '---'],
+      ['the opener and a newline', '---\n'],
+      ['the opener and blank lines', '---\n\n'],
+      ['a fence right after the opener', '---\n```js'],
+      ['a fence and its content', '---\n```\nx'],
+      ['an indented run that is not a closing line', '---\na\n ---'],
+      ['a half-typed closer', '---\n-'],
+      ['a half-typed wider closer', '---\n--'],
+      ['a byte order mark', '\uFEFF---\nhi'],
+    ])('hides the body until the block closes: %s', async (_, text) => {
+      const parse = createMarkdownParser()
+
+      const result = await parse(text, { streaming: true })
+
+      expect(result.nodes).toEqual([])
+    })
+
+    it('keeps the rule when the document does not start with the opener', async () => {
+      const parse = createMarkdownParser()
+
+      const result = await parse('intro\n\n---\n\nhi', { streaming: true })
+
+      expect(result.nodes).toMatchObject([
+        ['p', {}, 'intro'],
+        ['hr', {}],
+        ['p', {}, 'hi'],
+      ])
+    })
+
+    it('strips a closed frontmatter block and keeps the body', async () => {
+      const parse = createMarkdownParser()
+
+      const result = await parse('---\ntitle: x\n---\n\nhi', { streaming: true })
+
+      expect(result.frontmatter).toEqual({ title: 'x' })
+      expect(result.nodes).toMatchObject([['p', {}, 'hi']])
+    })
+
     it('frontmatter is preserved across continuation calls', async () => {
       const parse = createMarkdownParser()
 
