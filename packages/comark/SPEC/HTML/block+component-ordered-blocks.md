@@ -72,13 +72,31 @@ more
 ```md
 ::foo
 <div>
-para
 
+para
 
 # Title
 
-
 more
+
 </div>
 ::
+```
+
+## Markdown HTML
+
+```md
+<foo>
+
+<div>
+
+para
+
+# Title
+
+more
+
+</div>
+
+</foo>
 ```

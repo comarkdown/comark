@@ -68,3 +68,21 @@ default
 named
 ::
 ```
+
+## Markdown HTML
+
+```md
+<foo>
+
+<div>
+default
+</div>
+
+<template name="one">
+
+named
+
+</template>
+
+</foo>
+```
