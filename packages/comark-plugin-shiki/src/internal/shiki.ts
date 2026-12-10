@@ -351,17 +351,22 @@ function themeType(hl: ShikiPrimitive, name: string): 'light' | 'dark' | undefin
 }
 
 /**
- * Pick the theme names to tokenize with. Configured themes win; otherwise a
- * user-provided highlighter reports its own themes, since the Material
- * defaults are not loaded in it.
+ * Pick the themes to tokenize with. Configured themes win and are passed
+ * through as given, so a registration without a `name` still tokenizes;
+ * otherwise a user-provided highlighter reports its own themes, since the
+ * Material defaults are not loaded in it.
  */
-function resolveThemes(options: ShikiOptions, hl: ShikiPrimitive): { light: string; dark?: string } {
-  const configuredLight = themeName(options.themes?.light)
-  const configuredDark = themeName(options.themes?.dark)
+function resolveThemes(options: ShikiOptions, hl: ShikiPrimitive): { light: ShikiThemeInput; dark?: ShikiThemeInput } {
+  const configuredLight = options.themes?.light
+  const configuredDark = options.themes?.dark
   if (configuredLight || configuredDark) {
     const light = configuredLight || configuredDark || DEFAULT_LIGHT_THEME
     const dark = configuredDark || configuredLight || DEFAULT_DARK_THEME
-    return { light, dark: light !== dark ? dark : undefined }
+    const lightName = themeName(light)
+    const darkName = themeName(dark)
+    // Themes without a name can only be compared by identity.
+    const same = light === dark || (lightName !== undefined && lightName === darkName)
+    return { light, dark: same ? undefined : dark }
   }
   if (!options.highlighter) return { light: DEFAULT_LIGHT_THEME, dark: DEFAULT_DARK_THEME }
 
@@ -475,7 +480,16 @@ function tokensToSpans(line: ThemedToken[]): Node[] {
 // The streaming parser hands the same raw node to every update while its source
 // is unchanged, so a plugin keeps its tokens by raw node. Output nodes are still
 // rebuilt every time, since callers and later plugins may edit them in place.
-type TokensCache = WeakMap<ElementNode, { code: string; language: string; result: ReturnType<typeof codeToTokens> }>
+type TokensCache = WeakMap<
+  ElementNode,
+  {
+    code: string
+    language: string
+    light: ShikiThemeInput
+    dark: ShikiThemeInput | undefined
+    result: ReturnType<typeof codeToTokens>
+  }
+>
 
 /**
  * Apply syntax highlighting to all code blocks in a Comark tree
@@ -548,6 +562,9 @@ export async function highlightCodeBlocks(
   }
 
   const hasTransformers = options.transformers && options.transformers.length > 0
+  // Resolved themes are the fallback for `preStyles`, so an empty `themes: {}`
+  // next to a highlighter still describes the themes tokenization used.
+  const hasConfiguredThemes = Boolean(options.themes?.light || options.themes?.dark)
   const configuredDarkTheme = themeName(options.themes?.dark)
   const darkClassSuffix = configuredDarkTheme ? ` dark:${configuredDarkTheme}` : ''
 
@@ -599,13 +616,22 @@ export async function highlightCodeBlocks(
         // Fast path: build Nodes directly from tokens, skipping hast
         const cached = tokensCache?.get(node as ElementNode)
         const result =
-          cached?.code === code && cached.language === language
+          cached?.code === code &&
+          cached.language === language &&
+          cached.light === resolvedThemes.light &&
+          cached.dark === resolvedThemes.dark
             ? cached.result
             : codeToTokens(hl, code, {
                 lang: language,
                 themes: themeOptions,
               })
-        tokensCache?.set(node as ElementNode, { code, language, result })
+        tokensCache?.set(node as ElementNode, {
+          code,
+          language,
+          light: resolvedThemes.light,
+          dark: resolvedThemes.dark,
+          result,
+        })
         classStr = `shiki ${result.themeName || ''}`
 
         const tokenLines = result.tokens
@@ -663,9 +689,9 @@ export async function highlightCodeBlocks(
       class: userClass ? `${classStr} . ${userClass}` : classStr,
     }
 
-    if (options.preStyles && (options.themes || options.highlighter)) {
-      const lightTheme = themeColors(hl, options.themes ? options.themes.light : resolvedThemes.light)
-      const darkTheme = themeColors(hl, options.themes ? options.themes.dark : resolvedThemes.dark)
+    if (options.preStyles && (hasConfiguredThemes || options.highlighter)) {
+      const lightTheme = themeColors(hl, hasConfiguredThemes ? options.themes?.light : resolvedThemes.light)
+      const darkTheme = themeColors(hl, hasConfiguredThemes ? options.themes?.dark : resolvedThemes.dark)
       const styles: string[] = []
 
       if (lightTheme?.background) {
@@ -682,7 +708,7 @@ export async function highlightCodeBlocks(
           styles.push(`--shiki-dark:${darkTheme.foreground}`)
         }
       }
-      if (options.themes || styles.length > 0) newPreAttrs.style = styles.join(';')
+      if (hasConfiguredThemes || styles.length > 0) newPreAttrs.style = styles.join(';')
     }
 
     const codeEl = node[2] as ElementNode

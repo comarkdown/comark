@@ -323,10 +323,10 @@ The result is a `ShikiPrimitive`, so the `shiki/core` helpers work with it direc
 ```typescript
 import { codeToHtml, codeToTokens } from 'shiki/core'
 
-const html = codeToHtml(highlighter, 'const answer = 42', { lang: 'typescript', theme: 'material-theme-lighter' })
+const html = codeToHtml(highlighter, 'const answer = 42', { lang: 'javascript', theme: 'github-light' })
 const { tokens } = codeToTokens(highlighter, 'const answer = 42', {
-  lang: 'typescript',
-  theme: 'material-theme-lighter'
+  lang: 'javascript',
+  theme: 'github-light'
 })
 ```
 
