@@ -205,6 +205,23 @@ const result = await parseMarkdown(content, {
 })
 ```
 
+### Shared highlighter
+
+`getHighlighter()` is exported from `@comark/plugin-shiki` (and from `@comark/plugin-shiki/core`, where `options: ShikiCoreOptions` is required) and returns the shared `ShikiPrimitive` the plugin highlights with. Pass it as the first argument of the `shiki/core` helpers to highlight strings yourself:
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki'
+import { codeToHtml } from 'shiki/core'
+
+const highlighter = await getHighlighter()
+const html = codeToHtml(highlighter, 'const x = 1', {
+  lang: 'typescript',
+  theme: 'material-theme-lighter',
+})
+```
+
+`highlightCodeBlocks(document, options?)` applies the same highlighting to an already parsed document and returns a new document. `resetHighlighter()` drops the cached instance, which is useful between tests.
+
 ### Frontmatter and YAML helpers
 
 `parseFrontmatter()` is exported from `comark/plugins/frontmatter` (not the root `comark` entry). For standalone YAML parsing or serialization, use `comark/utils/yaml`:

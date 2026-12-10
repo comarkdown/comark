@@ -297,6 +297,101 @@ import shiki from '@comark/plugin-shiki/core'
 
 Returns a `ComarkPlugin` with **no** bundled themes or languages. `themes` and `languages` are required. Import them from `@shikijs/themes` and `@shikijs/langs`.
 
+### `getHighlighter(options?)`
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki'
+// getHighlighter(options?: ShikiOptions): Promise<ShikiPrimitive>
+```
+
+Returns the shared `ShikiPrimitive` highlighter the plugin highlights with. It is created on the first call and reused afterwards; passing `themes` or `languages` registers them on that same instance, so later calls are cheap.
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki'
+
+const highlighter = await getHighlighter()
+```
+
+A `ShikiPrimitive` is the first argument of the `shiki/core` helpers `codeToHtml` and `codeToTokens`, so the shared highlighter also covers strings that are not part of a parsed document:
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki'
+import { codeToHtml, codeToTokens } from 'shiki/core'
+
+const highlighter = await getHighlighter()
+
+const html = codeToHtml(highlighter, 'const answer: number = 42', {
+  lang: 'typescript',
+  theme: 'material-theme-lighter',
+})
+
+const { tokens } = codeToTokens(highlighter, 'const answer: number = 42', {
+  lang: 'typescript',
+  theme: 'material-theme-lighter',
+})
+```
+
+On the core entry, `options` is required (`ShikiCoreOptions`), because nothing is bundled there:
+
+```typescript
+import { getHighlighter } from '@comark/plugin-shiki/core'
+import typescript from '@shikijs/langs/typescript'
+import githubLight from '@shikijs/themes/github-light'
+
+const highlighter = await getHighlighter({
+  languages: [typescript],
+  themes: { light: githubLight },
+})
+```
+
+### `highlightCodeBlocks(document, options?)`
+
+```typescript
+import { highlightCodeBlocks } from '@comark/plugin-shiki'
+// highlightCodeBlocks(tree: MarkdownDocument, options?: ShikiOptions): Promise<MarkdownDocument>
+```
+
+Highlights every code block, and every inline code span that declares a language, in a document that is already parsed, and returns a new document. The input document is left untouched. Use it when highlighting has to happen outside `parseMarkdown()`, for example in a renderer or a separate pipeline stage:
+
+```typescript
+import { parseMarkdown } from 'comark'
+import { highlightCodeBlocks } from '@comark/plugin-shiki'
+
+const document = await parseMarkdown(content)
+const highlighted = await highlightCodeBlocks(document)
+```
+
+Options are the same as for `shiki(options)`. On the core entry, `options` is required:
+
+```typescript
+import { highlightCodeBlocks } from '@comark/plugin-shiki/core'
+import typescript from '@shikijs/langs/typescript'
+import githubLight from '@shikijs/themes/github-light'
+
+const highlighted = await highlightCodeBlocks(document, {
+  languages: [typescript],
+  themes: { light: githubLight },
+})
+```
+
+### `resetHighlighter()`
+
+```typescript
+import { resetHighlighter } from '@comark/plugin-shiki'
+// resetHighlighter(): void
+```
+
+Drops the cached shared highlighter together with the themes and languages registered on it. The next `getHighlighter()` or `highlightCodeBlocks()` call builds a fresh instance, so a test starts from the default configuration instead of inheriting themes registered by an earlier one:
+
+```typescript
+import { afterEach } from 'vitest'
+import { resetHighlighter } from '@comark/plugin-shiki'
+
+afterEach(() => {
+  resetHighlighter()
+})
+```
+
 ---
 
 ## Options
