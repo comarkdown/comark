@@ -66,6 +66,8 @@ function bindsTagSelector(value: unknown): boolean {
 interface BoundRenderData {
   frontmatter: Record<string, unknown>
   meta: Record<string, unknown>
+  /** Whether either source holds a key a binding could resolve against; empty means no binding can. */
+  hasData: boolean
 }
 
 /**
@@ -83,6 +85,10 @@ function checkBoundProps(
 ): boolean {
   let removed = false
   for (const key of Object.keys(props)) {
+    // Only `:href`-style (`:`) and `v-bind:` (`v`) keys carry a binding, so every
+    // other key of every element skips the regex and normalize below.
+    const first = key.charCodeAt(0)
+    if (first !== 58 /* : */ && first !== 118 /* v */) continue
     const name = urlBindingPropName(key)
     if (name === undefined) continue
     const path = props[key]
@@ -179,7 +185,11 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
 
     // Resolve `:href`-style bindings against parse-time data so the plugin's
     // allowlists apply; renderer-only bindings are left to the render-time floor.
-    if (checkBoundProps(props, renderData, propsOptions, element[0].toLowerCase())) removed = true
+    // With no frontmatter or meta there is nothing a dot-path can resolve against,
+    // so the whole per-element scan is skipped.
+    if (renderData.hasData && checkBoundProps(props, renderData, propsOptions, element[0].toLowerCase())) {
+      removed = true
+    }
 
     // A bag emptied by removed selectors stays as is; re-read the keys only after a removal.
     if (removed ? Object.keys(props).length : keyCount) {
@@ -209,10 +219,15 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     return sanitizeElement(node as ElementNode, renderData) ? false : undefined
   }
 
-  const boundRenderData = (state: ComarkParsePostState): BoundRenderData => ({
-    frontmatter: state.tree.frontmatter ?? {},
-    meta: state.tree.meta ?? {},
-  })
+  const boundRenderData = (state: ComarkParsePostState): BoundRenderData => {
+    const frontmatter = state.tree.frontmatter ?? {}
+    const meta = state.tree.meta ?? {}
+    return {
+      frontmatter,
+      meta,
+      hasData: Object.keys(frontmatter).length > 0 || Object.keys(meta).length > 0,
+    }
+  }
 
   const finish = (state: ComarkParsePostState, skip: number): void => {
     markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
