@@ -251,6 +251,8 @@ describe('Unicode spaces at text edges', () => {
     heading: '# &nbsp;H',
     strong: '**&nbsp;b**',
     'em space': '&emsp;indent',
+    'zero-width no-break space': '**&#xFEFF;x**',
+    'line separator': '**&#x2028;x**',
   }
 
   for (const [name, input] of Object.entries(cases)) {
@@ -260,6 +262,11 @@ describe('Unicode spaces at text edges', () => {
       expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
     })
   }
+
+  it('keeps a Unicode space behind an ASCII space at the edge', async () => {
+    const md = await renderMarkdown(paragraph(['strong', {}, ' \u00a0b\u00a0 ']))
+    expect(md.trim()).toBe('**&nbsp;b&nbsp;**')
+  })
 
   it('uses references only at the edges', async () => {
     expect((await renderMarkdown(paragraph('\u00a0a\u00a0b\u2003'))).trim()).toBe('&nbsp;a\u00a0b&#x2003;')
