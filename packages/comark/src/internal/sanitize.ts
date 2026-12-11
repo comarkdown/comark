@@ -500,7 +500,8 @@ const DATA_UNSAFE_SRC_TAGS = new Set([
  */
 function loadsImage(tag: string | undefined, name: string): boolean {
   if (name.endsWith('srcset') || name === 'poster') return true
-  return name.endsWith('src') && !(tag !== undefined && DATA_UNSAFE_SRC_TAGS.has(tag))
+  // Tags reach here as authored (`iFrame`), so classify on the lowercased name.
+  return name.endsWith('src') && !(tag !== undefined && DATA_UNSAFE_SRC_TAGS.has(tag.toLowerCase()))
 }
 
 /**

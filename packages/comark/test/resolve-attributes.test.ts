@@ -200,6 +200,8 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     })
     // `<iframe>` loads a document, so any data URL is dropped.
     expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'iframe' })).toEqual({})
+    // The parser preserves the authored case, so a mixed-case tag must be classified too.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'iFrame' })).toEqual({})
   })
 
   it('drops `:^href` / `:.href` bindings resolving to javascript: — Vue still writes `href`', () => {
