@@ -353,7 +353,7 @@ function escapeRawHtmlText(text: string, tag: string, beforeSibling: boolean): s
  * begins one (`atLineStart`) and on every line following an embedded newline.
  */
 function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boolean): string {
-  const escaped = escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1)
+  const escaped = encodeEdgeSpaces(escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1))
 
   if (!atLineStart && !escaped.includes('\n')) {
     return escaped
@@ -363,6 +363,46 @@ function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boole
     .split('\n')
     .map((line, index) => (index > 0 || atLineStart ? escapeLeadingBlock(line) : line))
     .join('\n')
+}
+
+/** Unicode spaces that `String.prototype.trim()` removes but Markdown keeps as text. */
+function isEdgeSpaceCode(code: number): boolean {
+  return (
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
+  )
+}
+
+function spaceReference(code: number): string {
+  return code === 0xa0 ? '&nbsp;' : `&#x${code.toString(16).toUpperCase()};`
+}
+
+/**
+ * Write the Unicode spaces at the edges of a text node as character references.
+ * Handlers trim their content (paragraphs, emphasis, list items, the document),
+ * and `trim()` also strips U+00A0 and the other Unicode spaces, so `&nbsp;x`
+ * came back as `x` and a `&nbsp;` spacer paragraph disappeared.
+ */
+function encodeEdgeSpaces(text: string): string {
+  let start = 0
+  while (start < text.length && isEdgeSpaceCode(text.charCodeAt(start))) start++
+  if (start === text.length) {
+    return start === 0 ? text : encodeSpaceRun(text)
+  }
+  let end = text.length
+  while (end > start && isEdgeSpaceCode(text.charCodeAt(end - 1))) end--
+  if (start === 0 && end === text.length) return text
+  return encodeSpaceRun(text.slice(0, start)) + text.slice(start, end) + encodeSpaceRun(text.slice(end))
+}
+
+function encodeSpaceRun(run: string): string {
+  let out = ''
+  for (let i = 0; i < run.length; i++) out += spaceReference(run.charCodeAt(i))
+  return out
 }
 
 function isAlphaNumeric(char: string | undefined): boolean {
