@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { MarkdownDocument } from '../src/types.ts'
+import { render, renderMarkdown } from 'comark/render'
 import { renderHtmlFromDocument } from '../src/render/html.ts'
 
 function makeDoc(nodes: MarkdownDocument['nodes']): MarkdownDocument {
@@ -35,5 +36,19 @@ describe('serializer tag-name hard floor', () => {
     expect(html).toContain('<my-button>')
     expect(html).toContain('</my-button>')
     expect(html).toContain('go')
+  })
+
+  it('escapes a block marker in the children of an invalid tag (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '# title'] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
+  })
+
+  it('escapes a block marker in the children of an invalid tag (markdown)', async () => {
+    const doc = makeDoc([['bad tag', {}, '# title'] as any])
+    const markdown = await render(doc, { format: 'markdown' })
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
   })
 })

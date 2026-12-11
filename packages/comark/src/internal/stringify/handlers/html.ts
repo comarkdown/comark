@@ -36,7 +36,9 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
   // its children are rendered, so injected markup cannot survive serialization.
   if (typeof tag !== 'string' || !isValidTagName(tag)) {
     let fallback = ''
-    for (const child of children) fallback += await state.one(child, state, parent)
+    for (const child of children) {
+      fallback += await state.one(child, state, parent, fallback === '' || fallback.endsWith('\n'))
+    }
     return fallback
   }
 

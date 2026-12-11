@@ -34,7 +34,9 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
   // `:name` fence verbatim: render only its children instead.
   if (typeof tag !== 'string' || !isValidTagName(tag)) {
     let fallback = ''
-    for (const child of children as Node[]) fallback += await state.one(child, state, parent)
+    for (const child of children as Node[]) {
+      fallback += await state.one(child, state, parent, fallback === '' || fallback.endsWith('\n'))
+    }
     return fallback
   }
 
