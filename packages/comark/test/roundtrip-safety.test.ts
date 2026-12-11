@@ -278,7 +278,14 @@ describe('link and image serialization', () => {
     const rendered = await renderMarkdown(doc(['a', { href: '/a', title }, 'link']))
     const link = ((await parseMarkdown(rendered)).nodes[0] as any)[2]
     expect(link).toEqual(['a', { href: '/a', title }, 'link'])
-    for (const md of [`[link](/a "it's \\"q\\"")`, `[link](/a 'say "hi"')`, '<https://a.com>']) {
+    for (const md of [
+      `[link](/a "it's \\"q\\"")`,
+      `[link](/a 'say "hi"')`,
+      '<https://a.com>',
+      '[link](/a){title=""}',
+      '[link](/a "[1,2]")',
+      '[link](/a "42")',
+    ]) {
       const { t1, t2 } = await roundTrip(md)
       expect(t2.nodes).toEqual(t1.nodes)
     }
