@@ -1152,6 +1152,20 @@ describe('security plugin — bound prop values', () => {
     expect(props(tree)).not.toHaveProperty(':style')
   })
 
+  it('removes a :style binding to an array whose nested URL is disallowed', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: [{ backgroundImage: 'url(https://evil.example/x.png)' }] }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':style')
+  })
+
+  it('keeps a :style binding to an array whose nested URL is allowed', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: [{ backgroundImage: 'url(https://cdn.good.example/x.png)' }] }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).toHaveProperty(':style', 'frontmatter.s')
+  })
+
   it('leaves a binding to renderer-only data to the render-time floor', async () => {
     const tree = makeTree([['a', { ':href': 'data.x' }, 'x']])
     await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })

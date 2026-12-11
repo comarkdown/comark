@@ -5,6 +5,7 @@ import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils
 import {
   REJECTED_PROP,
   exceedsBoundWalk,
+  isBoundResultEqual,
   isTagSelector,
   isValidTagName,
   sanitizeData,
@@ -102,8 +103,16 @@ function checkBoundProps(
         ? REJECTED_PROP
         : validateProp(name, resolved, options, tag)
     // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
-    // binding cannot carry, so the binding is dropped as well.
-    if (verdict === REJECTED_PROP || (typeof resolved === 'string' && verdict !== resolved)) {
+    // binding cannot carry, so the binding is dropped as well. A sanitizer that
+    // dropped or changed a nested value (a style array, a route object) would
+    // otherwise be bypassed too, since the live binding resolves the original.
+    const unsafe =
+      verdict === REJECTED_PROP
+        ? true
+        : typeof resolved === 'string'
+          ? verdict !== resolved
+          : !isBoundResultEqual(verdict, resolved)
+    if (unsafe) {
       console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
       delete props[key]
       removed = true

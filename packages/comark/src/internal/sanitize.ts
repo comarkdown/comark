@@ -603,6 +603,32 @@ export function exceedsBoundWalk(root: object): boolean {
 }
 
 /**
+ * Bounded structural equality between a resolved `:binding` value and the value
+ * `validateProp()` returned for it. A sanitizer that dropped or changed a nested
+ * value (a style array, a route object) leaves the live binding resolving to its
+ * unsanitized original, so `checkBoundProps()` rejects such a binding. Counts
+ * visits like {@link exceedsBoundWalk}, so a shared or deep value is compared
+ * within the same budget; exceeding it counts as changed.
+ */
+export function isBoundResultEqual(a: unknown, b: unknown, budget = { n: 0 }): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (++budget.n > MAX_BOUND_URL_NODES) return false
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+  if (aKeys.length !== bKeys.length) return false
+  for (let i = 0; i < aKeys.length; i++) {
+    const key = aKeys[i]
+    if (key !== bKeys[i]) return false
+    if (!isBoundResultEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], budget)) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Whether a resolved `:binding` value is unsafe to hand a renderer. Parse-time
  * validation only sees the literal path, so the resolved value is checked at
  * render time even without the security plugin: a URL or `srcset` binding that
