@@ -37,7 +37,7 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
   if (typeof tag !== 'string' || !isValidTagName(tag)) {
     let fallback = ''
     for (const child of children) {
-      fallback += await state.one(child, state, parent, fallback === '' || fallback.endsWith('\n'))
+      fallback += await state.one(child, state, parent, atLineStart(fallback))
     }
     return fallback
   }
@@ -188,4 +188,15 @@ function trimTrailingNewlines(content: string): string {
   let end = content.length
   while (end > 0 && content.charCodeAt(end - 1) === 10) end--
   return content.slice(0, end)
+}
+
+// The accumulated output ends at a line start when everything after the last newline
+// is whitespace, so whitespace-only children never hide a following block marker.
+function atLineStart(text: string): boolean {
+  for (let i = text.length - 1; i >= 0; i--) {
+    const code = text.charCodeAt(i)
+    if (code === 10 /* \n */) return true
+    if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
+  }
+  return true
 }

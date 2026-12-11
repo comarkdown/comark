@@ -51,4 +51,18 @@ describe('serializer tag-name hard floor', () => {
     expect(markdown).not.toMatch(/^# /m)
     expect(markdown).toContain('\\# title')
   })
+
+  it('escapes a block marker after whitespace-only children (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '  ', '# title'] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
+  })
+
+  it('escapes a block marker after whitespace-only children (markdown)', async () => {
+    const doc = makeDoc([['bad tag', {}, '  ', '# title'] as any])
+    const markdown = await render(doc, { format: 'markdown' })
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
+  })
 })
