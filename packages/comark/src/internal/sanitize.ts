@@ -295,7 +295,22 @@ function isAsciiWhitespace(char: string): boolean {
  * The browser may load any candidate, so one rejected URL rejects the whole
  * attribute; `defaultOrigin` rewrites are spliced back in place.
  */
-function validateSrcset(value: string, options: PropsValidationOptions): string | typeof REJECTED_PROP {
+/** Checks one image URL: returns it (possibly rewritten) or {@link REJECTED_PROP}. */
+type ImageUrlCheck = (url: string) => string | typeof REJECTED_PROP
+
+/** The parse-time image URL check: protocol, prefix and `defaultOrigin` rules. */
+function imageUrlCheck(options: PropsValidationOptions): ImageUrlCheck {
+  return (url) => validateUrl(url, 'image', options, options.allowDataImages !== false)
+}
+
+/**
+ * The render-time image URL check: no allowlist is visible there, so only the
+ * protocol floor applies, as for bound URL props. Keeps the prefix rules out of
+ * the renderers.
+ */
+const floorImageUrl: ImageUrlCheck = (url) => (isUnsafeUrlValue(url, 'src') ? REJECTED_PROP : url)
+
+function validateSrcset(value: string, check: ImageUrlCheck): string | typeof REJECTED_PROP {
   let result = ''
   let last = 0
   let i = 0
@@ -324,7 +339,7 @@ function validateSrcset(value: string, options: PropsValidationOptions): string 
 
     if (end === start) continue
     const url = value.slice(start, end)
-    const validated = validateUrl(url, 'image', options, options.allowDataImages !== false)
+    const validated = check(url)
     if (validated === REJECTED_PROP) return REJECTED_PROP
     if (validated !== url) {
       result += value.slice(last, start) + validated
@@ -390,12 +405,12 @@ function styleUrls(css: string): string[] {
  * in `background`, `mask`, `cursor`, etc. is fetched like an `<img src>`. One
  * disallowed URL drops the style; it is never rewritten to `defaultOrigin`.
  */
-function validateStyle(value: string, options: PropsValidationOptions): string | typeof REJECTED_PROP {
+function validateStyle(value: string, check: ImageUrlCheck): string | typeof REJECTED_PROP {
   // The browser decodes entities before CSS sees them: `url(&quot;...&quot;)`
   const css = decodeHtmlEntities(value)
   if (!css.includes('(')) return value
   for (const url of styleUrls(css)) {
-    if (url && validateUrl(url, 'image', options, options.allowDataImages !== false) !== url) return REJECTED_PROP
+    if (url && check(url) !== url) return REJECTED_PROP
   }
   return value
 }
@@ -654,7 +669,7 @@ function isUnsafeBoundStyleValue(root: unknown): boolean {
 }
 
 function isUnsafeStyleString(value: string): boolean {
-  return validateStyle(value, {}) === REJECTED_PROP
+  return validateStyle(value, floorImageUrl) === REJECTED_PROP
 }
 
 /**
@@ -674,7 +689,7 @@ export function isUnsafeBoundValue(key: string, value: unknown, tag?: string): b
   // A number stringifies to a safe attribute value.
   if (typeof value === 'number') return false
   if (isStyle) return isUnsafeBoundStyleValue(value)
-  if (isSrcset) return typeof value !== 'string' || validateSrcset(value, {}) === REJECTED_PROP
+  if (isSrcset) return typeof value !== 'string' || validateSrcset(value, floorImageUrl) === REJECTED_PROP
   // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
   // walks arrays nested inside a route object item by item.
   if (Array.isArray(value)) return true
@@ -925,7 +940,7 @@ export function validateProp(
   if (typeof value === 'string') {
     // The checks below can only return a plain string unchanged, or run `validateStyle()` on a `style`.
     if (kind === PLAIN_PROP) return value
-    if (kind === STYLE_PROP) return validateStyle(value, options)
+    if (kind === STYLE_PROP) return validateStyle(value, imageUrlCheck(options))
   }
 
   const name = normalizePropName(attribute)
@@ -968,8 +983,8 @@ function validateString(
     return decodeHtmlEntities(value).toLowerCase().includes('href') ? REJECTED_PROP : value
   }
   // `srcset` and `<link imagesrcset>`: a list of image URLs
-  if (name.endsWith('srcset')) return validateSrcset(value, options)
-  if (name === 'style') return validateStyle(value, options)
+  if (name.endsWith('srcset')) return validateSrcset(value, imageUrlCheck(options))
+  if (name === 'style') return validateStyle(value, imageUrlCheck(options))
   if (!isUrlProp(name)) return value
   // The prefix list is chosen by the prop name, as before: `*src` and `poster`
   // take `allowedImagePrefixes`. Whether a `data:` URL may load there is decided
@@ -1008,8 +1023,9 @@ function validateValue(
     if (ownsComponentOptions(value)) return REJECTED_PROP
     // Style object values are CSS: `{ backgroundImage: 'url(...)' }`
     if (name === 'style') {
+      const check = imageUrlCheck(options)
       for (const item of Object.values(value)) {
-        if (typeof item === 'string' && validateStyle(item, options) === REJECTED_PROP) return REJECTED_PROP
+        if (typeof item === 'string' && validateStyle(item, check) === REJECTED_PROP) return REJECTED_PROP
       }
     }
     const checkNested = isUrlProp(name)
