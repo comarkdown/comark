@@ -915,6 +915,21 @@ describe('security plugin — prop sanitization', () => {
     expect(tree.nodes[0]).toEqual([null, {}, 'comment text'])
   })
 
+  it('drops a comment node whose body is not a string', async () => {
+    // json-render can produce `[null, {}, ...children]`; the serializer must find a string.
+    const commentNode = [null, {}, ['img', { src: 'x', onerror: 'alert(1)' }]] as unknown as Node
+    const tree = makeTree([commentNode])
+    await runPlugin(tree)
+    expect(tree.nodes[0]).toEqual([null, {}, ''])
+  })
+
+  it('drops extra children of a comment node', async () => {
+    const commentNode = [null, {}, 'body', 'extra'] as unknown as Node
+    const tree = makeTree([commentNode])
+    await runPlugin(tree)
+    expect(tree.nodes[0]).toEqual([null, {}, 'body'])
+  })
+
   it('does not modify elements with no props', async () => {
     const tree = makeTree([['p', {}]])
     await runPlugin(tree)

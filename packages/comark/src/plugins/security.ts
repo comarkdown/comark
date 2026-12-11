@@ -130,8 +130,23 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     return false
   }
 
-  const isElementNode = (node: Node): boolean => typeof node !== 'string' && node[0] !== null
-  const syncVisitor = (node: Node) => (sanitizeElement(node as ElementNode) ? false : undefined)
+  // Match every non-text node: element props and comment bodies both need sanitizing.
+  const isStructuredNode = (node: Node): boolean => typeof node !== 'string'
+
+  // A comment is `[null, {}, body]`. json-render can push element children after the
+  // body; drop anything but a string so the serializer renders no child as comment text.
+  const sanitizeComment = (node: Exclude<Node, string>): void => {
+    if (typeof node[2] !== 'string') node[2] = ''
+    if (node.length > 3) node.length = 3
+  }
+
+  const syncVisitor = (node: Node) => {
+    if (node[0] === null) {
+      sanitizeComment(node as Exclude<Node, string>)
+      return undefined
+    }
+    return sanitizeElement(node as ElementNode) ? false : undefined
+  }
 
   const finish = (state: ComarkParsePostState, skip: number): void => {
     markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
@@ -146,13 +161,18 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   }
 
   if (typeof tagFallback === 'function') {
-    const asyncVisitor = async (node: Node) =>
-      sanitizeElement(node as ElementNode) ? await tagFallback(node as ElementNode) : undefined
+    const asyncVisitor = async (node: Node) => {
+      if (node[0] === null) {
+        sanitizeComment(node as Exclude<Node, string>)
+        return undefined
+      }
+      return sanitizeElement(node as ElementNode) ? await tagFallback(node as ElementNode) : undefined
+    }
     return {
       name: 'security',
       async post(state) {
         const skip = countProcessedPrefix(state, sanitizedNodes)
-        await visitAsync(state.tree, isElementNode, asyncVisitor, { skip })
+        await visitAsync(state.tree, isStructuredNode, asyncVisitor, { skip })
         finish(state, skip)
       },
     }
@@ -164,7 +184,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     name: 'security',
     post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
-      visit(state.tree, isElementNode, syncVisitor, { skip })
+      visit(state.tree, isStructuredNode, syncVisitor, { skip })
       finish(state, skip)
     },
   }
