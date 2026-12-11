@@ -144,4 +144,13 @@ describe('denial-of-service hardening', () => {
     expect(performance.now() - start).toBeLessThan(100)
     expect(result).toEqual({})
   })
+
+  it('renders whitespace-only children of an invalid tag in linear time', async () => {
+    const children: unknown[] = []
+    for (let i = 0; i < 60_000; i++) children.push(' ', ['bad tag', {}, ' '])
+    const doc = { frontmatter: {}, meta: {}, nodes: [['bad tag', {}, ...children]] } as any
+    const start = performance.now()
+    await renderMarkdown(doc)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
 })

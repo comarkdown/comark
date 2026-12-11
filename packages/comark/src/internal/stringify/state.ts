@@ -158,15 +158,16 @@ export async function flow(
   return result
 }
 
-// The accumulated output ends at a line start when everything after the last newline
-// is whitespace, so whitespace-only children never hide a following block marker.
-function endsAtLineStart(text: string): boolean {
-  for (let i = text.length - 1; i >= 0; i--) {
-    const code = text.charCodeAt(i)
+// Output ends at a line start when everything after the last newline is whitespace, so
+// whitespace-only children never hide a following block marker. `before` is the state
+// before `chunk` was appended; only the chunk is scanned, so a run of children stays linear.
+function endsAtLineStart(chunk: string, before: boolean): boolean {
+  for (let i = chunk.length - 1; i >= 0; i--) {
+    const code = chunk.charCodeAt(i)
     if (code === 10 /* \n */) return true
     if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
   }
-  return true
+  return before
 }
 
 /**
@@ -193,18 +194,22 @@ function dedentLeadingMarker(text: string): string {
  */
 export async function fallbackChildren(children: readonly Node[], state: State, parent?: ElementNode): Promise<string> {
   let result = ''
+  let lineStart = true
   for (let i = 0; i < children.length; i++) {
     const child = children[i]
-    if (typeof child !== 'string') {
-      result += await one(child, state, parent)
-      continue
+    let out: string
+    if (typeof child === 'string') {
+      let text = child
+      while (i + 1 < children.length && typeof children[i + 1] === 'string') {
+        text += children[++i] as string
+      }
+      const atStart = !state.context.html && lineStart
+      out = await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+    } else {
+      out = await one(child, state, parent)
     }
-    let text = child
-    while (i + 1 < children.length && typeof children[i + 1] === 'string') {
-      text += children[++i] as string
-    }
-    const atStart = !state.context.html && endsAtLineStart(result)
-    result += await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+    result += out
+    lineStart = endsAtLineStart(out, lineStart)
   }
   return result
 }
