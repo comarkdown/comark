@@ -688,7 +688,10 @@ function healRegion(text: string, o: Opts): string {
       while (text.charCodeAt(i + n) === c) n++
       const prev = codePointBefore(text, i)
       const next = i + n < len ? codePointAt(text, i + n) : ''
-      const attachedLeft = prev !== '' && !isSpaceCode(prev.charCodeAt(0)) && i !== escEnd
+      // An escaped character (`\*`) is literal text, so a run right after it can
+      // still close an open frame (`*\**`); for opening it counts as a boundary.
+      const closesLeft = prev !== '' && !isSpaceCode(prev.charCodeAt(0))
+      const attachedLeft = closesLeft && i !== escEnd
       // `_` only opens at a boundary: whitespace, an escape or another marker.
       // That keeps `func(_arg` literal while `**_text` and `\___bold` still open.
       const openLeft = !attachedLeft || (c === 95 && (prev === '*' || prev === '_' || prev === '~'))
@@ -703,7 +706,7 @@ function healRegion(text: string, o: Opts): string {
         // word-internal, because a space inside the emphasis reset `starInWord`
         // (`**a b**c`, `*a b*c`); the skip below would leave the frame open and
         // flush a stray closer at EOF.
-        if (attachedLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
+        if (closesLeft && top !== null && top.k === F_STAR && (!inWord || top.len === n)) {
           closeRun(frames, F_STAR, n)
           starSkippedLen = 0
           starInWord = true
@@ -744,7 +747,7 @@ function healRegion(text: string, o: Opts): string {
       } else {
         // `_` closes only against a non-word on the right, so `snake_case` and
         // `some__field` stay literal mid-word.
-        if (attachedLeft && !isAlnum(next) && top !== null && top.k === F_UNDER) {
+        if (closesLeft && !isAlnum(next) && top !== null && top.k === F_UNDER) {
           closeRun(frames, F_UNDER, n)
           i += n - 1
           continue

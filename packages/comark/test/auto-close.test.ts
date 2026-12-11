@@ -936,6 +936,24 @@ describe('escaped markers', () => {
     const input = 'just a \\* star'
     expect(autoCloseMarkdown(input)).toBe(input)
   })
+
+  it('should close emphasis right after an escaped marker', () => {
+    for (const input of ['*\\**', '_\\__', '**\\***', '*a\\**', 'x *\\** y', 'x _\\__ y']) {
+      expect(autoCloseMarkdown(input)).toBe(input)
+    }
+  })
+
+  it('should parse emphasis that ends with an escaped marker without a stray marker', async () => {
+    const em = await parseMarkdown('x *\\** y')
+    expect(em.nodes).toEqual([['p', {}, 'x ', ['em', {}, '*'], ' y']])
+    const strong = await parseMarkdown('**\\***')
+    expect(strong.nodes).toEqual([['p', {}, ['strong', {}, '*']]])
+  })
+
+  it('should still open emphasis right after an escaped marker', () => {
+    expect(autoCloseMarkdown('\\**bold')).toBe('\\**bold*')
+    expect(autoCloseMarkdown('\\___bold')).toBe('\\___bold__')
+  })
 })
 
 describe('nested emphasis', () => {
