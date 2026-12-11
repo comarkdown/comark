@@ -1179,6 +1179,20 @@ describe('security plugin — bound prop values', () => {
     expect(anchor![1][':href']).toBeUndefined()
   })
 
+  it('removes a :to binding to a route object outside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':to': 'frontmatter.route' }, 'x']])
+    tree.frontmatter = { route: { path: 'https://evil.example' } }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty(':to')
+  })
+
+  it('keeps a :to binding to a relative route object', async () => {
+    const tree = makeTree([['a', { ':to': 'frontmatter.route' }, 'x']])
+    tree.frontmatter = { route: { path: '/docs' } }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':to', 'frontmatter.route')
+  })
+
   it('re-checks a reused binding when meta changes between streaming parses', async () => {
     let target = 'https://good.example/page'
     const metaSource = defineComarkPlugin(() => ({

@@ -657,6 +657,17 @@ describe('validateProp', () => {
     it('keeps route objects in `to`', () => {
       expect(validateProp(':to', { path: '/docs', query: { q: 'x' } })).toEqual({ path: '/docs', query: { q: 'x' } })
     })
+
+    it('applies allowedLinkPrefixes to nested route paths', () => {
+      const options = { allowedLinkPrefixes: ['https://good.example'] }
+      expect(validateProp(':to', { path: 'https://evil.example' }, options)).toEqual({})
+      expect(validateProp(':to', '{"path":"https://evil.example"}', options)).toBe('{}')
+      expect(validateProp(':to', { href: 'https://evil.example' }, options)).toEqual({})
+      expect(validateProp(':to', { path: '/docs', query: { q: 'x' } }, options)).toEqual({
+        path: '/docs',
+        query: { q: 'x' },
+      })
+    })
   })
 
   describe('SVG animation', () => {

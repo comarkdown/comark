@@ -456,6 +456,9 @@ export function isUnsafeUrlValue(value: string, key?: string): boolean {
 // Vue Router / NuxtLink destination, which ends up as an `<a href>`.
 const URL_PROPS = new Set(['to', 'action', 'poster', 'cite', 'background', 'ping', 'longdesc'])
 const URL_PROP_SUFFIX = /(?:href|src|url|uri|link)s?$/
+/** A nested `path` / `href` / `url` / `to` key, or a hierarchical absolute URL, is a navigation destination. */
+const ROUTE_URL_KEY = /^(?:path|href|url|to)$/
+const ABSOLUTE_URL = /^[a-z][\w+.-]*:\/\//i
 
 /**
  * Whether a normalized prop name carries a URL. Matching by name (rather than
@@ -1013,9 +1016,21 @@ function validateValue(
         if (typeof item === 'string' && validateStyle(item, options) === REJECTED_PROP) return REJECTED_PROP
       }
     }
+    const checkNested = isUrlProp(name)
     const entries: Array<[string, unknown]> = []
     for (const [key, item] of Object.entries(value)) {
-      const validated = validateProp(key, item, options, tag)
+      let validated = validateProp(key, item, options, tag)
+      // A route or link object navigates to a nested `path` / `href` / `url` / `to`,
+      // or to a hierarchical URL string, so both take the URL rules and
+      // `allowedLinkPrefixes` applies below the top level too.
+      if (
+        validated !== REJECTED_PROP &&
+        checkNested &&
+        typeof item === 'string' &&
+        (ROUTE_URL_KEY.test(key) || ABSOLUTE_URL.test(item))
+      ) {
+        validated = validateString('to', item, options, tag)
+      }
       if (validated !== REJECTED_PROP) entries.push([key, validated])
     }
     // fromEntries defines a JSON `__proto__` key as an own property instead
