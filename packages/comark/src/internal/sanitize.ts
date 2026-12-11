@@ -9,6 +9,36 @@ export const REJECTED_PROP = Symbol('comark:rejected-prop')
 
 export const unsafeTags = ['object']
 
+/**
+ * Whether `tag` is a valid element name: an ASCII letter followed by letters,
+ * digits, `_`, `:`, `.` or `-`. This is the HTML parser's tag grammar, so a
+ * component name (`Card`, `my-button`, `svg:rect`) passes while a value that
+ * carries markup (`img src=x onerror=...`) does not. Char-code scan, no
+ * allocation, for serializer and sanitizer hot paths.
+ */
+export function isValidTagName(tag: string): boolean {
+  const length = tag.length
+  if (length === 0) return false
+  const first = tag.charCodeAt(0)
+  if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) return false
+  for (let i = 1; i < length; i++) {
+    const code = tag.charCodeAt(i)
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      (code >= 48 && code <= 57) ||
+      code === 95 /* _ */ ||
+      code === 58 /* : */ ||
+      code === 46 /* . */ ||
+      code === 45 /* - */
+    ) {
+      continue
+    }
+    return false
+  }
+  return true
+}
+
 // `innerHTML` / `dangerouslySetInnerHTML` / `textContent` are DOM sinks that
 // turn a string prop into raw markup or overwrite an element's children.
 // Framework renderers receive resolved props verbatim, so markdown-authored

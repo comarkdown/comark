@@ -1,5 +1,6 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
+import { isValidTagName } from '../../sanitize.ts'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
 
@@ -27,7 +28,16 @@ function isSlot(node: Node): boolean {
 }
 
 export async function mdc(node: ElementNode, state: State, parent?: ElementNode): Promise<string> {
-  const [tag, attr, ...children] = node
+  const [rawTag, attr, ...children] = node
+  const tag = rawTag as unknown
+  // A tag that is not a valid component name would be interpolated into the
+  // `:name` fence verbatim: render only its children instead.
+  if (typeof tag !== 'string' || !isValidTagName(tag)) {
+    let fallback = ''
+    for (const child of children as Node[]) fallback += await state.one(child, state, parent)
+    return fallback
+  }
+
   const { $: _, ...attributes } = attr
 
   const attributeEntries = Object.entries(attributes)

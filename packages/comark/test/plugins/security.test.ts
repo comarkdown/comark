@@ -370,6 +370,26 @@ home: javascript:alert(1)
   })
 })
 
+describe('security plugin — tag names', () => {
+  it('drops an element whose tag is not a valid element name', async () => {
+    const tree = makeTree([['img src=x onerror=alert(1)', { src: 'x' }, 'child'] as any])
+    await runPlugin(tree, { blockedTags: ['script'] })
+    expect(tree.nodes).toEqual([])
+  })
+
+  it('drops an element with a non-string tag', async () => {
+    const tree = makeTree([[42, {}, 'child'] as any])
+    await runPlugin(tree)
+    expect(tree.nodes).toEqual([])
+  })
+
+  it('keeps a valid component tag', async () => {
+    const tree = makeTree([['MyCard', { title: 'Hi' }, 'child']])
+    await runPlugin(tree)
+    expect(tree.nodes).toEqual([['MyCard', { title: 'Hi' }, 'child']])
+  })
+})
+
 describe('security plugin — frontmatter', () => {
   const md = `---
 title: Page

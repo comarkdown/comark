@@ -1,8 +1,9 @@
 import type { Spec, UIElement } from '@json-render/core'
-import type { ElementNodeAttributes, Node } from 'comark'
+import type { ElementNode, ElementNodeAttributes, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { textContent, visit } from 'comark/utils'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
+import { isValidTagName } from '../internal/sanitize.ts'
 import { parseYaml } from '../utils/yaml.ts'
 
 // Budgets for spec expansion. Specs are author-controlled and elements can
@@ -12,7 +13,12 @@ import { parseYaml } from '../utils/yaml.ts'
 const MAX_EXPANDED_NODES = 10_000
 const MAX_DEPTH = 100
 
-function jsonRenderToAst(jrt: Spec | UIElement) {
+/** Own-property lookup: `elements` is untrusted JSON, so `__proto__` / `constructor` never resolve. */
+function lookupElement(elements: Record<string, UIElement>, name: unknown): UIElement | undefined {
+  return typeof name === 'string' && Object.hasOwn(elements, name) ? elements[name] : undefined
+}
+
+function jsonRenderToAst(jrt: Spec | UIElement): Node | undefined {
   if (!(jrt as Spec).root) {
     jrt = {
       root: 'template',
@@ -21,8 +27,8 @@ function jsonRenderToAst(jrt: Spec | UIElement) {
   }
 
   const tree = jrt as Spec
-
-  const root = tree.elements[tree.root]
+  const root = lookupElement(tree.elements, tree.root)
+  if (!root) return undefined
   return jsonRenderElementToAst(root, tree.elements, 0, { nodes: 0 })
 }
 
@@ -31,21 +37,37 @@ function jsonRenderElementToAst(
   elements: Record<string, UIElement>,
   depth: number,
   budget: { nodes: number }
-): Node {
+): Node | undefined {
   if (depth > MAX_DEPTH || ++budget.nodes > MAX_EXPANDED_NODES) {
     throw new Error('json-render spec exceeds the expansion budget')
   }
-  if (element.type === 'Text') {
-    return String(element.props.content)
-  }
 
-  const children = element.children?.map((childName) => elements[childName]).filter(Boolean) || []
-  return [
-    element.type,
+  const rawType = (element as { type?: unknown }).type
+  if (rawType === 'Text') {
+    const props = element.props as { content?: unknown } | undefined
+    return String(props && typeof props === 'object' ? props.content : '')
+  }
+  // A `type` that is not a valid element name would reach the renderers as a tag
+  // and inject arbitrary markup, so the element (and its subtree) is dropped.
+  if (typeof rawType !== 'string' || !isValidTagName(rawType)) return undefined
+
+  const rawProps = element.props as unknown
+  const node: ElementNode = [
+    rawType,
     // A spec may omit `props`, but every element node carries an attributes object.
-    element.props ?? {},
-    ...children.map((child) => jsonRenderElementToAst(child, elements, depth + 1, budget)),
+    rawProps && typeof rawProps === 'object' && !Array.isArray(rawProps) ? (rawProps as ElementNode[1]) : {},
   ]
+
+  const children = element.children
+  if (Array.isArray(children)) {
+    for (const childName of children) {
+      const child = lookupElement(elements, childName)
+      if (!child) continue
+      const childNode = jsonRenderElementToAst(child, elements, depth + 1, budget)
+      if (childNode !== undefined) node.push(childNode)
+    }
+  }
+  return node
 }
 
 interface JsonRenderConfig {}

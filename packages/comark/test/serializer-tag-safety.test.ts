@@ -1,0 +1,39 @@
+/**
+ * Serializer hard floor (#2).
+ *
+ * A node whose tag is not a valid element name must never be emitted as markup.
+ * The security plugin and json-render drop such nodes before rendering, but the
+ * serializer is the last line of defense against any other source of an invalid
+ * tag string.
+ */
+import { describe, expect, it } from 'vitest'
+import type { MarkdownDocument } from '../src/types.ts'
+import { renderHtmlFromDocument } from '../src/render/html.ts'
+
+function makeDoc(nodes: MarkdownDocument['nodes']): MarkdownDocument {
+  return { nodes, frontmatter: {}, meta: {} }
+}
+
+describe('serializer tag-name hard floor', () => {
+  it('never emits an invalid tag name as HTML markup', async () => {
+    const doc = makeDoc([['img src=x onerror=alert(1)', {}] as any, 'x'])
+    const html = await renderHtmlFromDocument(doc)
+    expect(html).not.toMatch(/<img\b/i)
+    expect(html).not.toMatch(/onerror=alert/)
+  })
+
+  it('renders only the children of an invalid tag', async () => {
+    const doc = makeDoc([['script>alert(1)</script', {}, 'safe text'] as any])
+    const html = await renderHtmlFromDocument(doc)
+    expect(html).not.toContain('<script')
+    expect(html).toContain('safe text')
+  })
+
+  it('still renders a valid custom-element tag name', async () => {
+    const doc = makeDoc([['my-button', {}, 'go']])
+    const html = await renderHtmlFromDocument(doc)
+    expect(html).toContain('<my-button>')
+    expect(html).toContain('</my-button>')
+    expect(html).toContain('go')
+  })
+})

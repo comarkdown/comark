@@ -2,7 +2,7 @@ import type { ComarkParsePostState, ElementNode, Node } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
 import { visit, visitAsync } from '../utils/index.ts'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
-import { isTagSelector, sanitizeData, unsafeTags, validateProps } from '../internal/sanitize.ts'
+import { isTagSelector, isValidTagName, sanitizeData, unsafeTags, validateProps } from '../internal/sanitize.ts'
 import type { PropsValidationOptions, SanitizeDataOptions } from '../internal/sanitize.ts'
 
 interface SecurityOptions extends PropsValidationOptions {
@@ -89,6 +89,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
     // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
     // renderers fall back to it when no component matches the `as` value.
+    const rawTag = element[0] as unknown
+    // A tag that is not a string or not a valid element name would let a plugin
+    // (e.g. json-render) inject arbitrary markup: drop it whatever the filters.
+    if (typeof rawTag !== 'string' || !isValidTagName(rawTag)) return true
     const props = element[1]
     const keys = Object.keys(props)
     const keyCount = keys.length
