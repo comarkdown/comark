@@ -1,8 +1,7 @@
 import type { NodeRenderData, State, Context, RendererOptions, FlowOptions } from 'comark/render'
 import type { ElementNode, Node, MarkdownDocument, ConditionalNodeHandler, CreateContext, NodeHandler } from 'comark'
-import { escapeHtml, pascalCase, TREE_WALK_MAX_DEPTH } from '../../utils/index.ts'
+import { escapeHtml, pascalCase } from '../../utils/index.ts'
 import { isInlineComponentBoundary } from '../component-boundary.ts'
-import { isValidTagName } from '../sanitize.ts'
 import { resolveAttributes } from './html-attributes.ts'
 import { applyNodeTransforms } from './transform-node.ts'
 
@@ -41,9 +40,16 @@ export function sourceNode(node: ElementNode): ElementNode {
 
 /**
  * Render a single node. When `atLineStart` is true, leading block markers in
- * text nodes are escaped.
+ * text nodes are escaped. `beforeSibling` (internal) marks a text node that more
+ * output follows, so a tag opener it ends with is escaped too.
  */
-export async function one(node: Node, state: State, parent?: ElementNode, atLineStart = false): Promise<string> {
+export async function one(
+  node: Node,
+  state: State,
+  parent?: ElementNode,
+  atLineStart = false,
+  beforeSibling = false
+): Promise<string> {
   if (typeof node === 'string') {
     if (state.context.html) {
       // Do not convert ampersands to entities in raw HTML blocks
@@ -53,9 +59,9 @@ export async function one(node: Node, state: State, parent?: ElementNode, atLine
     // syntax inside it must not be escaped (inline HTML, `$.block === 0`, has
     // its markdown parsed into children and is escaped normally).
     if (parent?.[1].$?.html === 1 && parent[1].$?.block === 1) {
-      return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]))
+      return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]), beforeSibling)
     }
-    return escapeTextNode(node, atLineStart)
+    return escapeTextNode(node, atLineStart, beforeSibling)
   }
 
   if (node[0] === null) {
@@ -175,70 +181,29 @@ function dedentLeadingMarker(text: string): string {
 }
 
 /**
- * Whether `node` is serialized by this same fallback: an element whose tag is
- * not a valid element name and has no handler. Such a wrapper contributes only
- * its children again, so it is flattened into the parent before escaping.
- */
-function isFallbackWrapper(node: Node, state: State): boolean {
-  if (!Array.isArray(node) || node[0] === null) return false
-  const tag = node[0] as unknown
-  if (typeof tag === 'string' && isValidTagName(tag)) return false
-  return findHandler(state.context, node as ElementNode) === undefined
-}
-
-/**
- * Flatten nested fallback wrappers so adjacent text stays adjacent. Without this a
- * split tag such as `<` + `img src=x onerror=alert(1)>`, carried by two nested invalid
- * wrappers, would escape each fragment separately and recombine into live markup.
- * Iterative and depth-capped: a pathological chain of wrappers adds no stack frames.
- */
-function flattenFallback(children: readonly Node[], state: State): Node[] {
-  const flat: Node[] = []
-  const pending: Node[] = []
-  const depths: number[] = []
-  for (let i = children.length - 1; i >= 0; i--) {
-    pending.push(children[i])
-    depths.push(0)
-  }
-  while (pending.length > 0) {
-    const node = pending.pop() as Node
-    const depth = depths.pop() as number
-    if (depth < TREE_WALK_MAX_DEPTH && isFallbackWrapper(node, state)) {
-      const wrapper = node as ElementNode
-      for (let i = wrapper.length - 1; i >= 2; i--) {
-        pending.push(wrapper[i] as Node)
-        depths.push(depth + 1)
-      }
-      continue
-    }
-    flat.push(node)
-  }
-  return flat
-}
-
-/**
- * Render the children of a node whose tag is not a valid element name as plain text.
- * Adjacent string children are merged, so a block marker split across two nodes
- * (`'1'`, `'. title'`) is escaped rather than reconstructed by a reparse, and leading
- * indentation at a line start is dropped so the block-marker escape still applies after
- * the final trim. Nested invalid wrappers are flattened first so their text children
- * merge with the parent's and cannot recombine into markup across the boundary.
+ * Render the children of a node whose tag is not a valid element name, without the tag.
+ * Children go through {@link one}, so nested elements keep their transforms and props
+ * scope. Markup cannot form across a child boundary: adjacent strings are merged and
+ * escaped as one, and a tag opener a merged string ends with is always escaped, since
+ * the fallback is transparent and anything can follow it (`<im` + a wrapper holding
+ * `g src=x ...>`, or a wrapper ending in `<im` + its parent's next text). Merging also
+ * escapes a block marker split across strings (`'1'`, `'. title'`), and indentation
+ * before a marker at a line start is dropped so the escape survives the final trim.
  */
 export async function fallbackChildren(children: readonly Node[], state: State, parent?: ElementNode): Promise<string> {
-  const flat = flattenFallback(children, state)
   let result = ''
-  for (let i = 0; i < flat.length; i++) {
-    const child = flat[i]
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
     if (typeof child !== 'string') {
-      result += await state.one(child, state, parent, endsAtLineStart(result))
+      result += await one(child, state, parent)
       continue
     }
     let text = child
-    while (i + 1 < flat.length && typeof flat[i + 1] === 'string') {
-      text += flat[++i] as string
+    while (i + 1 < children.length && typeof children[i + 1] === 'string') {
+      text += children[++i] as string
     }
-    const atStart = endsAtLineStart(result)
-    result += await state.one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+    const atStart = !state.context.html && endsAtLineStart(result)
+    result += await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart, true)
   }
   return result
 }
@@ -331,7 +296,7 @@ const TEXT_ONLY_TAGS: Record<string, string> = { script: '<\\/', style: '<\\/', 
  * In `<script>` / `<style>` / `<textarea>`, only an end tag can break out, so
  * only `</` before the element's own name is escaped.
  */
-function escapeRawHtmlText(text: string, tag: string): string {
+function escapeRawHtmlText(text: string, tag: string, beforeSibling: boolean): string {
   if (!text.includes('<')) return text
 
   const lowerTag = tag.toLowerCase()
@@ -352,7 +317,9 @@ function escapeRawHtmlText(text: string, tag: string): string {
   let last = 0
   for (let index = text.indexOf('<'); index !== -1; index = text.indexOf('<', index + 1)) {
     const next = text.charCodeAt(index + 1)
+    // A trailing `<` can open a tag with the next sibling's text.
     const startsTag =
+      (beforeSibling && index + 1 === text.length) ||
       (next >= 65 && next <= 90) /* A-Z */ ||
       (next >= 97 && next <= 122) /* a-z */ ||
       next === 33 /* ! */ ||
@@ -377,8 +344,8 @@ function escapeRawHtmlText(text: string, tag: string): string {
  * line, so their markers are escaped on the first line only when the node
  * begins one (`atLineStart`) and on every line following an embedded newline.
  */
-function escapeTextNode(text: string, atLineStart = false): string {
-  const escaped = escapeInline(text)
+function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boolean): string {
+  const escaped = escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1)
 
   if (!atLineStart && !escaped.includes('\n')) {
     return escaped
@@ -413,11 +380,38 @@ function buildNextIndex(source: string, charCode: number): Int32Array {
 const OPEN_TAG_START = /<\/?[a-z][a-z0-9-]*[\s/]/iy
 
 /**
+ * Index of a `<` that opens a tag the text ends inside (`<`, `</`, `<im`), or -1. Such
+ * an opener can join the next sibling's text into a tag (`<im` + `g src=x ...>`).
+ */
+function trailingTagOpener(text: string): number {
+  let i = text.length - 1
+  while (i >= 0 && isTagNameCode(text.charCodeAt(i))) i--
+  const nameStart = i + 1
+  if (i >= 0 && text.charCodeAt(i) === 47 /* / */) i--
+  if (i < 0 || text.charCodeAt(i) !== 60 /* < */) return -1
+  if (nameStart < text.length) {
+    const first = text.charCodeAt(nameStart)
+    if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) return -1
+  }
+  return i
+}
+
+function isTagNameCode(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) /* A-Z */ ||
+    (code >= 97 && code <= 122) /* a-z */ ||
+    (code >= 48 && code <= 57) /* 0-9 */ ||
+    code === 45 /* - */
+  )
+}
+
+/**
  * Escape inline syntax characters. `_`, `<` and `&` only start a construct in
  * specific positions, so they are left alone otherwise to avoid mangling
- * ordinary prose like `snake_case`, `a < b` or `AT&T`.
+ * ordinary prose like `snake_case`, `a < b` or `AT&T`. `trailingOpener` is the
+ * index of a {@link trailingTagOpener} to escape, or -1.
  */
-function escapeInline(text: string): string {
+function escapeInline(text: string, trailingOpener: number): string {
   // Lazily-built next-`>` index: the tag-likeness check below must not
   // rescan the remainder of the node for every `<` (quadratic on long runs
   // of `<` without a closing `>`).
@@ -431,6 +425,7 @@ function escapeInline(text: string): string {
     // `<` only starts raw HTML / an autolink when followed by a letter, `!`, `?`, or `/`
     // with a `>` somewhere after; comparisons like `a < b` stay unescaped.
     if (char === '<') {
+      if (offset === trailingOpener) return `\\${char}`
       const next = source.charCodeAt(offset + 1)
       const tagStart =
         (next >= 65 && next <= 90) /* A-Z */ ||

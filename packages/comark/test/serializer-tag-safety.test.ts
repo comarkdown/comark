@@ -101,6 +101,41 @@ describe('serializer tag-name hard floor', () => {
     expect(markdown).toContain('\\<img src=x onerror=alert(1)>')
   })
 
+  it.each(['markdown/comark', 'markdown'] as const)(
+    'escapes markup split past any wrapper depth (%s)',
+    async (format) => {
+      let inner: any = 'g src=x onerror=alert(1)>'
+      for (let i = 0; i < 60; i++) inner = ['bad tag', {}, inner]
+      const markdown = await render(makeDoc([['bad tag', {}, '<im', inner] as any]), { format })
+      expect(markdown).not.toMatch(/(^|[^\\])<img\b/i)
+      expect(markdown).toContain('\\<img src=x onerror=alert(1)>')
+    }
+  )
+
+  it.each([
+    ['a wrapper ending in a tag opener', ['bad tag', {}, ['bad tag', {}, '<im'], 'g src=x onerror=alert(1)>']],
+    ['an invalid child of a paragraph', ['p', {}, ['bad tag', {}, '<im'], 'g src=x onerror=alert(1)>']],
+    ['a hard break between fragments', ['bad tag', {}, '<img', ['br', {}], 'src=x onerror=alert(1)>']],
+  ])('escapes a tag opener before %s', async (_, node) => {
+    for (const format of ['markdown/comark', 'markdown'] as const) {
+      const markdown = await render(makeDoc([node as any]), { format })
+      expect(markdown).not.toMatch(/(^|[^\\])<img\b/i)
+    }
+  })
+
+  it('applies transforms to a nested invalid wrapper', async () => {
+    const doc = makeDoc([['bad tag', {}, 'a ', ['bad inner', {}, 'b']] as any])
+    const transformNode = ({ tag }: { tag: string }) => (tag === 'bad inner' ? { tag: 'strong' } : undefined)
+    expect(await renderMarkdown(doc, { transformNode })).toBe('a **b**')
+  })
+
+  it('keeps the props scope of a nested invalid wrapper', async () => {
+    const doc = makeDoc([
+      ['bad tag', { x: 'outer' }, ['bad inner', { x: 'inner' }, ['span', { ':title': 'props.x' }, 't']]] as any,
+    ])
+    expect(await renderHtmlFromDocument(doc)).toBe('<span title="inner">t</span>')
+  })
+
   it('escaping survives renderHtml for a nested invalid wrapper', async () => {
     const doc = makeDoc([['bad tag', {}, '<', ['bad tag', {}, 'img src=x onerror=alert(1)>']] as any])
     const html = await renderHtmlFromDocument(doc)
