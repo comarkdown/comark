@@ -1469,20 +1469,29 @@ describe('security plugin — bound prop values', () => {
         security({
           blockedTags: ['div'],
           allowedLinkPrefixes: ['https://good.example'],
-          tagFallback: (element) => ['section', {}, ...element.slice(2)] as unknown as ElementNode,
+          // Carry the source `$` line metadata: `extractReusableNodes` reuses the
+          // replacement only then, so the re-check, not a full reparse, enforces the value.
+          tagFallback: (element) => ['section', { $: element[1].$ }, ...element.slice(2)] as unknown as ElementNode,
         }),
       ],
     })
     const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const href = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'a')![1][':href']
 
     const first = await parse(md('one'), { streaming: true })
     expect((first.nodes[0] as ElementNode)[0]).toBe('section')
-    expect(collectElements(first.nodes).find((element) => element[0] === 'a')![1][':href']).toBe('meta.target')
+    expect(href(first)).toBe('meta.target')
 
-    target = 'https://evil.example/page'
+    // With the data unchanged the replacement is reused, so its identity is stable.
     const second = await parse(md('one two'), { streaming: true })
-    // The replacement section is reused, so only the re-check can enforce the new value.
-    expect(second.nodes[0]).not.toBe(first.nodes[0])
-    expect(collectElements(second.nodes).find((element) => element[0] === 'a')![1][':href']).toBeUndefined()
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    expect(href(second)).toBe('meta.target')
+
+    // The reused replacement is skipped by the walk, so only the re-check can drop the binding.
+    target = 'https://evil.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(third.nodes[0]).not.toBe(second.nodes[0])
+    expect(href(third)).toBeUndefined()
   })
 })
