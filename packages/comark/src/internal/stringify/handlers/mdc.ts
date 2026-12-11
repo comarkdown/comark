@@ -57,13 +57,15 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
 
   let content = ''
   const childState = { ...state, nodeDepthInTree: (state.nodeDepthInTree || 0) + 1 }
-  for (const child of children as Node[]) {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i] as Node
     // Auto-unwrapped default content is inline, so the `#slot` marker needs its own line.
     if (content && !content.endsWith('\n') && isSlot(child)) {
       content += state.context.blockSeparator
     }
     // Block bodies start on their own line, so `#` / `-` text there keeps its escape.
-    content += await state.one(child, childState, node, !inline && (content === '' || content.endsWith('\n')))
+    const lineStart = !inline && (content === '' || content.endsWith('\n'))
+    content += await state.one(child, childState, node, lineStart, i === children.length - 1)
   }
   content = content.trimEnd()
 

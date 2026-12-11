@@ -43,7 +43,8 @@ export async function li(node: ElementNode, state: State) {
   let result = ''
   let previous: Node | undefined
 
-  for (const child of children) {
+  for (let index = 0; index < children.length; index++) {
+    const child = children[index]
     // A `<p>` before a block means a loose item, and the blank line keeps it loose on re-parse.
     const loose = Array.isArray(previous) && previous[0] === 'p'
     previous = child
@@ -84,7 +85,8 @@ export async function li(node: ElementNode, state: State) {
         continue
       }
     }
-    result += await state.one(child, state, node, result === '' || result.endsWith('\n'))
+    const lineStart = result === '' || result.endsWith('\n')
+    result += await state.one(child, state, node, lineStart, index === children.length - 1)
   }
   result = result.trim()
 

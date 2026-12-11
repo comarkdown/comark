@@ -40,17 +40,18 @@ export function sourceNode(node: ElementNode): ElementNode {
 
 /**
  * Render a single node. When `atLineStart` is true, leading block markers in
- * text nodes are escaped. `beforeSibling` (internal) marks a text node that more
- * output follows, so a tag opener it ends with is escaped too.
+ * text nodes are escaped. Unless `last` says nothing follows, a tag opener a text
+ * node ends with is escaped too.
  */
 export async function one(
   node: Node,
   state: State,
   parent?: ElementNode,
   atLineStart = false,
-  beforeSibling = false
+  last = false
 ): Promise<string> {
   if (typeof node === 'string') {
+    const beforeSibling = !last
     if (state.context.html) {
       // Do not convert ampersands to entities in raw HTML blocks
       return escapeHtml(node, { '&': undefined, '"': undefined })
@@ -150,8 +151,9 @@ export async function flow(
   const children = node.slice(2) as Node[]
   const atLineStart = options?.atLineStart === true
   let result = ''
-  for (const child of children) {
-    result += await one(child, state, parent || node, atLineStart && (result === '' || result.endsWith('\n')))
+  for (let i = 0; i < children.length; i++) {
+    const lineStart = atLineStart && (result === '' || result.endsWith('\n'))
+    result += await one(children[i], state, parent || node, lineStart, i === children.length - 1)
   }
   return result
 }
@@ -184,9 +186,8 @@ function dedentLeadingMarker(text: string): string {
  * Render the children of a node whose tag is not a valid element name, without the tag.
  * Children go through {@link one}, so nested elements keep their transforms and props
  * scope. Markup cannot form across a child boundary: adjacent strings are merged and
- * escaped as one, and a tag opener a merged string ends with is always escaped, since
- * the fallback is transparent and anything can follow it (`<im` + a wrapper holding
- * `g src=x ...>`, or a wrapper ending in `<im` + its parent's next text). Merging also
+ * escaped as one, and no child is marked `last`, since the fallback is transparent and
+ * its parent's next sibling follows it (a wrapper ending in `<im` + `g src=x ...>`). Merging also
  * escapes a block marker split across strings (`'1'`, `'. title'`), and indentation
  * before a marker at a line start is dropped so the escape survives the final trim.
  */
@@ -203,7 +204,7 @@ export async function fallbackChildren(children: readonly Node[], state: State, 
       text += children[++i] as string
     }
     const atStart = !state.context.html && endsAtLineStart(result)
-    result += await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart, true)
+    result += await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
   }
   return result
 }
@@ -250,8 +251,10 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
       }
 
       let result = ''
-      for (const child of input as Node[]) {
-        result += await state.one(child, state, undefined, result === '' || result.endsWith('\n'))
+      const nodes = input as Node[]
+      for (let i = 0; i < nodes.length; i++) {
+        const lineStart = result === '' || result.endsWith('\n')
+        result += await state.one(nodes[i], state, undefined, lineStart, i === nodes.length - 1)
       }
       return result
     },

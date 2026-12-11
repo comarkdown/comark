@@ -107,7 +107,7 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
     // A hard break (`br`) also ends a line, so check the rendered text, not only the previous node type.
     const prev = childrenContent[i - 1]
     const atLineStart = markdownBody && (i === 0 || isBlockChild(children[i - 1]) || prev.endsWith('\n'))
-    childrenContent.push(await state.one(children[i], state, node, atLineStart))
+    childrenContent.push(await state.one(children[i], state, node, atLineStart, i === children.length - 1))
   }
 
   // A blank line inside a raw-HTML element would terminate it on reparse

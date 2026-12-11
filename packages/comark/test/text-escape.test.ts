@@ -187,3 +187,54 @@ describe('text inside a raw HTML block', () => {
     expect(await renderMarkdown(block('div', '<b>x</b>'), { rawHtmlText: 'verbatim' })).toBe('<div>\n<b>x</b>\n</div>')
   })
 })
+
+describe('tag openers that end a text node before a sibling', () => {
+  const PAYLOAD = 'src=x onerror=alert(1)>'
+  const hasImg = (nodes: unknown[]): boolean =>
+    nodes.some((node) => Array.isArray(node) && (node[0] === 'img' || hasImg(node.slice(2))))
+  const reparsesClean = async (document: MarkdownDocument) => {
+    for (const format of ['markdown/comark', 'markdown'] as const) {
+      const md = await renderMarkdown(document, { format })
+      expect(hasImg((await parseMarkdown(md)).nodes), md).toBe(false)
+    }
+  }
+  const doc = (nodes: unknown[]) => ({ frontmatter: {}, meta: {}, nodes }) as MarkdownDocument
+
+  it.each([
+    ['adjacent strings', ['p', {}, '<im', `g ${PAYLOAD}`]],
+    ['a hard break', ['p', {}, '<img', ['br', {}], PAYLOAD]],
+    ['a hard break in strong', ['p', {}, ['strong', {}, 'x <img', ['br', {}], PAYLOAD]]],
+    ['a hard break in emphasis', ['p', {}, ['em', {}, 'x <img', ['br', {}], PAYLOAD]]],
+    ['a hard break in strikethrough', ['p', {}, ['del', {}, 'x <img', ['br', {}], PAYLOAD]]],
+    ['a hard break in a list item', ['ul', {}, ['li', {}, 'x <img', ['br', {}], PAYLOAD]]],
+    ['a hard break in a component', ['p', {}, ['badge', {}, 'x <img', ['br', {}], PAYLOAD]]],
+    ['a heading permalink wrap', ['h2', {}, ['a', { $: { permalink: 'wrap' } }, 'x <im'], `g ${PAYLOAD}`]],
+  ])('escapes the opener before %s', async (_, node) => {
+    await reparsesClean(doc([node]))
+  })
+
+  it('escapes the opener in a json-render spec', async () => {
+    const spec = JSON.stringify({
+      root: 'r',
+      elements: {
+        r: { type: 'p', props: {}, children: ['a', 'br', 'b'] },
+        a: { type: 'Text', props: { content: '<img' } },
+        br: { type: 'br', props: {} },
+        b: { type: 'Text', props: { content: PAYLOAD } },
+      },
+    })
+    const { default: jsonRender } = await import('../src/plugins/json-render')
+    await reparsesClean(await parseMarkdown('```json-render\n' + spec + '\n```', { plugins: [jsonRender()] }))
+  })
+
+  it('escapes the opener split by the breaks plugin', async () => {
+    const { default: breaks } = await import('../src/plugins/breaks')
+    for (const md of [`x \\<img\n${PAYLOAD}`, `**x \\<img\n${PAYLOAD}**`, `- x \\<img\n  ${PAYLOAD}`]) {
+      await reparsesClean(await parseMarkdown(md, { plugins: [breaks()] }))
+    }
+  })
+
+  it('leaves an opener that ends the last text node alone', async () => {
+    expect((await renderMarkdown(paragraph('a ', ['strong', {}, 'b'], ' vector<T'))).trim()).toBe('a **b** vector<T')
+  })
+})
