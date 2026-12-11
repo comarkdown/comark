@@ -1060,3 +1060,69 @@ describe('security plugin — allowDataImages', () => {
     expect((tree.nodes[0] as [string, any])[1]).not.toHaveProperty('href')
   })
 })
+
+describe('security plugin — bound prop values', () => {
+  const props = (tree: MarkdownDocument, index = 0) => (tree.nodes[index] as [string, any])[1]
+
+  it('removes a :href binding to frontmatter outside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('keeps a :href binding to frontmatter inside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://good.example/page' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':href', 'frontmatter.y')
+  })
+
+  it('removes a :href binding whose frontmatter value is an unsafe array (#367)', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.x' }, 'x']])
+    tree.frontmatter = { x: ['javascript:alert(1)'] }
+    await runPlugin(tree)
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('drops a binding that would only be safe after a defaultOrigin rewrite', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'], defaultOrigin: 'https://good.example' })
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('removes a v-bind:href binding to a disallowed value', async () => {
+    const tree = makeTree([['a', { 'v-bind:href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty('v-bind:href')
+  })
+
+  it('removes a :srcset binding with a disallowed candidate', async () => {
+    const tree = makeTree([['img', { ':srcset': 'frontmatter.s' }]])
+    tree.frontmatter = { s: 'https://evil.example/a.png 1x' }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':srcset')
+  })
+
+  it('removes a :style binding that loads a disallowed URL', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: 'background:url(https://evil.example/x.png)' }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':style')
+  })
+
+  it('leaves a binding to renderer-only data to the render-time floor', async () => {
+    const tree = makeTree([['a', { ':href': 'data.x' }, 'x']])
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':href', 'data.x')
+  })
+
+  it('removes a raw-HTML :href binding to an unsafe frontmatter array end-to-end', async () => {
+    const tree = await parseWithSecurity(`---\nx: ['javascript:alert(1)']\n---\n\n<a :href="frontmatter.x">raw</a>`)
+    const anchor = collectElements(tree.nodes).find((element) => element[0] === 'a')
+    expect(anchor).toBeDefined()
+    expect(anchor![1][':href']).toBeUndefined()
+  })
+})

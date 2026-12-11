@@ -215,6 +215,88 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({ href: '/about' })
   })
 
+  it('drops :href bindings resolving to an array (`setAttribute` would coerce it)', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: ['javascript:alert(1)'] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to an object', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: { href: 'javascript:alert(1)' } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to a nested array', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: [['javascript:alert(1)']] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to an array in parseJson mode', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: ['javascript:alert(1)'] } }),
+      { parseJson: true }
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :srcset bindings with an unsafe candidate URL', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: 'https://ok.example/a.png 1x, javascript:alert(1) 2x' } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :srcset bindings resolving to an array', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: ['javascript:alert(1)'] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps :srcset bindings whose candidates are safe', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: '/a.png 1x, /b.png 2x' } })
+    )
+    expect(result).toEqual({ srcset: '/a.png 1x, /b.png 2x' })
+  })
+
+  it('drops :style bindings that load a javascript: URL', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: 'background:url(javascript:alert(1))' } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps safe :style bindings and style objects', () => {
+    expect(
+      resolveAttributes({ ':style': 'frontmatter.s' }, makeRenderData({ frontmatter: { s: 'color: red' } }))
+    ).toEqual({ style: 'color: red' })
+    expect(
+      resolveAttributes({ ':style': 'frontmatter.s' }, makeRenderData({ frontmatter: { s: { color: 'red' } } }))
+    ).toEqual({ style: { color: 'red' } })
+  })
+
+  it('keeps non-URL bindings resolving to arrays and objects', () => {
+    const result = resolveAttributes(
+      { ':items': 'frontmatter.list', ':config': 'frontmatter.cfg' },
+      makeRenderData({ frontmatter: { list: [1, 2], cfg: { a: 1 } } })
+    )
+    expect(result).toEqual({ items: [1, 2], config: { a: 1 } })
+  })
+
   it('does not drop literal javascript: hrefs — parse-time validation is the plugin\u2019s job', () => {
     const result = resolveAttributes({ href: 'javascript:alert(1)' }, makeRenderData())
     expect(result).toEqual({ href: 'javascript:alert(1)' })

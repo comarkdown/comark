@@ -449,6 +449,46 @@ export function isUrlPropKey(key: string): boolean {
 }
 
 /**
+ * The plain prop name a `:binding` or `v-bind:` writes when it carries a URL,
+ * `srcset`, or `style`, or `undefined` otherwise. The security plugin resolves
+ * such bindings at parse time to enforce its options, which no renderer sees.
+ */
+export function urlBindingPropName(key: string): string | undefined {
+  if (!/^(?::|v-bind:)/.test(key)) return undefined
+  const name = normalizePropName(key)
+  return isUrlProp(name) || name.endsWith('srcset') || name === 'style' ? name : undefined
+}
+
+/**
+ * Whether a resolved `:binding` value is unsafe to hand a renderer. Parse-time
+ * validation only sees the literal path, so the resolved value is checked at
+ * render time even without the security plugin: a URL, `srcset`, or style
+ * binding is checked against the protocol floor, and a non-string an attribute
+ * would coerce (`setAttribute`) is dropped, while route and style objects pass.
+ */
+export function isUnsafeBoundValue(key: string, value: unknown): boolean {
+  const name = normalizePropName(key)
+  const isSrcset = name.endsWith('srcset')
+  const isStyle = name === 'style'
+  if (!isUrlProp(name) && !isSrcset && !isStyle) return false
+  // A number stringifies to a safe attribute value.
+  if (typeof value === 'number') return false
+  if (isStyle) {
+    // A style object or array holds CSS values, each checked like a string style.
+    if (value !== null && typeof value === 'object') {
+      for (const item of Object.values(value)) {
+        if (typeof item === 'string' && validateStyle(item, {}) === REJECTED_PROP) return true
+      }
+      return false
+    }
+    return typeof value === 'string' && validateStyle(value, {}) === REJECTED_PROP
+  }
+  if (typeof value !== 'string') return true
+  if (isSrcset) return validateSrcset(value, {}) === REJECTED_PROP
+  return isUnsafeUrlValue(value)
+}
+
+/**
  * Whether a normalized prop name is an event handler: `on` and a DOM event name, as browsers only
  * run handlers they know. `online` or `onboarding` are data. Vue modifiers (`@click.once`) are
  * ignored, and `onwebkit*` and `onmoz*` names always count. `onms*` handlers only ran in IE and

@@ -1,8 +1,17 @@
 import type { ComarkParsePostState, ElementNode, Node } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
-import { visit, visitAsync } from '../utils/index.ts'
+import { get, visit, visitAsync } from '../utils/index.ts'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
-import { isTagSelector, isValidTagName, sanitizeData, unsafeTags, validateProps } from '../internal/sanitize.ts'
+import {
+  REJECTED_PROP,
+  isTagSelector,
+  isValidTagName,
+  sanitizeData,
+  unsafeTags,
+  urlBindingPropName,
+  validateProp,
+  validateProps,
+} from '../internal/sanitize.ts'
 import type { PropsValidationOptions, SanitizeDataOptions } from '../internal/sanitize.ts'
 
 interface SecurityOptions extends PropsValidationOptions {
@@ -52,6 +61,44 @@ function bindsTagSelector(value: unknown): boolean {
   return Object.keys(value).some(isTagSelector)
 }
 
+/** The parse-time data a `:binding` dot-path resolves against: frontmatter and meta. */
+interface BoundRenderData {
+  frontmatter: Record<string, unknown>
+  meta: Record<string, unknown>
+}
+
+/**
+ * Drop `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
+ * to a value the plugin's options reject against parse-time data (frontmatter,
+ * meta). The security options are not visible at render time, so allowlists are
+ * enforced here; a binding to renderer-only data (`data.x`) resolves to nothing
+ * and is left to the render-time protocol floor in `resolveAttributes()`.
+ */
+function checkBoundProps(
+  props: Record<string, unknown>,
+  renderData: BoundRenderData,
+  options: PropsValidationOptions
+): boolean {
+  let removed = false
+  for (const key of Object.keys(props)) {
+    const name = urlBindingPropName(key)
+    if (name === undefined) continue
+    const path = props[key]
+    if (typeof path !== 'string') continue
+    const resolved = get(renderData, path)
+    if (resolved === undefined) continue
+    const verdict = validateProp(name, resolved, options)
+    // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
+    // binding cannot carry, so the binding is dropped as well.
+    if (verdict === REJECTED_PROP || (typeof resolved === 'string' && verdict !== resolved)) {
+      console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
+      delete props[key]
+      removed = true
+    }
+  }
+  return removed
+}
+
 export default defineComarkPlugin((options: SecurityOptions = {}) => {
   const {
     blockedTags = [],
@@ -83,9 +130,8 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   const hasTagFilters = dropSet.size > 0 || allowSet.size > 0
 
   // Sanitizes an element in place, or returns true when its tag is filtered out.
-  // Defined once per plugin: it reads only factory-scoped state, so a parse allocates
-  // no fresh closure for it.
-  const sanitizeElement = (element: ElementNode): boolean => {
+  // Defined once per plugin; `renderData` holds the per-parse frontmatter and meta.
+  const sanitizeElement = (element: ElementNode, renderData: BoundRenderData): boolean => {
     // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
     // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
     // renderers fall back to it when no component matches the `as` value.
@@ -124,6 +170,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       if (isNotAllowed || isBlocked) return true
     }
 
+    // Resolve `:href`-style bindings against parse-time data so the plugin's
+    // allowlists apply; renderer-only bindings are left to the render-time floor.
+    if (checkBoundProps(props, renderData, propsOptions)) removed = true
+
     // A bag emptied by removed selectors stays as is; re-read the keys only after a removal.
     if (removed ? Object.keys(props).length : keyCount) {
       // `validateProps` lowercases the type itself, so only an `as`/`is` list needs
@@ -144,13 +194,18 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     if (node.length > 3) node.length = 3
   }
 
-  const syncVisitor = (node: Node) => {
+  const visitNode = (node: Node, renderData: BoundRenderData): false | undefined => {
     if (node[0] === null) {
       sanitizeComment(node as Exclude<Node, string>)
       return undefined
     }
-    return sanitizeElement(node as ElementNode) ? false : undefined
+    return sanitizeElement(node as ElementNode, renderData) ? false : undefined
   }
+
+  const boundRenderData = (state: ComarkParsePostState): BoundRenderData => ({
+    frontmatter: state.tree.frontmatter ?? {},
+    meta: state.tree.meta ?? {},
+  })
 
   const finish = (state: ComarkParsePostState, skip: number): void => {
     markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
@@ -165,17 +220,18 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   }
 
   if (typeof tagFallback === 'function') {
-    const asyncVisitor = async (node: Node) => {
-      if (node[0] === null) {
-        sanitizeComment(node as Exclude<Node, string>)
-        return undefined
-      }
-      return sanitizeElement(node as ElementNode) ? await tagFallback(node as ElementNode) : undefined
-    }
     return {
       name: 'security',
       async post(state) {
         const skip = countProcessedPrefix(state, sanitizedNodes)
+        const renderData = boundRenderData(state)
+        const asyncVisitor = async (node: Node) => {
+          if (node[0] === null) {
+            sanitizeComment(node as Exclude<Node, string>)
+            return undefined
+          }
+          return sanitizeElement(node as ElementNode, renderData) ? await tagFallback(node as ElementNode) : undefined
+        }
         await visitAsync(state.tree, isStructuredNode, asyncVisitor, { skip })
         finish(state, skip)
       },
@@ -188,7 +244,8 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     name: 'security',
     post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
-      visit(state.tree, isStructuredNode, syncVisitor, { skip })
+      const renderData = boundRenderData(state)
+      visit(state.tree, isStructuredNode, (node) => visitNode(node, renderData), { skip })
       finish(state, skip)
     },
   }
