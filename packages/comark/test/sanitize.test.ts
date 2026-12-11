@@ -344,6 +344,29 @@ describe('validateProp', () => {
     })
   })
 
+  describe('media and document src', () => {
+    const options = { allowedImagePrefixes: ['https://cdn.example'] }
+
+    it.each(['video', 'iframe', 'audio', 'embed'])('rejects %s src off the image prefix list', (tag) => {
+      expect(validateProp('src', 'https://tracker.example/x.mp4', options, tag)).toBe(REJECTED_PROP)
+    })
+
+    it.each(['video', 'iframe'])('keeps %s src on the image prefix list', (tag) => {
+      expect(validateProp('src', 'https://cdn.example/x.mp4', options, tag)).toBe('https://cdn.example/x.mp4')
+    })
+
+    it.each(['video', 'iframe'])('rejects a data: %s src even when data images are allowed', (tag) => {
+      expect(validateProp('src', 'data:image/png;base64,iVBORw0KGgo=', { allowDataImages: true }, tag)).toBe(
+        REJECTED_PROP
+      )
+    })
+
+    it('keeps a raster data image on an img src', () => {
+      const data = 'data:image/png;base64,iVBORw0KGgo='
+      expect(validateProp('src', data, { allowDataImages: true }, 'img')).toBe(data)
+    })
+  })
+
   describe('unparseable URLs', () => {
     // The browser cannot load them, but a markdown renderer may normalize them into a URL that loads
     const urls = ['https://myapp.com:::/img/../../evil.com/x.png', 'https://myapp.com:99999/x', 'http://[::1/x']

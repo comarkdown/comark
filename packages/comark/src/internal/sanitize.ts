@@ -192,13 +192,13 @@ const DUMMY_BASE = 'http://comark.invalid'
 type UrlVerdict = 'allow' | 'reject' | 'outside-prefixes'
 
 /** Check one reading of a URL against the protocol and prefix rules. */
-function checkUrl(candidate: string, mode: 'link' | 'image', options: PropsValidationOptions): UrlVerdict {
-  const {
-    allowedLinkPrefixes = ['*'],
-    allowedImagePrefixes = ['*'],
-    allowedProtocols = ['*'],
-    allowDataImages = true,
-  } = options
+function checkUrl(
+  candidate: string,
+  mode: 'link' | 'image',
+  options: PropsValidationOptions,
+  allowDataImage: boolean
+): UrlVerdict {
+  const { allowedLinkPrefixes = ['*'], allowedImagePrefixes = ['*'], allowedProtocols = ['*'] } = options
 
   let url: URL
   try {
@@ -221,7 +221,7 @@ function checkUrl(candidate: string, mode: 'link' | 'image', options: PropsValid
     url = resolved
   }
 
-  if (isUnsafeProtocol(url, mode === 'image' && allowDataImages)) return 'reject'
+  if (isUnsafeProtocol(url, allowDataImage)) return 'reject'
 
   if (!allowedProtocols.includes('*') && !allowedProtocols.includes(url.protocol.replace(':', ''))) {
     return 'reject'
@@ -238,7 +238,8 @@ function checkUrl(candidate: string, mode: 'link' | 'image', options: PropsValid
 function validateUrl(
   value: string,
   mode: 'link' | 'image',
-  options: PropsValidationOptions
+  options: PropsValidationOptions,
+  allowDataImage: boolean
 ): string | typeof REJECTED_PROP {
   // Without a `:` (or an entity or percent-escape that could decode to one) there is no scheme, and
   // only the prefix and protocol lists can reject a scheme-less or scheme-relative URL.
@@ -267,7 +268,7 @@ function validateUrl(
 
   let outsidePrefixes = false
   for (const reading of readings) {
-    const verdict = checkUrl(reading, mode, options)
+    const verdict = checkUrl(reading, mode, options, allowDataImage)
     if (verdict === 'reject') return REJECTED_PROP
     if (verdict === 'outside-prefixes') outsidePrefixes = true
   }
@@ -323,7 +324,7 @@ function validateSrcset(value: string, options: PropsValidationOptions): string 
 
     if (end === start) continue
     const url = value.slice(start, end)
-    const validated = validateUrl(url, 'image', options)
+    const validated = validateUrl(url, 'image', options, options.allowDataImages !== false)
     if (validated === REJECTED_PROP) return REJECTED_PROP
     if (validated !== url) {
       result += value.slice(last, start) + validated
@@ -394,7 +395,7 @@ function validateStyle(value: string, options: PropsValidationOptions): string |
   const css = decodeHtmlEntities(value)
   if (!css.includes('(')) return value
   for (const url of styleUrls(css)) {
-    if (url && validateUrl(url, 'image', options) !== url) return REJECTED_PROP
+    if (url && validateUrl(url, 'image', options, options.allowDataImages !== false) !== url) return REJECTED_PROP
   }
   return value
 }
@@ -922,7 +923,11 @@ function validateString(
   if (name.endsWith('srcset')) return validateSrcset(value, options)
   if (name === 'style') return validateStyle(value, options)
   if (!isUrlProp(name)) return value
-  return validateUrl(value, loadsImage(tag, name) ? 'image' : 'link', options)
+  // The prefix list is chosen by the prop name, as before: `*src` and `poster`
+  // take `allowedImagePrefixes`. Whether a `data:` URL may load there is decided
+  // separately by the element, so a media or document `src` rejects one.
+  const mode = name.endsWith('src') || name === 'poster' ? 'image' : 'link'
+  return validateUrl(value, mode, options, loadsImage(tag, name) && options.allowDataImages !== false)
 }
 
 function validateValue(
