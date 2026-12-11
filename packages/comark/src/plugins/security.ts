@@ -124,15 +124,16 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   }
 
   /**
-   * Drop `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
+   * The `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
    * to a value the plugin's options reject against parse-time data (frontmatter,
    * meta). The security options are not visible at render time, so allowlists are
    * enforced here; a binding to renderer-only data (`data.x`) resolves to nothing
    * and is left to the render-time protocol floor in `resolveAttributes()`.
+   * Returns the rejected keys so the caller can drop them, never mutating in place.
    */
-  const checkBoundProps = (element: ElementNode, renderData: BoundRenderData, tag: string): boolean => {
+  const checkBoundProps = (element: ElementNode, renderData: BoundRenderData, tag: string): Set<string> | undefined => {
     const props = element[1]
-    let removed = false
+    let dropped: Set<string> | undefined
     for (const key of Object.keys(props)) {
       // Only `:href`-style (`:`) and `v-bind:` (`v`) keys carry a binding, so every
       // other key of every element skips the regex and normalize below.
@@ -162,11 +163,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
             : !isBoundResultEqual(verdict, resolved)
       if (unsafe) {
         console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
-        delete props[key]
-        removed = true
+        ;(dropped ??= new Set()).add(key)
       }
     }
-    return removed
+    return dropped
   }
 
   // Whether an element in a reused prefix has to change: its source bindings re-checked
@@ -284,7 +284,6 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
 
     let tagNames: string[] | undefined
     let bindings: BoundBinding[] | undefined
-    let removed = false
     for (let i = 0; i < keyCount; i++) {
       const key = keys[i]
       const value = props[key]
@@ -306,7 +305,6 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       // time, after every check, and a non-string or malformed one names no valid tag.
       console.warn(`[comark/plugins/security] removing unsafe attribute: ${key}="${value}"`)
       delete props[key]
-      removed = true
     }
 
     if (hasTagFilters) {
@@ -316,23 +314,42 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       if (isNotAllowed || isBlocked) return true
     }
 
-    // A dropped element registers nothing: its subtree is gone. Done after the tag
-    // filter so a record's path always resolves to a kept element.
-    if (bindings !== undefined) recordBoundElement(records, path, bindings)
-
     // Resolve `:href`-style bindings against parse-time data so the plugin's
     // allowlists apply; renderer-only bindings are left to the render-time floor.
-    // Recording above always runs; only the resolve/validate needs the data.
-    if (renderData.hasData && checkBoundProps(element, renderData, element[0].toLowerCase())) {
-      removed = true
+    let dropped: Set<string> | undefined
+    if (renderData.hasData) {
+      dropped = checkBoundProps(element, renderData, element[0].toLowerCase())
     }
 
-    // A bag emptied by removed selectors stays as is; re-read the keys only after a removal.
-    if (removed ? Object.keys(props).length : keyCount) {
+    // Validate every prop once. `validateProps` also drops the value-rejected
+    // bindings, but those are removed from the output below so the record can
+    // still restore them if a later parse allows the value.
+    let validated = props
+    if (keyCount > 0) {
       // `validateProps` lowercases the type itself, so only an `as`/`is` list needs
       // the element's own tag lowercased here.
       const type = tagNames ? (tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]) : element[0]
-      element[1] = validateProps(type, props, propsOptions)
+      validated = validateProps(type, props, propsOptions)
+    }
+    if (dropped === undefined) {
+      element[1] = validated
+    } else {
+      const nextProps = { ...validated }
+      for (const key of dropped) delete nextProps[key]
+      element[1] = nextProps
+    }
+
+    // A dropped element registers nothing: its subtree is gone. Record only the
+    // bindings the structural policy keeps, so a binding the prop rules removed
+    // (e.g. every prop of an `as="object"`) is never restored by a later parse.
+    // The check reads `validated`, which still holds value-rejected bindings.
+    if (bindings !== undefined) {
+      const kept: BoundBinding[] = []
+      for (let i = 0; i < bindings.length; i++) {
+        const binding = bindings[i]
+        if (binding[0] in validated) kept.push(binding)
+      }
+      if (kept.length > 0) recordBoundElement(records, path, kept)
     }
     return false
   }

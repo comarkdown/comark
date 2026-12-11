@@ -1289,6 +1289,35 @@ describe('security plugin — bound prop values', () => {
     expect(calloutHref(third)).toBe('meta.target')
   })
 
+  it('records only the bindings the prop policy keeps, not every structural drop', async () => {
+    let target = 'https://evil.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    // Both spans sit under the reused `box`, so only the re-check can restore `ok`'s binding.
+    const md = (tail: string) =>
+      `::box\n[bad]{as="object" :href="meta.target"}\n\n[ok]{:href="meta.target"}\n::\n\n${tail}`
+    const hrefs = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes)
+        .filter((element) => element[0] === 'span')
+        .map((element) => element[1][':href'])
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(hrefs(first)).toEqual([undefined, undefined])
+
+    target = 'https://good.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    // The `as="object"` span lost every prop, so it records no binding to restore;
+    // the ordinary link was rejected only by its value, so the re-check restores it.
+    expect(hrefs(second)).toEqual([undefined, 'meta.target'])
+  })
+
   it('never mutates the previous streaming document when a binding is dropped', async () => {
     let target = 'https://good.example/page'
     const metaSource = defineComarkPlugin(() => ({
