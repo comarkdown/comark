@@ -80,6 +80,34 @@ describe('serializer tag-name hard floor', () => {
     expect(markdown).toContain('1\\. title')
   })
 
+  it('escapes markup split across a nested invalid wrapper (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '<', ['bad tag', {}, 'img src=x onerror=alert(1)>']] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/(^|[^\\])<img\b/i)
+    expect(markdown).toContain('\\<img src=x onerror=alert(1)>')
+  })
+
+  it('escapes markup split across a nested invalid wrapper (markdown)', async () => {
+    const doc = makeDoc([['bad tag', {}, '<', ['bad tag', {}, 'img src=x onerror=alert(1)>']] as any])
+    const markdown = await render(doc, { format: 'markdown' })
+    expect(markdown).not.toMatch(/(^|[^\\])<img\b/i)
+    expect(markdown).toContain('\\<img src=x onerror=alert(1)>')
+  })
+
+  it('escapes markup split across deeply nested invalid wrappers (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '<', ['bad tag', {}, ['bad tag', {}, 'img src=x onerror=alert(1)>']]] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/(^|[^\\])<img\b/i)
+    expect(markdown).toContain('\\<img src=x onerror=alert(1)>')
+  })
+
+  it('escaping survives renderHtml for a nested invalid wrapper', async () => {
+    const doc = makeDoc([['bad tag', {}, '<', ['bad tag', {}, 'img src=x onerror=alert(1)>']] as any])
+    const html = await renderHtmlFromDocument(doc)
+    expect(html).not.toContain('<img')
+    expect(html).toContain('&lt;img')
+  })
+
   it('escapes a heading marker behind leading indentation (markdown/comark)', async () => {
     const doc = makeDoc([['bad tag', {}, '  # title'] as any])
     const markdown = await renderMarkdown(doc)

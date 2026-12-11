@@ -1,7 +1,8 @@
 import type { NodeRenderData, State, Context, RendererOptions, FlowOptions } from 'comark/render'
 import type { ElementNode, Node, MarkdownDocument, ConditionalNodeHandler, CreateContext, NodeHandler } from 'comark'
-import { escapeHtml, pascalCase } from '../../utils/index.ts'
+import { escapeHtml, pascalCase, TREE_WALK_MAX_DEPTH } from '../../utils/index.ts'
 import { isInlineComponentBoundary } from '../component-boundary.ts'
+import { isValidTagName } from '../sanitize.ts'
 import { resolveAttributes } from './html-attributes.ts'
 import { applyNodeTransforms } from './transform-node.ts'
 
@@ -174,23 +175,67 @@ function dedentLeadingMarker(text: string): string {
 }
 
 /**
+ * Whether `node` is serialized by this same fallback: an element whose tag is
+ * not a valid element name and has no handler. Such a wrapper contributes only
+ * its children again, so it is flattened into the parent before escaping.
+ */
+function isFallbackWrapper(node: Node, state: State): boolean {
+  if (!Array.isArray(node) || node[0] === null) return false
+  const tag = node[0] as unknown
+  if (typeof tag === 'string' && isValidTagName(tag)) return false
+  return findHandler(state.context, node as ElementNode) === undefined
+}
+
+/**
+ * Flatten nested fallback wrappers so adjacent text stays adjacent. Without this a
+ * split tag such as `<` + `img src=x onerror=alert(1)>`, carried by two nested invalid
+ * wrappers, would escape each fragment separately and recombine into live markup.
+ * Iterative and depth-capped: a pathological chain of wrappers adds no stack frames.
+ */
+function flattenFallback(children: readonly Node[], state: State): Node[] {
+  const flat: Node[] = []
+  const pending: Node[] = []
+  const depths: number[] = []
+  for (let i = children.length - 1; i >= 0; i--) {
+    pending.push(children[i])
+    depths.push(0)
+  }
+  while (pending.length > 0) {
+    const node = pending.pop() as Node
+    const depth = depths.pop() as number
+    if (depth < TREE_WALK_MAX_DEPTH && isFallbackWrapper(node, state)) {
+      const wrapper = node as ElementNode
+      for (let i = wrapper.length - 1; i >= 2; i--) {
+        pending.push(wrapper[i] as Node)
+        depths.push(depth + 1)
+      }
+      continue
+    }
+    flat.push(node)
+  }
+  return flat
+}
+
+/**
  * Render the children of a node whose tag is not a valid element name as plain text.
  * Adjacent string children are merged, so a block marker split across two nodes
  * (`'1'`, `'. title'`) is escaped rather than reconstructed by a reparse, and leading
  * indentation at a line start is dropped so the block-marker escape still applies after
- * the final trim.
+ * the final trim. Nested invalid wrappers are flattened first so their text children
+ * merge with the parent's and cannot recombine into markup across the boundary.
  */
 export async function fallbackChildren(children: readonly Node[], state: State, parent?: ElementNode): Promise<string> {
+  const flat = flattenFallback(children, state)
   let result = ''
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i]
+  for (let i = 0; i < flat.length; i++) {
+    const child = flat[i]
     if (typeof child !== 'string') {
       result += await state.one(child, state, parent, endsAtLineStart(result))
       continue
     }
     let text = child
-    while (i + 1 < children.length && typeof children[i + 1] === 'string') {
-      text += children[++i] as string
+    while (i + 1 < flat.length && typeof flat[i + 1] === 'string') {
+      text += flat[++i] as string
     }
     const atStart = endsAtLineStart(result)
     result += await state.one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
