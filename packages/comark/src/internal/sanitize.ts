@@ -528,11 +528,6 @@ function normalizePropName(attribute: string): string {
 const MAX_NORMALIZED_NAMES = 1024
 const normalizedNames = new Map<string, string>()
 
-/** Whether prop `key` carries a URL, by the same names as `validateProp()`. */
-export function isUrlPropKey(key: string): boolean {
-  return isUrlProp(normalizePropName(key))
-}
-
 /**
  * The plain prop name a `:binding` or `v-bind:` writes when it carries a URL,
  * `srcset`, or `style`, or `undefined` otherwise. The security plugin resolves
@@ -559,12 +554,21 @@ const MAX_BOUND_URL_NODES = 1024
  * objects are kept as route/link objects, but every string they carry (nested
  * included) must clear the protocol floor, so `{ path: 'javascript:...' }` is
  * dropped. `tag`, when known, lets a `data:` image pass only on an element that
- * loads one. Cyclic or fan-out (YAML alias) graphs are bounded by `seen` and the
- * node budget, and each object is checked once.
+ * loads one. A function, symbol or bigint anywhere is unsafe too.
  */
 function isUnsafeBoundUrlValue(root: unknown, key?: string, tag?: string): boolean {
   if (typeof root === 'string') return isUnsafeUrlValue(root, key, tag)
   if (root === null || typeof root !== 'object') return true
+  return hasUnsafeBoundString(root, (value) => isUnsafeUrlValue(value, key, tag), true)
+}
+
+/**
+ * Whether a bound object graph holds a string `isUnsafe` rejects, or (when `strict`) a
+ * value that is not a string, number, boolean, null, undefined or object. Renderer data
+ * and YAML aliases can build cyclic or fan-out graphs, so the walk is breadth-first,
+ * visits each object once, and counts as unsafe past the depth or node budget.
+ */
+function hasUnsafeBoundString(root: object, isUnsafe: (value: string) => boolean, strict: boolean): boolean {
   const seen = new Set<object>()
   let level: object[] = [root]
   for (let depth = 0; level.length > 0; depth++) {
@@ -576,12 +580,12 @@ function isUnsafeBoundUrlValue(root: unknown, key?: string, tag?: string): boole
       if (seen.size > MAX_BOUND_URL_NODES) return true
       for (const item of Object.values(value)) {
         if (typeof item === 'string') {
-          if (isUnsafeUrlValue(item, key, tag)) return true
-          continue
+          if (isUnsafe(item)) return true
+        } else if (item !== null && typeof item === 'object') {
+          if (!seen.has(item)) next.push(item)
+        } else if (strict && item !== null && item !== undefined) {
+          if (typeof item !== 'number' && typeof item !== 'boolean') return true
         }
-        if (item === null || typeof item === 'number' || typeof item === 'boolean' || item === undefined) continue
-        if (typeof item !== 'object') return true
-        if (!seen.has(item)) next.push(item)
       }
     }
     level = next
@@ -641,33 +645,16 @@ export function isBoundResultEqual(a: unknown, b: unknown, budget = { n: 0 }): b
 /**
  * Whether a bound `style` value loads a disallowed URL. A style object or array
  * may nest further objects, so every string at any depth is checked like a string
- * style; the walk shares {@link isUnsafeBoundUrlValue}'s seen set and budget so a
- * cyclic or fan-out value cannot expand without bound.
+ * style, within the budget of {@link hasUnsafeBoundString}.
  */
 function isUnsafeBoundStyleValue(root: unknown): boolean {
-  if (typeof root === 'string') return validateStyle(root, {}) === REJECTED_PROP
+  if (typeof root === 'string') return isUnsafeStyleString(root)
   if (root === null || typeof root !== 'object') return false
-  const seen = new Set<object>()
-  let level: object[] = [root]
-  for (let depth = 0; level.length > 0; depth++) {
-    if (depth >= MAX_BOUND_URL_DEPTH) return true
-    const next: object[] = []
-    for (const value of level) {
-      if (seen.has(value)) continue
-      seen.add(value)
-      if (seen.size > MAX_BOUND_URL_NODES) return true
-      for (const item of Object.values(value)) {
-        if (typeof item === 'string') {
-          if (validateStyle(item, {}) === REJECTED_PROP) return true
-          continue
-        }
-        if (item === null || typeof item !== 'object') continue
-        if (!seen.has(item)) next.push(item)
-      }
-    }
-    level = next
-  }
-  return false
+  return hasUnsafeBoundString(root, isUnsafeStyleString, false)
+}
+
+function isUnsafeStyleString(value: string): boolean {
+  return validateStyle(value, {}) === REJECTED_PROP
 }
 
 /**
