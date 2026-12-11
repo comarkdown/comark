@@ -367,6 +367,22 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     ).toEqual({ style: { color: 'red' } })
   })
 
+  it('drops :style bindings whose URL is nested in an array item', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: [{ background: 'url(javascript:alert(1))' }] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps :style bindings whose nested style values are safe', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: [{ background: 'url(/a.png)' }] } })
+    )
+    expect(result).toEqual({ style: [{ background: 'url(/a.png)' }] })
+  })
+
   it('keeps non-URL bindings resolving to arrays and objects', () => {
     const result = resolveAttributes(
       { ':items': 'frontmatter.list', ':config': 'frontmatter.cfg' },

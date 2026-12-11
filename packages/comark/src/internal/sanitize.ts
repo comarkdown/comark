@@ -629,6 +629,38 @@ export function isBoundResultEqual(a: unknown, b: unknown, budget = { n: 0 }): b
 }
 
 /**
+ * Whether a bound `style` value loads a disallowed URL. A style object or array
+ * may nest further objects, so every string at any depth is checked like a string
+ * style; the walk shares {@link isUnsafeBoundUrlValue}'s seen set and budget so a
+ * cyclic or fan-out value cannot expand without bound.
+ */
+function isUnsafeBoundStyleValue(root: unknown): boolean {
+  if (typeof root === 'string') return validateStyle(root, {}) === REJECTED_PROP
+  if (root === null || typeof root !== 'object') return false
+  const seen = new Set<object>()
+  let level: object[] = [root]
+  for (let depth = 0; level.length > 0; depth++) {
+    if (depth >= MAX_BOUND_URL_DEPTH) return true
+    const next: object[] = []
+    for (const value of level) {
+      if (seen.has(value)) continue
+      seen.add(value)
+      if (seen.size > MAX_BOUND_URL_NODES) return true
+      for (const item of Object.values(value)) {
+        if (typeof item === 'string') {
+          if (validateStyle(item, {}) === REJECTED_PROP) return true
+          continue
+        }
+        if (item === null || typeof item !== 'object') continue
+        if (!seen.has(item)) next.push(item)
+      }
+    }
+    level = next
+  }
+  return false
+}
+
+/**
  * Whether a resolved `:binding` value is unsafe to hand a renderer. Parse-time
  * validation only sees the literal path, so the resolved value is checked at
  * render time even without the security plugin: a URL or `srcset` binding that
@@ -642,16 +674,7 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
   if (!isUrlProp(name) && !isSrcset && !isStyle) return false
   // A number stringifies to a safe attribute value.
   if (typeof value === 'number') return false
-  if (isStyle) {
-    // A style object or array holds CSS values, each checked like a string style.
-    if (value !== null && typeof value === 'object') {
-      for (const item of Object.values(value)) {
-        if (typeof item === 'string' && validateStyle(item, {}) === REJECTED_PROP) return true
-      }
-      return false
-    }
-    return typeof value === 'string' && validateStyle(value, {}) === REJECTED_PROP
-  }
+  if (isStyle) return isUnsafeBoundStyleValue(value)
   if (isSrcset) return typeof value !== 'string' || validateSrcset(value, {}) === REJECTED_PROP
   // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
   // walks arrays nested inside a route object item by item.
