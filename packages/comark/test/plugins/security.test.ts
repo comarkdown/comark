@@ -1207,8 +1207,11 @@ describe('security plugin — bound prop values', () => {
       '---\nlink: https://evil.example/page\n---\n\n::callout{:href="frontmatter.link"}\nhi\n::'
     )
     const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
-    expect(secondCallout[1][':href']).toBeUndefined()
-    // A reused parser must not reach back into the first document's nodes.
+    // The frontmatter sanitizer removes the unsafe value first, so the binding no
+    // longer resolves at render time. It stays on the node (a later stream may bring
+    // the key back), while the earlier document must keep its own binding.
+    expect(second.frontmatter.link).toBeUndefined()
+    expect(secondCallout[1][':href']).toBe('frontmatter.link')
     expect(firstCallout[1][':href']).toBe('frontmatter.link')
   })
 
@@ -1316,6 +1319,22 @@ describe('security plugin — bound prop values', () => {
     // The `as="object"` span lost every prop, so it records no binding to restore;
     // the ordinary link was rejected only by its value, so the re-check restores it.
     expect(hrefs(second)).toEqual([undefined, 'meta.target'])
+  })
+
+  it('checks bound props against sanitized frontmatter, not the raw array', async () => {
+    // Each value passes only one policy: the link prefix or the image prefix.
+    const linkOk = 'https://good.example/link'
+    const imageOk = 'https://img.example/pic.png'
+    const parse = createMarkdownParser({
+      plugins: [
+        security({ allowedLinkPrefixes: ['https://good.example'], allowedImagePrefixes: ['https://img.example'] }),
+      ],
+    })
+    const doc = await parse(`---\nsrc:\n  - ${linkOk}\n  - ${imageOk}\n---\n\n[x]{:href="frontmatter.src.0"}\n`)
+    // `sanitizeData` drops `linkOk` from `src`, so `src.0` now reads `imageOk`, which the
+    // link policy rejects; a check against the raw array would keep the binding.
+    const span = collectElements(doc.nodes).find((element) => element[0] === 'span')!
+    expect(span[1][':href']).toBeUndefined()
   })
 
   it('never mutates the previous streaming document when a binding is dropped', async () => {

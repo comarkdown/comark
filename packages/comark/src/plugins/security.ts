@@ -371,9 +371,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     }
   }
 
-  const finish = (state: ComarkParsePostState, skip: number): void => {
-    markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
-
+  // Sanitize frontmatter before any binding is checked: `sanitizeData` can reject
+  // and compact array entries, so a `frontmatter.x.0` path would otherwise resolve
+  // to a different, unchecked value at render time.
+  const sanitizeFrontmatter = (state: ComarkParsePostState): void => {
     const frontmatterData = state.tree.frontmatter
     if (frontmatter && frontmatterData && Object.keys(frontmatterData).length > 0) {
       const removed = sanitizeData(frontmatterData, dataOptions)
@@ -381,6 +382,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         console.warn(`[comark/plugins/security] removing unsafe frontmatter: ${path}`)
       }
     }
+  }
+
+  const finish = (state: ComarkParsePostState, skip: number): void => {
+    markProcessedTail(state.tree.nodes, skip, sanitizedNodes)
   }
 
   // Sanitize a freshly walked top-level node and its subtree in place, collecting
@@ -473,6 +478,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       name: 'security',
       async post(state) {
         const skip = countProcessedPrefix(state, sanitizedNodes)
+        sanitizeFrontmatter(state)
         const renderData = boundRenderData(state)
         recheckBoundPrefix(state, skip, renderData)
         const nodes = state.tree.nodes
@@ -506,6 +512,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     name: 'security',
     post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
+      sanitizeFrontmatter(state)
       const renderData = boundRenderData(state)
       recheckBoundPrefix(state, skip, renderData)
       const nodes = state.tree.nodes
