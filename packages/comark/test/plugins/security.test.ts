@@ -1230,7 +1230,9 @@ describe('security plugin — bound prop values', () => {
 
     target = 'https://evil.example/page'
     const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
-    expect(second.nodes[0]).toBe(first.nodes[0])
+    // The re-check replaces the reused top-level node instead of mutating the shared one.
+    expect(second.nodes[0]).not.toBe(first.nodes[0])
+    expect(firstCallout![1][':href']).toBe('meta.target')
     const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
     expect(secondCallout![1][':href']).toBeUndefined()
   })
@@ -1254,8 +1256,150 @@ describe('security plugin — bound prop values', () => {
     target = 'https://evil.example/page'
     const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
     // The callout node is reused (skipped by the walk), so only the re-check can enforce the new value.
-    expect(second.nodes[0]).toBe(first.nodes[0])
+    expect(second.nodes[0]).not.toBe(first.nodes[0])
+    expect(firstCallout![1][':href']).toBe('meta.target')
     const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
     expect(secondCallout![1][':href']).toBeUndefined()
+  })
+
+  it('restores a re-checked binding when the data allows it again', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `::callout{:href="meta.target"}\nhello\n::\n\n${tail}`
+    const calloutHref = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'callout')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(calloutHref(first)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    expect(calloutHref(second)).toBeUndefined()
+
+    target = 'https://good.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(calloutHref(third)).toBe('meta.target')
+  })
+
+  it('never mutates the previous streaming document when a binding is dropped', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstTop = first.nodes[0] as [string, Record<string, unknown>]
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')!
+    expect(firstCallout[1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    // The re-check replaces the top-level node instead of mutating the shared one.
+    expect(second.nodes[0]).not.toBe(firstTop)
+    expect(firstTop[1][':href']).toBe('meta.target')
+    expect(firstCallout[1][':href']).toBe('meta.target')
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    expect(secondCallout[1][':href']).toBeUndefined()
+  })
+
+  it('keeps the top-level node identity when the data does not change', async () => {
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target: 'https://good.example/page' }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    expect(secondCallout[1][':href']).toBe('meta.target')
+  })
+
+  it('re-checks a binding after a plugin replaces the top-level wrapper', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    // Ordered before security, this replaces the wrapper on the second parse only, so
+    // the record must follow the replacement owner for the third parse's re-check.
+    let calls = 0
+    const replacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer',
+      post(state) {
+        calls += 1
+        if (calls !== 2) return
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), replacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const href = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'a')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(href(first)).toBe('meta.target')
+
+    const second = await parse(md('one two'), { streaming: true })
+    expect(href(second)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(href(third)).toBeUndefined()
+  })
+
+  it('re-checks a binding under a tagFallback replacement node', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [
+        metaSource(),
+        security({
+          blockedTags: ['div'],
+          allowedLinkPrefixes: ['https://good.example'],
+          tagFallback: (element) => ['section', {}, ...element.slice(2)] as unknown as ElementNode,
+        }),
+      ],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+
+    const first = await parse(md('one'), { streaming: true })
+    expect((first.nodes[0] as ElementNode)[0]).toBe('section')
+    expect(collectElements(first.nodes).find((element) => element[0] === 'a')![1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    // The replacement section is reused, so only the re-check can enforce the new value.
+    expect(second.nodes[0]).not.toBe(first.nodes[0])
+    expect(collectElements(second.nodes).find((element) => element[0] === 'a')![1][':href']).toBeUndefined()
   })
 })
