@@ -218,6 +218,20 @@ function normalizeTagName(tag: string): string {
 }
 
 /**
+ * Split `<tag attrs />` into its parts in linear time. A single regex with a lazy
+ * `[\s\S]*?` followed by `\s*` backtracks quadratically on a tag with a long run of spaces.
+ */
+function parseOpenTag(trimmed: string): { tag: string; attrs: string; slash: boolean } | null {
+  const head = /^<\s*([A-Za-z][\w:-]*)/.exec(trimmed)
+  if (!head || !trimmed.endsWith('>')) return null
+  let rest = trimmed.slice(head[0].length, -1)
+  const slash = rest.endsWith('/')
+  if (slash) rest = rest.slice(0, -1)
+  if (rest && !/^\s/.test(rest)) return null
+  return { tag: head[1], attrs: rest.trimEnd() || rest, slash }
+}
+
+/**
  * Parse a single html_inline token content into a structured tag description.
  * Handles open tags (with attrs), close tags, self-closing syntax, and comments.
  */
@@ -233,16 +247,14 @@ export function parseHtmlInline(content: string): ParsedHtmlTag {
     return { kind: 'close', tag: normalizeTagName(closeMatch[1]) }
   }
 
-  const openMatch = trimmed.match(/^<\s*([A-Za-z][\w:-]*)((?:\s+[\s\S]*?)?)\s*(\/?)>$/)
+  const openMatch = parseOpenTag(trimmed)
   if (openMatch) {
-    const tag = normalizeTagName(openMatch[1])
-    const attrsStr = openMatch[2] || ''
-    const slash = openMatch[3] === '/'
-    const selfClosing = slash || isHtmlVoidElement(tag)
+    const tag = normalizeTagName(openMatch.tag)
+    const selfClosing = openMatch.slash || isHtmlVoidElement(tag)
     return {
       kind: 'open',
       tag,
-      attrs: parseHtmlAttributes(attrsStr),
+      attrs: parseHtmlAttributes(openMatch.attrs),
       selfClosing,
     }
   }
