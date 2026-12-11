@@ -128,6 +128,22 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     records.push({ path: path.slice(), bindings })
   }
 
+  // Whether the plugin's options reject a resolved binding value for prop `name` on `tag`.
+  const rejectsBoundValue = (name: string, resolved: unknown, tag: string): boolean => {
+    // Bound `validateProp()`'s recursive walk: a YAML-alias DAG expands to many
+    // paths from few objects, which validateProp would otherwise visit in full.
+    const verdict =
+      resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
+        ? REJECTED_PROP
+        : validateProp(name, resolved, propsOptions, tag)
+    if (verdict === REJECTED_PROP) return true
+    // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
+    // binding cannot carry, so the binding is dropped as well. A sanitizer that
+    // dropped or changed a nested value (a style array, a route object) would
+    // otherwise be bypassed too, since the live binding resolves the original.
+    return typeof resolved === 'string' ? verdict !== resolved : !isBoundResultEqual(verdict, resolved)
+  }
+
   /**
    * The `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
    * to a value the plugin's options reject against parse-time data (frontmatter,
@@ -150,23 +166,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       if (typeof path !== 'string') continue
       const resolved = get(renderData, path)
       if (resolved === undefined) continue
-      // Bound `validateProp()`'s recursive walk: a YAML-alias DAG expands to many
-      // paths from few objects, which validateProp would otherwise visit in full.
-      const verdict =
-        resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
-          ? REJECTED_PROP
-          : validateProp(name, resolved, propsOptions, tag)
-      // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
-      // binding cannot carry, so the binding is dropped as well. A sanitizer that
-      // dropped or changed a nested value (a style array, a route object) would
-      // otherwise be bypassed too, since the live binding resolves the original.
-      const unsafe =
-        verdict === REJECTED_PROP
-          ? true
-          : typeof resolved === 'string'
-            ? verdict !== resolved
-            : !isBoundResultEqual(verdict, resolved)
-      if (unsafe) {
+      if (rejectsBoundValue(name, resolved, tag)) {
         console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
         ;(dropped ??= new Set()).add(key)
       }
@@ -194,17 +194,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       if (resolved !== undefined) {
         const name = urlBindingPropName(key)
         if (name !== undefined) {
-          const verdict =
-            resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
-              ? REJECTED_PROP
-              : validateProp(name, resolved, propsOptions, tag)
-          const unsafe =
-            verdict === REJECTED_PROP
-              ? true
-              : typeof resolved === 'string'
-                ? verdict !== resolved
-                : !isBoundResultEqual(verdict, resolved)
-          desired = !unsafe
+          desired = !rejectsBoundValue(name, resolved, tag)
         }
       }
       if (desired !== present || (desired && props[key] !== path)) {
