@@ -145,4 +145,4 @@ Returns a `ComarkPlugin` that replaces `json-render` and `yaml-render` code bloc
 
 In the `post` hook, the plugin finds `pre` nodes with `language: "json-render"` or `language: "yaml-render"`, parses the spec, and replaces each block with the resulting AST nodes. `Text` elements become plain text nodes, and all other element types become element nodes with their `props` as attributes.
 
-An element whose `type` is not a valid tag name is dropped together with its subtree, so a spec can never inject arbitrary markup.
+An element whose `type` is not a valid tag name is dropped together with its subtree, so an invalid `type` can never smuggle markup through the tag name. Attribute and prop sanitization still relies on `security()`, which the default parser includes.
