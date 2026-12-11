@@ -65,4 +65,32 @@ describe('serializer tag-name hard floor', () => {
     expect(markdown).not.toMatch(/^# /m)
     expect(markdown).toContain('\\# title')
   })
+
+  it('escapes a list marker split across adjacent children (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '1', '. title'] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/^\d+\. /m)
+    expect(markdown).toContain('1\\. title')
+  })
+
+  it('escapes a list marker split across adjacent children (markdown)', async () => {
+    const doc = makeDoc([['bad tag', {}, '1', '. title'] as any])
+    const markdown = await render(doc, { format: 'markdown' })
+    expect(markdown).not.toMatch(/^\d+\. /m)
+    expect(markdown).toContain('1\\. title')
+  })
+
+  it('escapes a heading marker behind leading indentation (markdown/comark)', async () => {
+    const doc = makeDoc([['bad tag', {}, '  # title'] as any])
+    const markdown = await renderMarkdown(doc)
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
+  })
+
+  it('escapes a heading marker behind leading indentation (markdown)', async () => {
+    const doc = makeDoc([['bad tag', {}, '  # title'] as any])
+    const markdown = await render(doc, { format: 'markdown' })
+    expect(markdown).not.toMatch(/^# /m)
+    expect(markdown).toContain('\\# title')
+  })
 })

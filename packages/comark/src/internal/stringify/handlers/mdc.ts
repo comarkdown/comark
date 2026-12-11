@@ -1,6 +1,7 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { isValidTagName } from '../../sanitize.ts'
+import { fallbackChildren } from '../state.ts'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
 
@@ -27,28 +28,13 @@ function isSlot(node: Node): boolean {
   return Array.isArray(node) && node[0] === 'template' && typeof node[1]?.name === 'string'
 }
 
-// The accumulated output ends at a line start when everything after the last newline
-// is whitespace, so whitespace-only children never hide a following block marker.
-function atLineStart(text: string): boolean {
-  for (let i = text.length - 1; i >= 0; i--) {
-    const code = text.charCodeAt(i)
-    if (code === 10 /* \n */) return true
-    if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
-  }
-  return true
-}
-
 export async function mdc(node: ElementNode, state: State, parent?: ElementNode): Promise<string> {
   const [rawTag, attr, ...children] = node
   const tag = rawTag as unknown
   // A tag that is not a valid component name would be interpolated into the
   // `:name` fence verbatim: render only its children instead.
   if (typeof tag !== 'string' || !isValidTagName(tag)) {
-    let fallback = ''
-    for (const child of children as Node[]) {
-      fallback += await state.one(child, state, parent, atLineStart(fallback))
-    }
-    return fallback
+    return fallbackChildren(children, state, parent)
   }
 
   const { $: _, ...attributes } = attr

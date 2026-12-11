@@ -1,6 +1,7 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { htmlAttributes } from '../html-attributes.ts'
+import { fallbackChildren } from '../state.ts'
 import { isValidTagName } from '../../sanitize.ts'
 import { indent, toNativeAttributes } from '../../../utils/index.ts'
 
@@ -35,11 +36,7 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
   // markup, whatever produced the node (renderers trust no tag strings). Only
   // its children are rendered, so injected markup cannot survive serialization.
   if (typeof tag !== 'string' || !isValidTagName(tag)) {
-    let fallback = ''
-    for (const child of children) {
-      fallback += await state.one(child, state, parent, atLineStart(fallback))
-    }
-    return fallback
+    return fallbackChildren(children, state, parent)
   }
 
   const { $ = {}, ...rawAttributes } = attr
@@ -188,15 +185,4 @@ function trimTrailingNewlines(content: string): string {
   let end = content.length
   while (end > 0 && content.charCodeAt(end - 1) === 10) end--
   return content.slice(0, end)
-}
-
-// The accumulated output ends at a line start when everything after the last newline
-// is whitespace, so whitespace-only children never hide a following block marker.
-function atLineStart(text: string): boolean {
-  for (let i = text.length - 1; i >= 0; i--) {
-    const code = text.charCodeAt(i)
-    if (code === 10 /* \n */) return true
-    if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
-  }
-  return true
 }

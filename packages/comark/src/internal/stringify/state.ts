@@ -149,6 +149,59 @@ export async function flow(
   return result
 }
 
+// The accumulated output ends at a line start when everything after the last newline
+// is whitespace, so whitespace-only children never hide a following block marker.
+function endsAtLineStart(text: string): boolean {
+  for (let i = text.length - 1; i >= 0; i--) {
+    const code = text.charCodeAt(i)
+    if (code === 10 /* \n */) return true
+    if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
+  }
+  return true
+}
+
+/**
+ * Drop up to three leading spaces before a block marker so {@link escapeLeadingBlock}
+ * sees it. The final render trims leading whitespace, which would otherwise expose a
+ * heading or list marker the escape step skipped because of the indentation.
+ */
+function dedentLeadingMarker(text: string): string {
+  let i = 0
+  while (i < 3 && text.charCodeAt(i) === 32 /* space */) i++
+  if (i === 0) return text
+  const rest = text.slice(i)
+  return escapeLeadingBlock(rest) === rest ? text : rest
+}
+
+/**
+ * Render the children of a node whose tag is not a valid element name as plain text.
+ * Adjacent string children are merged, so a block marker split across two nodes
+ * (`'1'`, `'. title'`) is escaped rather than reconstructed by a reparse, and leading
+ * indentation at a line start is dropped so the block-marker escape still applies after
+ * the final trim.
+ */
+export async function fallbackChildren(
+  children: readonly Node[],
+  state: State,
+  parent?: ElementNode
+): Promise<string> {
+  let result = ''
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
+    if (typeof child !== 'string') {
+      result += await state.one(child, state, parent, endsAtLineStart(result))
+      continue
+    }
+    let text = child
+    while (i + 1 < children.length && typeof children[i + 1] === 'string') {
+      text += children[++i] as string
+    }
+    const atStart = endsAtLineStart(result)
+    result += await state.one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+  }
+  return result
+}
+
 export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: Partial<CreateContext> = {}): State {
   const conditionalHandlers: ConditionalNodeHandler[] = []
   const handlers = {} as Record<string, NodeHandler>
