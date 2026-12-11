@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
+import { createMarkdownParser, defineComarkPlugin, parseMarkdown } from '../../src/index'
 import security from '../../src/plugins/security'
 import { textContent } from '../../src/utils/index.ts'
 import { render, renderMarkdown } from 'comark/render'
@@ -1177,5 +1177,29 @@ describe('security plugin — bound prop values', () => {
     const anchor = collectElements(tree.nodes).find((element) => element[0] === 'a')
     expect(anchor).toBeDefined()
     expect(anchor![1][':href']).toBeUndefined()
+  })
+
+  it('re-checks a reused binding when meta changes between streaming parses', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')
+    expect(firstCallout![1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    // The callout node is reused (skipped by the walk), so only the re-check can enforce the new value.
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
+    expect(secondCallout![1][':href']).toBeUndefined()
   })
 })

@@ -71,56 +71,6 @@ interface BoundRenderData {
   hasData: boolean
 }
 
-/**
- * Drop `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
- * to a value the plugin's options reject against parse-time data (frontmatter,
- * meta). The security options are not visible at render time, so allowlists are
- * enforced here; a binding to renderer-only data (`data.x`) resolves to nothing
- * and is left to the render-time protocol floor in `resolveAttributes()`.
- */
-function checkBoundProps(
-  props: Record<string, unknown>,
-  renderData: BoundRenderData,
-  options: PropsValidationOptions,
-  tag: string
-): boolean {
-  let removed = false
-  for (const key of Object.keys(props)) {
-    // Only `:href`-style (`:`) and `v-bind:` (`v`) keys carry a binding, so every
-    // other key of every element skips the regex and normalize below.
-    const first = key.charCodeAt(0)
-    if (first !== 58 /* : */ && first !== 118 /* v */) continue
-    const name = urlBindingPropName(key)
-    if (name === undefined) continue
-    const path = props[key]
-    if (typeof path !== 'string') continue
-    const resolved = get(renderData, path)
-    if (resolved === undefined) continue
-    // Bound `validateProp()`'s recursive walk: a YAML-alias DAG expands to many
-    // paths from few objects, which validateProp would otherwise visit in full.
-    const verdict =
-      resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
-        ? REJECTED_PROP
-        : validateProp(name, resolved, options, tag)
-    // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
-    // binding cannot carry, so the binding is dropped as well. A sanitizer that
-    // dropped or changed a nested value (a style array, a route object) would
-    // otherwise be bypassed too, since the live binding resolves the original.
-    const unsafe =
-      verdict === REJECTED_PROP
-        ? true
-        : typeof resolved === 'string'
-          ? verdict !== resolved
-          : !isBoundResultEqual(verdict, resolved)
-    if (unsafe) {
-      console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
-      delete props[key]
-      removed = true
-    }
-  }
-  return removed
-}
-
 export default defineComarkPlugin((options: SecurityOptions = {}) => {
   const {
     blockedTags = [],
@@ -150,6 +100,70 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
 
   const sanitizedNodes = new WeakSet<Exclude<Node, string>>()
   const hasTagFilters = dropSet.size > 0 || allowSet.size > 0
+
+  // Elements seen with a URL/srcset/style binding. Streaming re-parses reuse the
+  // processed prefix and skip its walk, so these are re-checked each parse and a
+  // binding to frontmatter or meta is enforced again when that data changes.
+  const boundNodes: ElementNode[] = []
+  const boundNodeSet = new WeakSet<ElementNode>()
+
+  /**
+   * Drop `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
+   * to a value the plugin's options reject against parse-time data (frontmatter,
+   * meta). The security options are not visible at render time, so allowlists are
+   * enforced here; a binding to renderer-only data (`data.x`) resolves to nothing
+   * and is left to the render-time protocol floor in `resolveAttributes()`.
+   */
+  const checkBoundProps = (element: ElementNode, renderData: BoundRenderData, tag: string): boolean => {
+    const props = element[1]
+    let removed = false
+    for (const key of Object.keys(props)) {
+      // Only `:href`-style (`:`) and `v-bind:` (`v`) keys carry a binding, so every
+      // other key of every element skips the regex and normalize below.
+      const first = key.charCodeAt(0)
+      if (first !== 58 /* : */ && first !== 118 /* v */) continue
+      const name = urlBindingPropName(key)
+      if (name === undefined) continue
+      if (!boundNodeSet.has(element)) {
+        boundNodeSet.add(element)
+        boundNodes.push(element)
+      }
+      const path = props[key]
+      if (typeof path !== 'string') continue
+      const resolved = get(renderData, path)
+      if (resolved === undefined) continue
+      // Bound `validateProp()`'s recursive walk: a YAML-alias DAG expands to many
+      // paths from few objects, which validateProp would otherwise visit in full.
+      const verdict =
+        resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
+          ? REJECTED_PROP
+          : validateProp(name, resolved, propsOptions, tag)
+      // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
+      // binding cannot carry, so the binding is dropped as well. A sanitizer that
+      // dropped or changed a nested value (a style array, a route object) would
+      // otherwise be bypassed too, since the live binding resolves the original.
+      const unsafe =
+        verdict === REJECTED_PROP
+          ? true
+          : typeof resolved === 'string'
+            ? verdict !== resolved
+            : !isBoundResultEqual(verdict, resolved)
+      if (unsafe) {
+        console.warn(`[comark/plugins/security] removing unsafe bound attribute: ${key}="${path}"`)
+        delete props[key]
+        removed = true
+      }
+    }
+    return removed
+  }
+
+  // Re-run the binding checks for the reused prefix, which the walk below skips.
+  const recheckBoundNodes = (renderData: BoundRenderData): void => {
+    if (!renderData.hasData || boundNodes.length === 0) return
+    for (const element of boundNodes) {
+      checkBoundProps(element, renderData, element[0].toLowerCase())
+    }
+  }
 
   // Sanitizes an element in place, or returns true when its tag is filtered out.
   // Defined once per plugin; `renderData` holds the per-parse frontmatter and meta.
@@ -196,7 +210,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // allowlists apply; renderer-only bindings are left to the render-time floor.
     // With no frontmatter or meta there is nothing a dot-path can resolve against,
     // so the whole per-element scan is skipped.
-    if (renderData.hasData && checkBoundProps(props, renderData, propsOptions, element[0].toLowerCase())) {
+    if (renderData.hasData && checkBoundProps(element, renderData, element[0].toLowerCase())) {
       removed = true
     }
 
@@ -256,6 +270,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       async post(state) {
         const skip = countProcessedPrefix(state, sanitizedNodes)
         const renderData = boundRenderData(state)
+        recheckBoundNodes(renderData)
         const asyncVisitor = async (node: Node) => {
           if (node[0] === null) {
             sanitizeComment(node as Exclude<Node, string>)
@@ -276,6 +291,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
       const renderData = boundRenderData(state)
+      recheckBoundNodes(renderData)
       visit(state.tree, isStructuredNode, (node) => visitNode(node, renderData), { skip })
       finish(state, skip)
     },
