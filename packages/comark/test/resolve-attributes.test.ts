@@ -239,6 +239,30 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps a bound route object with safe string values', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/docs', query: { q: 'a' } } } })
+    )
+    expect(result).toEqual({ to: { path: '/docs', query: { q: 'a' } } })
+  })
+
+  it('drops a bound route object whose nested path is a javascript: URL', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: 'javascript:alert(1)' } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops a :to binding resolving to an array', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: ['/a', '/b'] } })
+    )
+    expect(result).toEqual({})
+  })
+
   it('drops :href bindings resolving to an array in parseJson mode', () => {
     const result = resolveAttributes(
       { ':href': 'frontmatter.home' },

@@ -460,11 +460,29 @@ export function urlBindingPropName(key: string): string | undefined {
 }
 
 /**
+ * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
+ * A string must clear the protocol floor. An array is always unsafe: setting it
+ * as an attribute joins its contents into a string. A plain object is treated as
+ * a route/link object and kept, but every string it carries (nested included)
+ * must clear the floor too, so `{ path: 'javascript:...' }` is dropped.
+ */
+function isUnsafeBoundUrlValue(value: unknown): boolean {
+  if (typeof value === 'string') return isUnsafeUrlValue(value)
+  if (value === null || typeof value !== 'object') return true
+  if (Array.isArray(value)) return true
+  for (const item of Object.values(value)) {
+    if (item === null || item === undefined || typeof item === 'number' || typeof item === 'boolean') continue
+    if (isUnsafeBoundUrlValue(item)) return true
+  }
+  return false
+}
+
+/**
  * Whether a resolved `:binding` value is unsafe to hand a renderer. Parse-time
  * validation only sees the literal path, so the resolved value is checked at
- * render time even without the security plugin: a URL, `srcset`, or style
- * binding is checked against the protocol floor, and a non-string an attribute
- * would coerce (`setAttribute`) is dropped, while route and style objects pass.
+ * render time even without the security plugin: a URL or `srcset` binding that
+ * an attribute would coerce (`setAttribute`) is dropped, and route and style
+ * objects pass after their nested values are checked.
  */
 export function isUnsafeBoundValue(key: string, value: unknown): boolean {
   const name = normalizePropName(key)
@@ -483,9 +501,8 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
     }
     return typeof value === 'string' && validateStyle(value, {}) === REJECTED_PROP
   }
-  if (typeof value !== 'string') return true
-  if (isSrcset) return validateSrcset(value, {}) === REJECTED_PROP
-  return isUnsafeUrlValue(value)
+  if (isSrcset) return typeof value !== 'string' || validateSrcset(value, {}) === REJECTED_PROP
+  return isUnsafeBoundUrlValue(value)
 }
 
 /**
