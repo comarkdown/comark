@@ -63,14 +63,6 @@ function bindsTagSelector(value: unknown): boolean {
   return Object.keys(value).some(isTagSelector)
 }
 
-function samePath(a: number[], b: number[]): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false
-  }
-  return true
-}
-
 /** The parse-time data a `:binding` dot-path resolves against: frontmatter and meta. */
 interface BoundRenderData {
   frontmatter: Record<string, unknown>
@@ -127,11 +119,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   const boundByTopNode = new WeakMap<Exclude<Node, string>, BoundRecord[]>()
 
   const recordBoundElement = (records: BoundRecord[], path: number[], bindings: BoundBinding[]): void => {
-    // Dedupe per (top, path): a re-walk of the same node must not duplicate the record,
-    // while a replacement owner gets its own record for the same element.
-    for (let i = 0; i < records.length; i++) {
-      if (samePath(records[i].path, path)) return
-    }
+    // The walk visits each (top, path) once, so a record is appended without a scan.
     records.push({ path: path.slice(), bindings })
   }
 
