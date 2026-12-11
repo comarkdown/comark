@@ -428,9 +428,12 @@ function matchesAllowedPrefix(url: URL, prefix: string): boolean {
  * Whether `value` is a known-unsafe URL. `key`, when known, is the normalized
  * prop name: a `data:` image is only safe on a key that loads it as an image
  * (`src`-like, `srcset`, `poster`); on `href`, `to`, `action` and the like it is
- * a document, so it is rejected. Without a key the floor is strict.
+ * a document, so it is rejected. `tag`, when known, narrows a plain `src` to the
+ * elements that load an image (`<img>`, ...), so a document or media element
+ * (`<iframe>`, `<script>`, ...) rejects a data image too. Without a key the
+ * floor is strict.
  */
-export function isUnsafeUrlValue(value: string, key?: string): boolean {
+export function isUnsafeUrlValue(value: string, key?: string, tag?: string): boolean {
   if (!value.includes(':') && !value.includes('&') && !value.includes('%')) return false
 
   let decoded = value
@@ -447,7 +450,9 @@ export function isUnsafeUrlValue(value: string, key?: string): boolean {
   } catch {
     return false
   }
-  const allowDataImage = key !== undefined && (key === 'poster' || key.endsWith('src') || key.endsWith('srcset'))
+  const allowDataImage =
+    key !== undefined &&
+    (tag !== undefined ? loadsImage(tag, key) : key === 'poster' || key.endsWith('src') || key.endsWith('srcset'))
   return isUnsafeProtocol(url, allowDataImage)
 }
 
@@ -552,11 +557,12 @@ const MAX_BOUND_URL_NODES = 1024
  * contents; arrays nested inside a plain object are walked like objects. Plain
  * objects are kept as route/link objects, but every string they carry (nested
  * included) must clear the protocol floor, so `{ path: 'javascript:...' }` is
- * dropped. Cyclic or fan-out (YAML alias) graphs are bounded by `seen` and the
+ * dropped. `tag`, when known, lets a `data:` image pass only on an element that
+ * loads one. Cyclic or fan-out (YAML alias) graphs are bounded by `seen` and the
  * node budget, and each object is checked once.
  */
-function isUnsafeBoundUrlValue(root: unknown, key?: string): boolean {
-  if (typeof root === 'string') return isUnsafeUrlValue(root, key)
+function isUnsafeBoundUrlValue(root: unknown, key?: string, tag?: string): boolean {
+  if (typeof root === 'string') return isUnsafeUrlValue(root, key, tag)
   if (root === null || typeof root !== 'object') return true
   const seen = new Set<object>()
   let level: object[] = [root]
@@ -569,7 +575,7 @@ function isUnsafeBoundUrlValue(root: unknown, key?: string): boolean {
       if (seen.size > MAX_BOUND_URL_NODES) return true
       for (const item of Object.values(value)) {
         if (typeof item === 'string') {
-          if (isUnsafeUrlValue(item, key)) return true
+          if (isUnsafeUrlValue(item, key, tag)) return true
           continue
         }
         if (item === null || typeof item === 'number' || typeof item === 'boolean' || item === undefined) continue
@@ -668,9 +674,11 @@ function isUnsafeBoundStyleValue(root: unknown): boolean {
  * validation only sees the literal path, so the resolved value is checked at
  * render time even without the security plugin: a URL or `srcset` binding that
  * an attribute would coerce (`setAttribute`) is dropped, and route and style
- * objects pass after their nested values are checked.
+ * objects pass after their nested values are checked. `tag`, when known, is the
+ * element the binding lands on, so a `data:` image is allowed only where the
+ * element loads an image.
  */
-export function isUnsafeBoundValue(key: string, value: unknown): boolean {
+export function isUnsafeBoundValue(key: string, value: unknown, tag?: string): boolean {
   const name = normalizePropName(key)
   const isSrcset = name.endsWith('srcset')
   const isStyle = name === 'style'
@@ -682,7 +690,7 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
   // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
   // walks arrays nested inside a route object item by item.
   if (Array.isArray(value)) return true
-  return isUnsafeBoundUrlValue(value, name)
+  return isUnsafeBoundUrlValue(value, name, tag)
 }
 
 /**

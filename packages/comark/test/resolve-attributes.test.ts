@@ -192,6 +192,16 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     ).toEqual({})
   })
 
+  it('uses the element context for bound data images', () => {
+    const renderData = makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+    // `<img>` loads an image, so the raster data URL is kept.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'img' })).toEqual({
+      src: 'data:image/png;base64,abc',
+    })
+    // `<iframe>` loads a document, so any data URL is dropped.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'iframe' })).toEqual({})
+  })
+
   it('drops `:^href` / `:.href` bindings resolving to javascript: — Vue still writes `href`', () => {
     const result = resolveAttributes(
       { ':^href': 'frontmatter.home', ':.href': 'frontmatter.home' },

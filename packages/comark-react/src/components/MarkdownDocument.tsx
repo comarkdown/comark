@@ -118,7 +118,7 @@ function renderNode(
     const nodeProps = getProps(node)
     const children = getChildren(node)
 
-    const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true })
+    const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true, tag: nodeTag })
     const transformed = applyNodeTransforms(
       transformNode,
       node as ElementNode,

@@ -67,7 +67,7 @@ function prepareNode(
   transformNode: NodeTransform | readonly NodeTransform[] | undefined
 ): PreparedNode {
   const nodeProps = getProps(node)
-  const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true })
+  const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true, tag: node[0] })
   const transformed = applyNodeTransforms(transformNode, node, ownProps, renderData, parent as ElementNode | undefined)
   const tag = transformed ? transformed.tag : node[0]
   const props = transformed ? transformed.props : ownProps

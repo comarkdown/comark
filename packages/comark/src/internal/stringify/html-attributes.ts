@@ -16,6 +16,13 @@ export interface ResolveAttributesOptions {
    * (like HTML attribute emitters) can apply their own `:prefix` handling.
    */
   parseJson?: boolean
+
+  /**
+   * Element tag the attributes belong to, when known. Used by the render-time URL
+   * floor: a `data:` image binding is only allowed on an element that loads an
+   * image (`<img>`), not on one that loads a document or media (`<iframe>`).
+   */
+  tag?: string
 }
 
 /**
@@ -88,7 +95,7 @@ export function resolveAttributes(
     // (an array or object `setAttribute` coerces) is dropped and a string must
     // clear the protocol floor. The URL props are the ones `validateProp()`
     // checks: `:link="frontmatter.x"` counts too.
-    if (isBinding && isUnsafeBoundValue(outKey, outValue)) continue
+    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
 
     result[resultKey] = outValue
   }

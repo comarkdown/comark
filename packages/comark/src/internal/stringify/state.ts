@@ -80,13 +80,15 @@ export async function one(node: Node, state: State, parent?: ElementNode, atLine
     }
     if (hasOwnAttrs || transforms) {
       const ownAttrs = node[1] as Record<string, unknown>
-      let props = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData) : {}
+      let props = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData, { tag: node[0] }) : {}
       if (transforms) {
         // Hooks get the same props as in the Vue/React/Svelte/Angular renderers
         // (`:` stripped, values JSON-parsed), so one hook works in every renderer.
         // String handlers still render from the raw attributes unless a hook
         // returns new props, which keeps the output of untouched nodes unchanged.
-        const hookProps = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData, { parseJson: true }) : props
+        const hookProps = hasOwnAttrs
+          ? resolveAttributes(ownAttrs, prevRenderData, { parseJson: true, tag: node[0] })
+          : props
         const transformed = applyNodeTransforms(transforms, node, hookProps, prevRenderData, parent)
         if (transformed) {
           // Handlers read the tag and attributes from the node, so render a copy

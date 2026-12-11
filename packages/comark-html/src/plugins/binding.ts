@@ -35,7 +35,10 @@ export const Binding: NodeHandler = (node, state) => {
 
 /** Render the default or else branch of an `::if` component. */
 export const If: NodeHandler = async (node, state, parent) => {
-  const props = resolveAttributes(state.renderData.props, state.renderData, { parseJson: true }) as IfProps
+  const props = resolveAttributes(state.renderData.props, state.renderData, {
+    parseJson: true,
+    tag: node[0] as string,
+  }) as IfProps
   const children = selectIfBranch(node.slice(2) as Node[], shouldRenderIf(props))
   if (!children) return ''
 
