@@ -1193,6 +1193,48 @@ describe('security plugin — bound prop values', () => {
     expect(props(tree)).toHaveProperty(':to', 'frontmatter.route')
   })
 
+  it('does not mutate an earlier document when the parser is reused', async () => {
+    const parse = createMarkdownParser({
+      plugins: [security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const first = await parse(
+      '---\nlink: https://good.example/page\n---\n\n::callout{:href="frontmatter.link"}\nhi\n::'
+    )
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')!
+    expect(firstCallout[1][':href']).toBe('frontmatter.link')
+
+    const second = await parse(
+      '---\nlink: https://evil.example/page\n---\n\n::callout{:href="frontmatter.link"}\nhi\n::'
+    )
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    expect(secondCallout[1][':href']).toBeUndefined()
+    // A reused parser must not reach back into the first document's nodes.
+    expect(firstCallout[1][':href']).toBe('frontmatter.link')
+  })
+
+  it('re-checks a binding when meta appears only on a later streaming parse', async () => {
+    let target: string | undefined
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = target === undefined ? {} : { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')
+    expect(firstCallout![1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
+    expect(secondCallout![1][':href']).toBeUndefined()
+  })
+
   it('re-checks a reused binding when meta changes between streaming parses', async () => {
     let target = 'https://good.example/page'
     const metaSource = defineComarkPlugin(() => ({

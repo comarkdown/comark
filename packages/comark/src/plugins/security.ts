@@ -101,11 +101,21 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   const sanitizedNodes = new WeakSet<Exclude<Node, string>>()
   const hasTagFilters = dropSet.size > 0 || allowSet.size > 0
 
-  // Elements seen with a URL/srcset/style binding. Streaming re-parses reuse the
-  // processed prefix and skip its walk, so these are re-checked each parse and a
-  // binding to frontmatter or meta is enforced again when that data changes.
-  const boundNodes: ElementNode[] = []
-  const boundNodeSet = new WeakSet<ElementNode>()
+  // Elements carrying a URL/srcset/style binding, keyed by their top-level node.
+  // Streaming re-parses reuse the processed prefix and skip its walk, so the
+  // prefix's entries are re-checked each parse and a binding to frontmatter or meta
+  // is enforced again when that data changes. Both maps are weak, so entries live
+  // with the tree and nothing outside the current tree is ever touched.
+  const boundByTopNode = new WeakMap<Exclude<Node, string>, ElementNode[]>()
+  const boundRecorded = new WeakSet<ElementNode>()
+
+  const recordBoundElement = (element: ElementNode, top: Exclude<Node, string>): void => {
+    if (boundRecorded.has(element)) return
+    boundRecorded.add(element)
+    const list = boundByTopNode.get(top)
+    if (list === undefined) boundByTopNode.set(top, [element])
+    else list.push(element)
+  }
 
   /**
    * Drop `:href` / `:src` / `:srcset` / `:style` bindings whose dot-path resolves
@@ -124,10 +134,6 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       if (first !== 58 /* : */ && first !== 118 /* v */) continue
       const name = urlBindingPropName(key)
       if (name === undefined) continue
-      if (!boundNodeSet.has(element)) {
-        boundNodeSet.add(element)
-        boundNodes.push(element)
-      }
       const path = props[key]
       if (typeof path !== 'string') continue
       const resolved = get(renderData, path)
@@ -157,17 +163,25 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     return removed
   }
 
-  // Re-run the binding checks for the reused prefix, which the walk below skips.
-  const recheckBoundNodes = (renderData: BoundRenderData): void => {
-    if (!renderData.hasData || boundNodes.length === 0) return
-    for (const element of boundNodes) {
-      checkBoundProps(element, renderData, element[0].toLowerCase())
+  // Re-check the reused prefix's bindings against the current parse-time data.
+  const recheckBoundPrefix = (state: ComarkParsePostState, skip: number, renderData: BoundRenderData): void => {
+    if (!renderData.hasData || skip === 0) return
+    const nodes = state.tree.nodes
+    for (let i = 0; i < skip; i++) {
+      const top = nodes[i]
+      if (typeof top === 'string') continue
+      const list = boundByTopNode.get(top)
+      if (list === undefined) continue
+      for (const element of list) {
+        checkBoundProps(element, renderData, element[0].toLowerCase())
+      }
     }
   }
 
   // Sanitizes an element in place, or returns true when its tag is filtered out.
-  // Defined once per plugin; `renderData` holds the per-parse frontmatter and meta.
-  const sanitizeElement = (element: ElementNode, renderData: BoundRenderData): boolean => {
+  // Defined once per plugin; `renderData` holds the per-parse frontmatter and meta,
+  // `top` is the top-level node the element belongs to (used to key re-checks).
+  const sanitizeElement = (element: ElementNode, renderData: BoundRenderData, top: Exclude<Node, string>): boolean => {
     // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
     // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
     // renderers fall back to it when no component matches the `as` value.
@@ -186,6 +200,15 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     for (let i = 0; i < keyCount; i++) {
       const key = keys[i]
       const value = props[key]
+      // Record the element under its top-level node when it carries a URL/srcset/
+      // style binding. The first-char check keeps this cheap, and it runs even
+      // without parse-time data so a later streaming parse that adds meta or
+      // frontmatter can re-check the prefix node.
+      const code = key.charCodeAt(0)
+      const startsBinding = code === 58 /* : */ || code === 118 /* v */
+      if (startsBinding && urlBindingPropName(key) !== undefined) {
+        recordBoundElement(element, top)
+      }
       const isLiteral = key === 'as' || key === 'is'
       if (isLiteral && typeof value === 'string' && RE_TAG_NAME.test(value)) {
         ;(tagNames ??= [element[0].toLowerCase()]).push(value.toLowerCase())
@@ -208,8 +231,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
 
     // Resolve `:href`-style bindings against parse-time data so the plugin's
     // allowlists apply; renderer-only bindings are left to the render-time floor.
-    // With no frontmatter or meta there is nothing a dot-path can resolve against,
-    // so the whole per-element scan is skipped.
+    // Recording above always runs; only the resolve/validate needs the data.
     if (renderData.hasData && checkBoundProps(element, renderData, element[0].toLowerCase())) {
       removed = true
     }
@@ -234,12 +256,12 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     if (node.length > 3) node.length = 3
   }
 
-  const visitNode = (node: Node, renderData: BoundRenderData): false | undefined => {
+  const visitNode = (node: Node, renderData: BoundRenderData, top: Exclude<Node, string>): false | undefined => {
     if (node[0] === null) {
       sanitizeComment(node as Exclude<Node, string>)
       return undefined
     }
-    return sanitizeElement(node as ElementNode, renderData) ? false : undefined
+    return sanitizeElement(node as ElementNode, renderData, top) ? false : undefined
   }
 
   const boundRenderData = (state: ComarkParsePostState): BoundRenderData => {
@@ -264,19 +286,36 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     }
   }
 
+  // The top-level nodes the walk still processes. `visit` descends into a subtree
+  // before moving to the next top-level node, so the last top-level node it saw is
+  // the one the visited element belongs to.
+  const topLevelNodes = (nodes: readonly Node[], skip: number): Set<Node> => {
+    const set = new Set<Node>()
+    for (let i = skip; i < nodes.length; i++) {
+      const node = nodes[i]
+      if (typeof node !== 'string') set.add(node)
+    }
+    return set
+  }
+
   if (typeof tagFallback === 'function') {
     return {
       name: 'security',
       async post(state) {
         const skip = countProcessedPrefix(state, sanitizedNodes)
         const renderData = boundRenderData(state)
-        recheckBoundNodes(renderData)
+        recheckBoundPrefix(state, skip, renderData)
+        const topLevel = topLevelNodes(state.tree.nodes, skip)
+        let top: Exclude<Node, string> | undefined
         const asyncVisitor = async (node: Node) => {
+          if (topLevel.has(node)) top = node as Exclude<Node, string>
           if (node[0] === null) {
             sanitizeComment(node as Exclude<Node, string>)
             return undefined
           }
-          return sanitizeElement(node as ElementNode, renderData) ? await tagFallback(node as ElementNode) : undefined
+          return sanitizeElement(node as ElementNode, renderData, top!)
+            ? await tagFallback(node as ElementNode)
+            : undefined
         }
         await visitAsync(state.tree, isStructuredNode, asyncVisitor, { skip })
         finish(state, skip)
@@ -291,8 +330,18 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     post(state) {
       const skip = countProcessedPrefix(state, sanitizedNodes)
       const renderData = boundRenderData(state)
-      recheckBoundNodes(renderData)
-      visit(state.tree, isStructuredNode, (node) => visitNode(node, renderData), { skip })
+      recheckBoundPrefix(state, skip, renderData)
+      const topLevel = topLevelNodes(state.tree.nodes, skip)
+      let top: Exclude<Node, string> | undefined
+      visit(
+        state.tree,
+        isStructuredNode,
+        (node) => {
+          if (topLevel.has(node)) top = node as Exclude<Node, string>
+          return visitNode(node, renderData, top!)
+        },
+        { skip }
+      )
       finish(state, skip)
     },
   }
