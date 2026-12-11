@@ -180,11 +180,7 @@ function dedentLeadingMarker(text: string): string {
  * indentation at a line start is dropped so the block-marker escape still applies after
  * the final trim.
  */
-export async function fallbackChildren(
-  children: readonly Node[],
-  state: State,
-  parent?: ElementNode
-): Promise<string> {
+export async function fallbackChildren(children: readonly Node[], state: State, parent?: ElementNode): Promise<string> {
   let result = ''
   for (let i = 0; i < children.length; i++) {
     const child = children[i]
