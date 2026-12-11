@@ -1,6 +1,6 @@
 {
   "name": "@comark/plugin-rangi",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Rangi syntax highlighting plugin for Comark. A tiny, synchronous highlighter for code blocks and language-tagged inline code in HTML, ANSI, Vue, React, Svelte and Angular.",
   "keywords": [
     "comark",
