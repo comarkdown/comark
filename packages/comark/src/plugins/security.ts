@@ -4,6 +4,7 @@ import { get, visit, visitAsync } from '../utils/index.ts'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import {
   REJECTED_PROP,
+  exceedsBoundWalk,
   isTagSelector,
   isValidTagName,
   sanitizeData,
@@ -87,7 +88,12 @@ function checkBoundProps(
     if (typeof path !== 'string') continue
     const resolved = get(renderData, path)
     if (resolved === undefined) continue
-    const verdict = validateProp(name, resolved, options)
+    // Bound `validateProp()`'s recursive walk: a YAML-alias DAG expands to many
+    // paths from few objects, which validateProp would otherwise visit in full.
+    const verdict =
+      resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
+        ? REJECTED_PROP
+        : validateProp(name, resolved, options)
     // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
     // binding cannot carry, so the binding is dropped as well.
     if (verdict === REJECTED_PROP || (typeof resolved === 'string' && verdict !== resolved)) {

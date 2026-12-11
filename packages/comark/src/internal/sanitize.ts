@@ -460,28 +460,68 @@ export function urlBindingPropName(key: string): string | undefined {
 }
 
 /**
- * Depth cap for walking a render-time route/link object. Renderer data can be
- * arbitrarily deep or cyclic, so exceeding the cap counts as unsafe and bounds
- * the recursion (cycles are then bounded by depth too).
+ * Bounds for walking a route/link object at parse or render time. Renderer data
+ * and YAML aliases can build cyclic or fan-out graphs, so the walk is iterative,
+ * visits each object once, and stops once the depth or node budget is exceeded.
  */
 const MAX_BOUND_URL_DEPTH = 16
+const MAX_BOUND_URL_NODES = 1024
 
 /**
  * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
- * A string must clear the protocol floor; `null`, `undefined`, and non-object
- * values are unsafe. A top-level array is unsafe because setting it as an
- * attribute joins its contents into a string; arrays nested inside a plain
- * object are walked like objects. Plain objects are kept as route/link objects,
- * but every string they carry (nested included) must clear the floor, so
- * `{ path: 'javascript:...' }` is dropped.
+ * A top-level array is unsafe because setting it as an attribute joins its
+ * contents; arrays nested inside a plain object are walked like objects. Plain
+ * objects are kept as route/link objects, but every string they carry (nested
+ * included) must clear the protocol floor, so `{ path: 'javascript:...' }` is
+ * dropped. Cyclic or fan-out (YAML alias) graphs are bounded by `seen` and the
+ * node budget, and each object is checked once.
  */
-function isUnsafeBoundUrlValue(value: unknown, depth: number): boolean {
-  if (typeof value === 'string') return isUnsafeUrlValue(value)
-  if (value === null || typeof value !== 'object') return true
-  if (depth >= MAX_BOUND_URL_DEPTH) return true
-  for (const item of Object.values(value)) {
-    if (item === null || item === undefined || typeof item === 'number' || typeof item === 'boolean') continue
-    if (isUnsafeBoundUrlValue(item, depth + 1)) return true
+function isUnsafeBoundUrlValue(root: unknown): boolean {
+  if (typeof root === 'string') return isUnsafeUrlValue(root)
+  if (root === null || typeof root !== 'object') return true
+  const seen = new Set<object>()
+  let level: object[] = [root]
+  for (let depth = 0; level.length > 0; depth++) {
+    if (depth >= MAX_BOUND_URL_DEPTH) return true
+    const next: object[] = []
+    for (const value of level) {
+      if (seen.has(value)) continue
+      seen.add(value)
+      if (seen.size > MAX_BOUND_URL_NODES) return true
+      for (const item of Object.values(value)) {
+        if (typeof item === 'string') {
+          if (isUnsafeUrlValue(item)) return true
+          continue
+        }
+        if (item === null || typeof item === 'number' || typeof item === 'boolean' || item === undefined) continue
+        if (typeof item !== 'object') return true
+        if (!seen.has(item)) next.push(item)
+      }
+    }
+    level = next
+  }
+  return false
+}
+
+/**
+ * Whether walking `value` would expand past the depth or node budget. Counts
+ * every occurrence (not unique nodes), so it also bounds `validateProp()`'s
+ * recursion on a YAML-alias DAG, where few objects expand to many paths.
+ */
+export function exceedsBoundWalk(root: object): boolean {
+  let visited = 0
+  let level: object[] = [root]
+  for (let depth = 0; level.length > 0; depth++) {
+    if (depth >= MAX_BOUND_URL_DEPTH) return true
+    const next: object[] = []
+    for (const value of level) {
+      for (const item of Object.values(value)) {
+        if (item === null || typeof item !== 'object') continue
+        if (++visited > MAX_BOUND_URL_NODES) return true
+        next.push(item)
+      }
+    }
+    level = next
   }
   return false
 }
@@ -514,7 +554,7 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
   // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
   // walks arrays nested inside a route object item by item.
   if (Array.isArray(value)) return true
-  return isUnsafeBoundUrlValue(value, 0)
+  return isUnsafeBoundUrlValue(value)
 }
 
 /**

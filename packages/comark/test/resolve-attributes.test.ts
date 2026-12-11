@@ -279,11 +279,11 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
-  it('drops a cyclic route object without throwing', () => {
+  it('checks a cyclic route object once without throwing', () => {
     const cyclic: Record<string, unknown> = { path: '/x' }
     cyclic.self = cyclic
     const result = resolveAttributes({ ':to': 'frontmatter.route' }, makeRenderData({ frontmatter: { route: cyclic } }))
-    expect(result).toEqual({})
+    expect(result.to).toBe(cyclic)
   })
 
   it('drops an over-deep route object', () => {

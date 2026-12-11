@@ -110,4 +110,38 @@ describe('denial-of-service hardening', () => {
     // No `>` anywhere, so nothing is tag-like and the text stays untouched
     expect(md.trim()).toBe(text)
   })
+
+  it('keeps a wide fan-out object graph from expanding when checking a bound route object', () => {
+    // 10 levels of 9-way aliases expand to ~3.5e9 paths; without a `seen` set the
+    // render-time check would visit every path.
+    let node: Record<string, unknown> = { p: 'x' }
+    for (let i = 0; i < 10; i++) {
+      const level: Record<string, unknown> = {}
+      for (let j = 0; j < 9; j++) level[`a${j}`] = node
+      node = level
+    }
+    const renderData = { frontmatter: { dag: node }, meta: {}, data: {}, props: {} }
+    const start = performance.now()
+    const result = resolveAttributes({ ':to': 'frontmatter.dag' }, renderData, { parseJson: true })
+    expect(performance.now() - start).toBeLessThan(100)
+    expect(result.to).toBe(node)
+  })
+
+  it('bounds a 16-level YAML alias DAG on a bound route object at parse time', async () => {
+    let yaml = 'l0: &l0 { p: x }\n'
+    for (let i = 1; i <= 15; i++) {
+      const refs = Array.from({ length: 9 }, (_, j) => `a${j + 1}: *l${i - 1}`).join(', ')
+      yaml += `l${i}: &l${i} { ${refs} }\n`
+    }
+    const start = performance.now()
+    const doc = await parseMarkdown(`---\n${yaml}---\n\n:a{:to="frontmatter.l15"}[x]`, { plugins: [security()] })
+    const attrs = (doc.nodes[0] as [string, Record<string, unknown>])[1]
+    const result = resolveAttributes(
+      attrs,
+      { frontmatter: doc.frontmatter, meta: {}, data: {}, props: {} },
+      { parseJson: true }
+    )
+    expect(performance.now() - start).toBeLessThan(100)
+    expect(result).toEqual({})
+  })
 })
