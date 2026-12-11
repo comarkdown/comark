@@ -2,6 +2,8 @@
 
 import type { Node, MarkdownDocument } from 'comark'
 
+const hasOwn = Object.prototype.hasOwnProperty
+
 type VisitResult = Node | false | undefined | void
 
 /**
@@ -362,7 +364,7 @@ export function get(data: unknown, key: string): unknown {
   const keys = key.split('.')
   let value: unknown = data
   for (const k of keys) {
-    if (value && typeof value === 'object' && Object.hasOwn(value, k)) {
+    if (value && typeof value === 'object' && hasOwn.call(value, k)) {
       value = (value as Record<string, unknown>)[k]
     } else {
       return undefined

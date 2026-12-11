@@ -12,10 +12,11 @@ import { parseYaml } from '../utils/yaml.ts'
 // nodes and exhausts the heap before any renderer or sanitizer runs.
 const MAX_EXPANDED_NODES = 10_000
 const MAX_DEPTH = 100
+const hasOwn = Object.prototype.hasOwnProperty
 
 /** Own-property lookup: `elements` is untrusted JSON, so `__proto__` / `constructor` never resolve. */
 function lookupElement(elements: Record<string, UIElement>, name: unknown): UIElement | undefined {
-  return typeof name === 'string' && Object.hasOwn(elements, name) ? elements[name] : undefined
+  return typeof name === 'string' && hasOwn.call(elements, name) ? elements[name] : undefined
 }
 
 function jsonRenderToAst(jrt: Spec | UIElement): Node | undefined {
