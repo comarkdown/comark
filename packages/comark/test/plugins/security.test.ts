@@ -1292,6 +1292,44 @@ describe('security plugin — bound prop values', () => {
     expect(calloutHref(third)).toBe('meta.target')
   })
 
+  it('restores a binding when an earlier plugin replaces the top-level node every parse', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+        // A fresh top-level node on every parse forces a full walk of reused children.
+        state.tree.nodes = state.tree.nodes.map((node) =>
+          Array.isArray(node) && node[0] !== null ? ([node[0], { ...node[1] }, ...node.slice(2)] as typeof node) : node
+        )
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `::box\n[ok]{:href="meta.target"}\n::\n\n${tail}`
+    const spanHref = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'span')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(spanHref(first)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    expect(spanHref(second)).toBeUndefined()
+    expect(spanHref(first)).toBe('meta.target')
+
+    target = 'https://good.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(spanHref(third)).toBe('meta.target')
+    expect(spanHref(second)).toBeUndefined()
+
+    target = 'https://evil.example/page'
+    const fourth = await parse(md('one two three four'), { streaming: true })
+    expect(spanHref(fourth)).toBeUndefined()
+    expect(spanHref(third)).toBe('meta.target')
+  })
+
   it('records only the bindings the prop policy keeps, not every structural drop', async () => {
     let target = 'https://evil.example/page'
     const metaSource = defineComarkPlugin(() => ({

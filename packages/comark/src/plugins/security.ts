@@ -118,6 +118,11 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
   // is weak, so entries live with the tree and nothing outside the current tree is touched.
   const boundByTopNode = new WeakMap<Exclude<Node, string>, BoundRecord[]>()
 
+  // Source bindings of each sanitized element, keyed by its output props object (path
+  // copies share it). A walk that meets an element again, because an earlier plugin
+  // replaced its top-level node, restores a binding dropped by value once data allows it.
+  const sourceBindings = new WeakMap<Record<string, unknown>, BoundBinding[]>()
+
   const recordBoundElement = (records: BoundRecord[], path: number[], bindings: BoundBinding[]): void => {
     // The walk visits each (top, path) once, so a record is appended without a scan.
     records.push({ path: path.slice(), bindings })
@@ -250,6 +255,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         if (element === undefined) continue
         const next = recheckBoundProps(element, record.bindings, renderData)
         if (next === undefined) continue
+        sourceBindings.set(next, record.bindings)
         copy = copyPathToElement(copy ?? (top as ElementNode), record.path, next)
       }
       if (copy !== undefined) {
@@ -276,11 +282,24 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // A tag that is not a string or not a valid element name would let a plugin
     // (e.g. json-render) inject arbitrary markup: drop it whatever the filters.
     if (typeof rawTag !== 'string' || !isValidTagName(rawTag)) return null
+    // An element sanitized before may lack a binding its value rejected then: re-check its
+    // source bindings first, on a copy, so the walk sees the props a fresh parse would.
+    const source = sourceBindings.get(element[1])
+    if (source !== undefined && renderData.hasData) {
+      const next = recheckBoundProps(element, source, renderData)
+      if (next !== undefined) {
+        sourceBindings.set(next, source)
+        element = [rawTag, next, ...(element.slice(2) as Node[])] as unknown as ElementNode
+      }
+    }
     const props = element[1]
     const keys = Object.keys(props)
     const keyCount = keys.length
     // An element with no props names no tag selector, so nothing to validate or filter.
-    if (keyCount === 0 && !hasTagFilters) return element
+    if (keyCount === 0 && !hasTagFilters) {
+      if (source !== undefined) recordBoundElement(records, path, source)
+      return element
+    }
 
     let tagNames: string[] | undefined
     let bindings: BoundBinding[] | undefined
@@ -325,12 +344,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // bindings, but those are removed from the output below so the record can
     // still restore them if a later parse allows the value.
     let validated = props
-    if (keyCount > 0) {
-      // `validateProps` lowercases the type itself, so only an `as`/`is` list needs
-      // the element's own tag lowercased here.
-      const type = tagNames ? (tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]) : element[0]
-      validated = validateProps(type, props, propsOptions)
-    }
+    // `validateProps` lowercases the type itself, so only an `as`/`is` list needs
+    // the element's own tag lowercased here.
+    const type = tagNames ? (tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]) : element[0]
+    if (keyCount > 0) validated = validateProps(type, props, propsOptions)
     let result = element
     if (dropped === undefined) {
       element[1] = validated
@@ -346,14 +363,24 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // A dropped element registers nothing: its subtree is gone. Record only the
     // bindings the structural policy keeps, so a binding the prop rules removed
     // (e.g. every prop of an `as="object"`) is never restored by a later parse.
-    // The check reads `validated`, which still holds value-rejected bindings.
-    if (bindings !== undefined) {
+    // The check reads `validated`, which still holds value-rejected bindings. Source
+    // bindings absent from the props were kept by the policy when first recorded.
+    if (bindings !== undefined || source !== undefined) {
       const kept: BoundBinding[] = []
-      for (let i = 0; i < bindings.length; i++) {
-        const binding = bindings[i]
-        if (binding[0] in validated) kept.push(binding)
+      if (bindings !== undefined) {
+        for (let i = 0; i < bindings.length; i++) {
+          if (bindings[i][0] in validated) kept.push(bindings[i])
+        }
       }
-      if (kept.length > 0) recordBoundElement(records, path, kept)
+      if (source !== undefined && !unsafeTags.includes(type.toLowerCase())) {
+        for (let i = 0; i < source.length; i++) {
+          if (!(source[i][0] in validated)) kept.push(source[i])
+        }
+      }
+      if (kept.length > 0) {
+        recordBoundElement(records, path, kept)
+        sourceBindings.set(result[1], kept)
+      }
     }
     return result
   }
