@@ -55,6 +55,50 @@ export const unsafeAttributes = [
 
 export const unsafeProtocols = ['javascript:', 'vbscript:']
 
+// Raster image MIME types that are safe as `data:` URLs. SVG is excluded: an SVG
+// document runs script when a browser loads it as a document, and it is never a
+// plain raster image. Covers markdown-exit's validateLink set (gif, png, jpeg,
+// webp) and adds the other raster formats browsers decode inline.
+const DATA_IMAGE_MIMES = [
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'image/bmp',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]
+
+function isAsciiSpaceCode(code: number): boolean {
+  return code === 32 || code === 9 || code === 10 || code === 12 || code === 13
+}
+
+/**
+ * Whether the MIME type at `body[start..end]` is a raster image type. Compared
+ * case-insensitively and trimmed without slicing, for the sanitizer hot path.
+ */
+function isAllowedDataImageMime(body: string, start: number, end: number): boolean {
+  while (start < end && isAsciiSpaceCode(body.charCodeAt(start))) start++
+  while (end > start && isAsciiSpaceCode(body.charCodeAt(end - 1))) end--
+  for (let m = 0; m < DATA_IMAGE_MIMES.length; m++) {
+    const mime = DATA_IMAGE_MIMES[m]
+    if (end - start !== mime.length) continue
+    let match = true
+    for (let i = 0; i < mime.length; i++) {
+      let code = body.charCodeAt(start + i)
+      if (code >= 65 && code <= 90) code += 32
+      if (code !== mime.charCodeAt(i)) {
+        match = false
+        break
+      }
+    }
+    if (match) return true
+  }
+  return false
+}
+
 /**
  * Whether `url` is a known-unsafe protocol.
  */
@@ -66,7 +110,7 @@ function isUnsafeProtocol(url: URL, allowDataImage: boolean): boolean {
   const body = url.href.slice('data:'.length)
   let end = 0
   while (end < body.length && body[end] !== ',' && body[end] !== ';') end++
-  return !body.slice(0, end).trim().toLowerCase().startsWith('image/')
+  return !isAllowedDataImageMime(body, 0, end)
 }
 
 export interface PropsValidationOptions {
@@ -380,9 +424,12 @@ function matchesAllowedPrefix(url: URL, prefix: string): boolean {
 }
 
 /**
- * Whether `value` is a known-unsafe URL.
+ * Whether `value` is a known-unsafe URL. `key`, when known, is the normalized
+ * prop name: a `data:` image is only safe on a key that loads it as an image
+ * (`src`-like, `srcset`, `poster`); on `href`, `to`, `action` and the like it is
+ * a document, so it is rejected. Without a key the floor is strict.
  */
-export function isUnsafeUrlValue(value: string): boolean {
+export function isUnsafeUrlValue(value: string, key?: string): boolean {
   if (!value.includes(':') && !value.includes('&') && !value.includes('%')) return false
 
   let decoded = value
@@ -399,8 +446,8 @@ export function isUnsafeUrlValue(value: string): boolean {
   } catch {
     return false
   }
-  // No prop mode here: a data image passes, as it cannot run script.
-  return isUnsafeProtocol(url, true)
+  const allowDataImage = key !== undefined && (key === 'poster' || key.endsWith('src') || key.endsWith('srcset'))
+  return isUnsafeProtocol(url, allowDataImage)
 }
 
 // Attributes browsers navigate to or load as a URL, beyond the `*href` /
@@ -417,6 +464,34 @@ const URL_PROP_SUFFIX = /(?:href|src|url|uri|link)s?$/
  */
 function isUrlProp(name: string): boolean {
   return URL_PROPS.has(name) || URL_PROP_SUFFIX.test(name)
+}
+
+// Elements whose `src` loads a document or media stream, never an image: a
+// `data:` URL there is a page, script, or media, so it must be rejected. `srcset`
+// and `poster` are image-only whatever the element.
+const DATA_UNSAFE_SRC_TAGS = new Set([
+  'iframe',
+  'frame',
+  'frameset',
+  'embed',
+  'object',
+  'script',
+  'audio',
+  'video',
+  'track',
+  'portal',
+  'base',
+])
+
+/**
+ * Whether a URL prop loads an image, so a `data:` image is safe there. `srcset`
+ * and `poster` only ever load images. A plain `src` does too, except on an
+ * element that loads a document or media (`iframe`, `embed`, `script`, `audio`,
+ * `video`, ...), where any `data:` URL must be rejected.
+ */
+function loadsImage(tag: string | undefined, name: string): boolean {
+  if (name.endsWith('srcset') || name === 'poster') return true
+  return name.endsWith('src') && !(tag !== undefined && DATA_UNSAFE_SRC_TAGS.has(tag))
 }
 
 /**
@@ -476,8 +551,8 @@ const MAX_BOUND_URL_NODES = 1024
  * dropped. Cyclic or fan-out (YAML alias) graphs are bounded by `seen` and the
  * node budget, and each object is checked once.
  */
-function isUnsafeBoundUrlValue(root: unknown): boolean {
-  if (typeof root === 'string') return isUnsafeUrlValue(root)
+function isUnsafeBoundUrlValue(root: unknown, key?: string): boolean {
+  if (typeof root === 'string') return isUnsafeUrlValue(root, key)
   if (root === null || typeof root !== 'object') return true
   const seen = new Set<object>()
   let level: object[] = [root]
@@ -490,7 +565,7 @@ function isUnsafeBoundUrlValue(root: unknown): boolean {
       if (seen.size > MAX_BOUND_URL_NODES) return true
       for (const item of Object.values(value)) {
         if (typeof item === 'string') {
-          if (isUnsafeUrlValue(item)) return true
+          if (isUnsafeUrlValue(item, key)) return true
           continue
         }
         if (item === null || typeof item === 'number' || typeof item === 'boolean' || item === undefined) continue
@@ -554,7 +629,7 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
   // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
   // walks arrays nested inside a route object item by item.
   if (Array.isArray(value)) return true
-  return isUnsafeBoundUrlValue(value)
+  return isUnsafeBoundUrlValue(value, name)
 }
 
 /**
@@ -790,7 +865,12 @@ export function isUnsafeTagSelector(key: string, value: unknown, isFilteredTag: 
   return typeof decoded === 'string' && isFilteredTag(decoded)
 }
 
-export function validateProp(attribute: string, value: unknown, options: PropsValidationOptions = {}): unknown {
+export function validateProp(
+  attribute: string,
+  value: unknown,
+  options: PropsValidationOptions = {},
+  tag?: string
+): unknown {
   const kind = propKind(attribute)
   if (kind === UNSAFE_PROP) return REJECTED_PROP
   if (typeof value === 'string') {
@@ -814,20 +894,25 @@ export function validateProp(attribute: string, value: unknown, options: PropsVa
     }
     if (isComponentSelectorViolation(attribute, decoded)) return REJECTED_PROP
     if (typeof decoded === 'object' && decoded !== null) {
-      const result = validateValue(name, decoded, options)
+      const result = validateValue(name, decoded, options, tag)
       return result === REJECTED_PROP ? REJECTED_PROP : JSON.stringify(result)
     }
-    const result = validateValue(name, typeof decoded === 'string' ? decoded : value, options)
+    const result = validateValue(name, typeof decoded === 'string' ? decoded : value, options, tag)
     // Keep the original value so bindings still resolve at render time. The
     // defaultOrigin rewrite only makes sense for literal URLs.
     return result === REJECTED_PROP ? REJECTED_PROP : value
   }
 
   if (isComponentSelectorViolation(attribute, value)) return REJECTED_PROP
-  return validateValue(name, value, options)
+  return validateValue(name, value, options, tag)
 }
 
-function validateString(name: string, value: string, options: PropsValidationOptions): string | typeof REJECTED_PROP {
+function validateString(
+  name: string,
+  value: string,
+  options: PropsValidationOptions,
+  tag: string | undefined
+): string | typeof REJECTED_PROP {
   // SVG `<animate>` / `<set>` targeting `href` can rewrite a link to the
   // script URL in `values` / `from` / `to` / `by` once the animation runs.
   if (name === 'attributename') {
@@ -837,11 +922,16 @@ function validateString(name: string, value: string, options: PropsValidationOpt
   if (name.endsWith('srcset')) return validateSrcset(value, options)
   if (name === 'style') return validateStyle(value, options)
   if (!isUrlProp(name)) return value
-  return validateUrl(value, name.endsWith('src') || name === 'poster' ? 'image' : 'link', options)
+  return validateUrl(value, loadsImage(tag, name) ? 'image' : 'link', options)
 }
 
-function validateValue(name: string, value: unknown, options: PropsValidationOptions): unknown {
-  if (typeof value === 'string') return validateString(name, value, options)
+function validateValue(
+  name: string,
+  value: unknown,
+  options: PropsValidationOptions,
+  tag: string | undefined
+): unknown {
+  if (typeof value === 'string') return validateString(name, value, options, tag)
 
   // A non-string href/src can reach here as an array/object from the YAML
   // block-props JSON round-trip, and is stringified when set as an attribute.
@@ -853,7 +943,7 @@ function validateValue(name: string, value: unknown, options: PropsValidationOpt
   if (Array.isArray(value)) {
     const result: unknown[] = []
     for (const item of value) {
-      const validated = validateValue(name, item, options)
+      const validated = validateValue(name, item, options, tag)
       if (validated !== REJECTED_PROP) result.push(validated)
     }
     return result
@@ -871,7 +961,7 @@ function validateValue(name: string, value: unknown, options: PropsValidationOpt
     }
     const entries: Array<[string, unknown]> = []
     for (const [key, item] of Object.entries(value)) {
-      const validated = validateProp(key, item, options)
+      const validated = validateProp(key, item, options, tag)
       if (validated !== REJECTED_PROP) entries.push([key, validated])
     }
     // fromEntries defines a JSON `__proto__` key as an own property instead
@@ -887,7 +977,8 @@ export function validateProps(
   props?: Record<string, any>,
   options: PropsValidationOptions = {}
 ): Record<string, any> {
-  if (unsafeTags.includes(type.toLowerCase())) {
+  const tag = type.toLowerCase()
+  if (unsafeTags.includes(tag)) {
     return {}
   }
 
@@ -904,7 +995,7 @@ export function validateProps(
       validated = REJECTED_PROP
     } else if (name !== '$') {
       // `$` is parser metadata (`$.html`, `$.line`), not a prop
-      validated = validateProp(name, value, options)
+      validated = validateProp(name, value, options, tag)
       if (validated === REJECTED_PROP) {
         console.warn(`[comark/plugins/security] removing unsafe attribute: ${name}="${value}"`)
       }
@@ -960,7 +1051,8 @@ export function sanitizeData(data: unknown, options: SanitizeDataOptions = {}): 
     // and a binding that hands one to a component goes through the renderer's type check.
     // Own keys only, array items too (`[{ template }]`): `walk` visits every nested object itself.
     if (isComponentObject(value)) return REJECTED_PROP
-    return typeof value === 'string' ? validateString(name, value, options) : value
+    // No element context in frontmatter: `src`-like keys keep the image policy.
+    return typeof value === 'string' ? validateString(name, value, options, '') : value
   }
 
   const walk = (value: object, path: string, name: string): void => {

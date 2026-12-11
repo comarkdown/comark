@@ -78,7 +78,8 @@ interface BoundRenderData {
 function checkBoundProps(
   props: Record<string, unknown>,
   renderData: BoundRenderData,
-  options: PropsValidationOptions
+  options: PropsValidationOptions,
+  tag: string
 ): boolean {
   let removed = false
   for (const key of Object.keys(props)) {
@@ -93,7 +94,7 @@ function checkBoundProps(
     const verdict =
       resolved !== null && typeof resolved === 'object' && exceedsBoundWalk(resolved)
         ? REJECTED_PROP
-        : validateProp(name, resolved, options)
+        : validateProp(name, resolved, options, tag)
     // A `defaultOrigin` rewrite replaces a string with a safe URL, which a live
     // binding cannot carry, so the binding is dropped as well.
     if (verdict === REJECTED_PROP || (typeof resolved === 'string' && verdict !== resolved)) {
@@ -178,7 +179,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
 
     // Resolve `:href`-style bindings against parse-time data so the plugin's
     // allowlists apply; renderer-only bindings are left to the render-time floor.
-    if (checkBoundProps(props, renderData, propsOptions)) removed = true
+    if (checkBoundProps(props, renderData, propsOptions, element[0].toLowerCase())) removed = true
 
     // A bag emptied by removed selectors stays as is; re-read the keys only after a removal.
     if (removed ? Object.keys(props).length : keyCount) {

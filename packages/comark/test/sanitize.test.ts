@@ -836,10 +836,37 @@ describe('data: URLs', () => {
     expect(isUnsafeUrlValue('data:application/xhtml+xml,<x/>')).toBe(true)
   })
 
-  it('only allows a data image as a `src`', () => {
+  it('only allows a data image on a `src`-like key', () => {
     expect(validateProp('src', 'data: image/png;base64,abc')).not.toBe(REJECTED_PROP)
     expect(validateProp('href', 'data:image/png;base64,abc')).toBe(REJECTED_PROP)
-    expect(isUnsafeUrlValue('data:image/png;base64,abc')).toBe(false)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'src')).toBe(false)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'poster')).toBe(false)
+    // Without a key the floor is strict, and `href`/`to` never load an image.
+    expect(isUnsafeUrlValue('data:image/png;base64,abc')).toBe(true)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'href')).toBe(true)
+  })
+
+  it('allows only raster data images, never SVG or other MIME types', () => {
+    for (const mime of ['png', 'jpeg', 'jpg', 'gif', 'webp', 'avif', 'bmp', 'x-icon', 'vnd.microsoft.icon']) {
+      expect(validateProp('src', `data:image/${mime};base64,abc`), mime).not.toBe(REJECTED_PROP)
+    }
+    for (const mime of ['svg+xml', 'svg', 'xhtml+xml', 'tiff', 'heic']) {
+      expect(validateProp('src', `data:image/${mime};base64,abc`), mime).toBe(REJECTED_PROP)
+    }
+  })
+
+  it('rejects any data: URL on an element that loads a document or media', () => {
+    for (const tag of ['iframe', 'embed', 'frame', 'script', 'audio', 'video', 'track']) {
+      expect(validateProps(tag, { src: 'data:image/svg+xml,<svg/>' }), tag).not.toHaveProperty('src')
+      expect(validateProps(tag, { src: 'data:image/png;base64,abc' }), tag).not.toHaveProperty('src')
+    }
+  })
+
+  it('keeps raster data images on image elements', () => {
+    expect(validateProps('img', { src: 'data:image/png;base64,abc' })).toHaveProperty('src')
+    expect(validateProps('source', { src: 'data:image/png;base64,abc' })).toHaveProperty('src')
+    expect(validateProps('video', { poster: 'data:image/png;base64,abc' })).toHaveProperty('poster')
+    expect(validateProps('img', { src: 'data:image/svg+xml,<svg/>' })).not.toHaveProperty('src')
   })
 })
 

@@ -135,9 +135,12 @@ These URLs are **always** blocked, even if `allowedProtocols: ['*']` is set:
 
 - `javascript:` and `vbscript:` URLs
 - `data:` URLs in link props (`href`, `to`, and others)
-- `data:` URLs in image props, unless their MIME type is `image/*` (see [`allowDataImages`](#allowdataimages))
+- `data:` URLs on elements that load a document or media (`iframe`, `embed`, `script`, `audio`, `video`, `track`, and others), even with an image MIME type
+- `data:` URLs in image props, unless their MIME type is a raster image type and the element loads it as an image (see [`allowDataImages`](#allowdataimages))
 
 A `data:` URL is checked the way browsers read its MIME type, which ignores spaces after `data:`. So `data: text/html,...` is blocked like `data:text/html,...`.
+
+Only raster image MIME types are allowed: `image/png`, `image/jpeg`, `image/jpg`, `image/gif`, `image/webp`, `image/avif`, `image/bmp`, `image/x-icon`, and `image/vnd.microsoft.icon`. `image/svg+xml` is **never** allowed, because an SVG document can run script when a browser loads it as a document.
 
 The same check runs on `:href` and `:src` bindings both at parse time (on the JSON-decoded value) and at render time (on the resolved value), so bindings cannot smuggle an unsafe URL through frontmatter or other data sources.
 
@@ -201,7 +204,7 @@ Returns a `ComarkPlugin` that sanitizes the parsed AST.
 | [`allowedLinkPrefixes`](#allowedlinkprefixes) | `string[]` | `['*']` | URL prefixes permitted in link props (`href`, `to`, and others) |
 | [`allowedImagePrefixes`](#allowedimageprefixes) | `string[]` | `['*']` | URL prefixes permitted in image props (`src`, `*src`, `srcset`, `poster`) and `url()` in `style` |
 | [`defaultOrigin`](#defaultorigin) | `string` | `undefined` | Rewrite disallowed URLs to this origin instead of stripping |
-| [`allowDataImages`](#allowdataimages) | `boolean` | `true` | Allow `data:image/*` URIs in image props |
+| [`allowDataImages`](#allowdataimages) | `boolean` | `true` | Allow raster `data:image/*` URIs on image elements |
 | [`frontmatter`](#frontmatter-1) | `boolean` | `true` | Sanitize frontmatter as well as the AST |
 
 ### `blockedTags`
@@ -317,7 +320,11 @@ security({
 
 ### `allowDataImages`
 
-Controls whether `data:image/*` URIs are allowed in image props (`src`, `*src`, `poster`). Set to `false` to block base64-encoded images, which can be used as tracking pixels or embedded payloads.
+Controls whether raster `data:image/*` URIs are allowed on image elements and image props (`src`, `*src`, `srcset`, `poster`, and `url()` in `style`). Only raster MIME types are allowed, and only where the value loads as an image: `src` on `img`, `source`, and `input`, plus `srcset` and `poster`. On an element that loads a document or media (`iframe`, `embed`, `script`, `audio`, `video`, `track`), `data:` URLs are rejected whatever the MIME type. Set to `false` to block base64-encoded images, which can be used as tracking pixels or embedded payloads.
+
+::warning
+`data:image/svg+xml` is never allowed, and `data:` URLs in link props (`href`, `to`) are always blocked, regardless of this setting.
+::
 
 ```typescript
 security({

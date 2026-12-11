@@ -1059,6 +1059,45 @@ describe('security plugin — allowDataImages', () => {
     await runPlugin(tree, { allowDataImages: true })
     expect((tree.nodes[0] as [string, any])[1]).not.toHaveProperty('href')
   })
+
+  it('keeps a raster data image on img but strips SVG and non-image types', async () => {
+    const tree = await parseWithSecurity(
+      '<img src="data:image/png;base64,abc">\n\n<img src="data:image/svg+xml,<svg/>">\n\n<img src="data:text/html,<script>evil()</script>">'
+    )
+    const imgs = collectElements(tree.nodes).filter((node) => node[0] === 'img')
+    expect(imgs[0][1]).toHaveProperty('src', 'data:image/png;base64,abc')
+    expect(imgs[1][1]).not.toHaveProperty('src')
+    expect(imgs[2][1]).not.toHaveProperty('src')
+  })
+
+  it('strips any data: URL from iframe and embed src, raster included', async () => {
+    const tree = await parseWithSecurity(
+      '<iframe src="data:image/svg+xml;base64,PHN2Zy8+"></iframe>\n\n<embed src="data:image/png;base64,abc">'
+    )
+    for (const [tag, props] of collectElements(tree.nodes).filter(
+      (node) => node[0] === 'iframe' || node[0] === 'embed'
+    )) {
+      expect(props, tag).not.toHaveProperty('src')
+    }
+  })
+
+  it('keeps a :src binding to a raster data image on img, strips it on a frame', async () => {
+    const markdown =
+      '---\ncover: "data:image/png;base64,abc"\n---\n\n<img :src="frontmatter.cover">\n\n<iframe :src="frontmatter.cover"></iframe>'
+    const tree = await parseWithSecurity(markdown)
+    const img = collectElements(tree.nodes).find((node) => node[0] === 'img')!
+    const iframe = collectElements(tree.nodes).find((node) => node[0] === 'iframe')!
+    expect(img[1]).toHaveProperty(':src', 'frontmatter.cover')
+    expect(iframe[1]).not.toHaveProperty(':src')
+  })
+
+  it('strips a :href binding to a data image', async () => {
+    const tree = await parseWithSecurity(
+      '---\nlogo: "data:image/png;base64,abc"\n---\n\n<a :href="frontmatter.logo">x</a>'
+    )
+    const anchor = collectElements(tree.nodes).find((node) => node[0] === 'a')!
+    expect(anchor[1]).not.toHaveProperty(':href')
+  })
 })
 
 describe('security plugin — bound prop values', () => {

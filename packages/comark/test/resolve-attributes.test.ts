@@ -168,6 +168,30 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps :src bindings resolving to a raster data image, drops SVG and href', () => {
+    expect(
+      resolveAttributes(
+        { ':src': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+      )
+    ).toEqual({ src: 'data:image/png;base64,abc' })
+
+    expect(
+      resolveAttributes(
+        { ':src': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/svg+xml,<svg/>' } })
+      )
+    ).toEqual({})
+
+    // `href` is not an image key, so even a raster data image is dropped.
+    expect(
+      resolveAttributes(
+        { ':href': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+      )
+    ).toEqual({})
+  })
+
   it('drops `:^href` / `:.href` bindings resolving to javascript: — Vue still writes `href`', () => {
     const result = resolveAttributes(
       { ':^href': 'frontmatter.home', ':.href': 'frontmatter.home' },
