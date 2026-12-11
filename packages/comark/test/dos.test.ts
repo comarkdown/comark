@@ -111,6 +111,13 @@ describe('denial-of-service hardening', () => {
     expect(md.trim()).toBe(text)
   })
 
+  it('parses an inline html tag with a long run of spaces between attributes in linear time', async () => {
+    const start = performance.now()
+    const doc = await parseMarkdown(`<a b${' '.repeat(60_000)}c>text</a>`)
+    expect(performance.now() - start).toBeLessThan(500)
+    expect(JSON.stringify(doc.nodes)).toContain('"b":true')
+  })
+
   it('keeps a wide fan-out object graph from expanding when checking a bound route object', () => {
     // 10 levels of 9-way aliases expand to ~3.5e9 paths; without a `seen` set the
     // render-time check would visit every path.
