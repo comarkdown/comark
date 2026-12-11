@@ -402,9 +402,14 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     depth: number
   ): Node | null => {
     if (depth >= TREE_WALK_MAX_DEPTH) return null
+    const original = node
     const sanitized = sanitizeElement(node, renderData, records, path)
     if (sanitized === null) return null
     node = sanitized
+    // A `sanitizeElement` copy is fresh, so its child array is safe to edit. Otherwise the
+    // node may be shared with a previous streaming document, so copy the array before
+    // installing a replaced child and return the copy, letting the caller do the same.
+    let copied = sanitized !== original
 
     let i = 2
     while (i < node.length) {
@@ -425,7 +430,13 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         node.splice(i, 1)
         continue
       }
-      if (result !== child) node[i] = result
+      if (result !== child) {
+        if (!copied) {
+          node = node.slice() as unknown as ElementNode
+          copied = true
+        }
+        node[i] = result
+      }
       i += 1
     }
     return node
@@ -441,6 +452,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     depth: number
   ): Promise<Node | null> => {
     if (depth >= TREE_WALK_MAX_DEPTH) return null
+    const original = node
     const sanitized = sanitizeElement(node, renderData, records, path)
     let current: ElementNode = node
     if (sanitized === null) {
@@ -456,6 +468,10 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     } else {
       current = sanitized
     }
+    // A replacement or `sanitizeElement` copy is fresh, so its child array is safe to edit.
+    // Otherwise the node may be shared with a previous streaming document, so copy the
+    // array before installing a replaced child, and return the copy so the caller copies too.
+    let copied = current !== original
 
     let i = 2
     while (i < current.length) {
@@ -476,7 +492,13 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
         current.splice(i, 1)
         continue
       }
-      if (result !== child) current[i] = result
+      if (result !== child) {
+        if (!copied) {
+          current = current.slice() as unknown as ElementNode
+          copied = true
+        }
+        current[i] = result
+      }
       i += 1
     }
     return current

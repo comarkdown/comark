@@ -1453,6 +1453,36 @@ describe('security plugin — bound prop values', () => {
     // first document, which still renders its own binding.
     expect(anchor(second)[1][':href']).toBeUndefined()
     expect(firstAnchor[1][':href']).toBe('meta.target')
+
+    // Nested case: the wrapper copy is fresh but `section` and the anchor stay shared
+    // with the first document, so the drop must copy every shared ancestor on the path.
+    let nestedTarget = 'https://good.example/page'
+    const nestedMetaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source-nested',
+      post(state) {
+        state.tree.meta = { target: nestedTarget }
+      },
+    }))
+    const nestedReplacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer-nested',
+      post(state) {
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const nestedParse = createMarkdownParser({
+      plugins: [nestedMetaSource(), nestedReplacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const nestedMd = (tail: string) => `<div><section><a :href="meta.target">x</a></section></div>\n\n${tail}`
+
+    const nestedFirst = await nestedParse(nestedMd('one'), { streaming: true })
+    expect(anchor(nestedFirst)[1][':href']).toBe('meta.target')
+
+    nestedTarget = 'https://evil.example/page'
+    const nestedSecond = await nestedParse(nestedMd('one two'), { streaming: true })
+    expect(anchor(nestedSecond)[1][':href']).toBeUndefined()
+    // Reached through the first document's own tree, not a saved reference.
+    expect(anchor(nestedFirst)[1][':href']).toBe('meta.target')
   })
 
   it('re-checks a binding under a tagFallback replacement node', async () => {
