@@ -78,7 +78,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/plugin-katex": "41.9k (23 files)",
         "@comark/plugin-pierre-highlights": "15.9k (4 files)",
         "@comark/plugin-rangi": "30.2k (6 files)",
-        "@comark/plugin-shiki": "67.2k (10 files)",
+        "@comark/plugin-shiki": "67.4k (10 files)",
         "@comark/react": "41.0k (65 files)",
         "@comark/svelte": "43.8k (73 files)",
         "@comark/vue": "53.1k (69 files)",
