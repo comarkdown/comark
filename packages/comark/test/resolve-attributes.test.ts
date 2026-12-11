@@ -263,6 +263,36 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps a route object with a nested array (a query list)', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/x', query: { tags: ['a', 'b'] } } } })
+    )
+    expect(result).toEqual({ to: { path: '/x', query: { tags: ['a', 'b'] } } })
+  })
+
+  it('drops a route object with a javascript: string nested in an array', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/x', query: { tags: ['javascript:alert(1)'] } } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops a cyclic route object without throwing', () => {
+    const cyclic: Record<string, unknown> = { path: '/x' }
+    cyclic.self = cyclic
+    const result = resolveAttributes({ ':to': 'frontmatter.route' }, makeRenderData({ frontmatter: { route: cyclic } }))
+    expect(result).toEqual({})
+  })
+
+  it('drops an over-deep route object', () => {
+    let deep: Record<string, unknown> = { path: '/x' }
+    for (let i = 0; i < 20; i++) deep = { child: deep }
+    const result = resolveAttributes({ ':to': 'frontmatter.route' }, makeRenderData({ frontmatter: { route: deep } }))
+    expect(result).toEqual({})
+  })
+
   it('drops :href bindings resolving to an array in parseJson mode', () => {
     const result = resolveAttributes(
       { ':href': 'frontmatter.home' },

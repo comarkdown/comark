@@ -460,19 +460,28 @@ export function urlBindingPropName(key: string): string | undefined {
 }
 
 /**
- * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
- * A string must clear the protocol floor. An array is always unsafe: setting it
- * as an attribute joins its contents into a string. A plain object is treated as
- * a route/link object and kept, but every string it carries (nested included)
- * must clear the floor too, so `{ path: 'javascript:...' }` is dropped.
+ * Depth cap for walking a render-time route/link object. Renderer data can be
+ * arbitrarily deep or cyclic, so exceeding the cap counts as unsafe and bounds
+ * the recursion (cycles are then bounded by depth too).
  */
-function isUnsafeBoundUrlValue(value: unknown): boolean {
+const MAX_BOUND_URL_DEPTH = 16
+
+/**
+ * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
+ * A string must clear the protocol floor; `null`, `undefined`, and non-object
+ * values are unsafe. A top-level array is unsafe because setting it as an
+ * attribute joins its contents into a string; arrays nested inside a plain
+ * object are walked like objects. Plain objects are kept as route/link objects,
+ * but every string they carry (nested included) must clear the floor, so
+ * `{ path: 'javascript:...' }` is dropped.
+ */
+function isUnsafeBoundUrlValue(value: unknown, depth: number): boolean {
   if (typeof value === 'string') return isUnsafeUrlValue(value)
   if (value === null || typeof value !== 'object') return true
-  if (Array.isArray(value)) return true
+  if (depth >= MAX_BOUND_URL_DEPTH) return true
   for (const item of Object.values(value)) {
     if (item === null || item === undefined || typeof item === 'number' || typeof item === 'boolean') continue
-    if (isUnsafeBoundUrlValue(item)) return true
+    if (isUnsafeBoundUrlValue(item, depth + 1)) return true
   }
   return false
 }
@@ -502,7 +511,10 @@ export function isUnsafeBoundValue(key: string, value: unknown): boolean {
     return typeof value === 'string' && validateStyle(value, {}) === REJECTED_PROP
   }
   if (isSrcset) return typeof value !== 'string' || validateSrcset(value, {}) === REJECTED_PROP
-  return isUnsafeBoundUrlValue(value)
+  // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
+  // walks arrays nested inside a route object item by item.
+  if (Array.isArray(value)) return true
+  return isUnsafeBoundUrlValue(value, 0)
 }
 
 /**
