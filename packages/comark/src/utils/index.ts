@@ -2,6 +2,8 @@
 
 import type { Node, MarkdownDocument } from 'comark'
 
+const hasOwn = Object.prototype.hasOwnProperty
+
 type VisitResult = Node | false | undefined | void
 
 /**
@@ -352,12 +354,17 @@ function splitByCase(str: string) {
 // #endregion
 
 // #region Object Utils
-/** Read a value from a nested object by dot-separated key path. */
+/**
+ * Read a value from a nested object by dot-separated key path. Only own
+ * properties resolve, so `frontmatter.constructor`, `__proto__`, and other
+ * prototype keys yield `undefined` rather than inherited values. Numeric path
+ * segments still index arrays (`items.0`).
+ */
 export function get(data: unknown, key: string): unknown {
   const keys = key.split('.')
   let value: unknown = data
   for (const k of keys) {
-    if (value && typeof value === 'object' && k in (value as Record<string, unknown>)) {
+    if (value && typeof value === 'object' && hasOwn.call(value, k)) {
       value = (value as Record<string, unknown>)[k]
     } else {
       return undefined

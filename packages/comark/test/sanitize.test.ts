@@ -344,6 +344,29 @@ describe('validateProp', () => {
     })
   })
 
+  describe('media and document src', () => {
+    const options = { allowedImagePrefixes: ['https://cdn.example'] }
+
+    it.each(['video', 'iframe', 'audio', 'embed'])('rejects %s src off the image prefix list', (tag) => {
+      expect(validateProp('src', 'https://tracker.example/x.mp4', options, tag)).toBe(REJECTED_PROP)
+    })
+
+    it.each(['video', 'iframe'])('keeps %s src on the image prefix list', (tag) => {
+      expect(validateProp('src', 'https://cdn.example/x.mp4', options, tag)).toBe('https://cdn.example/x.mp4')
+    })
+
+    it.each(['video', 'iframe'])('rejects a data: %s src even when data images are allowed', (tag) => {
+      expect(validateProp('src', 'data:image/png;base64,iVBORw0KGgo=', { allowDataImages: true }, tag)).toBe(
+        REJECTED_PROP
+      )
+    })
+
+    it('keeps a raster data image on an img src', () => {
+      const data = 'data:image/png;base64,iVBORw0KGgo='
+      expect(validateProp('src', data, { allowDataImages: true }, 'img')).toBe(data)
+    })
+  })
+
   describe('unparseable URLs', () => {
     // The browser cannot load them, but a markdown renderer may normalize them into a URL that loads
     const urls = ['https://myapp.com:::/img/../../evil.com/x.png', 'https://myapp.com:99999/x', 'http://[::1/x']
@@ -634,6 +657,17 @@ describe('validateProp', () => {
     it('keeps route objects in `to`', () => {
       expect(validateProp(':to', { path: '/docs', query: { q: 'x' } })).toEqual({ path: '/docs', query: { q: 'x' } })
     })
+
+    it('applies allowedLinkPrefixes to nested route paths', () => {
+      const options = { allowedLinkPrefixes: ['https://good.example'] }
+      expect(validateProp(':to', { path: 'https://evil.example' }, options)).toEqual({})
+      expect(validateProp(':to', '{"path":"https://evil.example"}', options)).toBe('{}')
+      expect(validateProp(':to', { href: 'https://evil.example' }, options)).toEqual({})
+      expect(validateProp(':to', { path: '/docs', query: { q: 'x' } }, options)).toEqual({
+        path: '/docs',
+        query: { q: 'x' },
+      })
+    })
   })
 
   describe('SVG animation', () => {
@@ -836,10 +870,37 @@ describe('data: URLs', () => {
     expect(isUnsafeUrlValue('data:application/xhtml+xml,<x/>')).toBe(true)
   })
 
-  it('only allows a data image as a `src`', () => {
+  it('only allows a data image on a `src`-like key', () => {
     expect(validateProp('src', 'data: image/png;base64,abc')).not.toBe(REJECTED_PROP)
     expect(validateProp('href', 'data:image/png;base64,abc')).toBe(REJECTED_PROP)
-    expect(isUnsafeUrlValue('data:image/png;base64,abc')).toBe(false)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'src')).toBe(false)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'poster')).toBe(false)
+    // Without a key the floor is strict, and `href`/`to` never load an image.
+    expect(isUnsafeUrlValue('data:image/png;base64,abc')).toBe(true)
+    expect(isUnsafeUrlValue('data:image/png;base64,abc', 'href')).toBe(true)
+  })
+
+  it('allows only raster data images, never SVG or other MIME types', () => {
+    for (const mime of ['png', 'jpeg', 'jpg', 'gif', 'webp', 'avif', 'bmp', 'x-icon', 'vnd.microsoft.icon']) {
+      expect(validateProp('src', `data:image/${mime};base64,abc`), mime).not.toBe(REJECTED_PROP)
+    }
+    for (const mime of ['svg+xml', 'svg', 'xhtml+xml', 'tiff', 'heic']) {
+      expect(validateProp('src', `data:image/${mime};base64,abc`), mime).toBe(REJECTED_PROP)
+    }
+  })
+
+  it('rejects any data: URL on an element that loads a document or media', () => {
+    for (const tag of ['iframe', 'embed', 'frame', 'script', 'audio', 'video', 'track']) {
+      expect(validateProps(tag, { src: 'data:image/svg+xml,<svg/>' }), tag).not.toHaveProperty('src')
+      expect(validateProps(tag, { src: 'data:image/png;base64,abc' }), tag).not.toHaveProperty('src')
+    }
+  })
+
+  it('keeps raster data images on image elements', () => {
+    expect(validateProps('img', { src: 'data:image/png;base64,abc' })).toHaveProperty('src')
+    expect(validateProps('source', { src: 'data:image/png;base64,abc' })).toHaveProperty('src')
+    expect(validateProps('video', { poster: 'data:image/png;base64,abc' })).toHaveProperty('poster')
+    expect(validateProps('img', { src: 'data:image/svg+xml,<svg/>' })).not.toHaveProperty('src')
   })
 })
 

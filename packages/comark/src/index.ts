@@ -61,9 +61,14 @@ function resolveParserOptions<const TPlugins extends readonly ComarkPlugin<any, 
     ...(registerDefaults ? [frontmatterPlugin(), html(), alert(), taskList(), components(), attributes()] : []),
   ]
 
-  // `security` runs after the user's plugins so it sees the nodes their `post` hooks add. A user
-  // `security()` comes first in the list, so `dedupePlugins` keeps it and drops this one.
+  // `security` must run last among post hooks so it sees every node another plugin adds
+  // (e.g. json-render expands a fence in its own `post`). `dedupePlugins` keeps a user-supplied
+  // `security()` at its original list position, so move it (or the default one) to the very end.
   const plugins = dedupePlugins(defaultPlugins, registerDefaults ? [...userPlugins, security()] : userPlugins)
+  const securityIndex = plugins.findIndex((plugin) => plugin.name === 'security')
+  if (securityIndex !== -1 && securityIndex !== plugins.length - 1) {
+    plugins.push(...plugins.splice(securityIndex, 1))
+  }
   const hasPlugin = (name: string) => plugins.some((plugin) => plugin.name === name)
   const pluginAutoClose = Object.assign({}, ...plugins.map((p) => p.autoClose))
 

@@ -40,10 +40,18 @@ export function sourceNode(node: ElementNode): ElementNode {
 
 /**
  * Render a single node. When `atLineStart` is true, leading block markers in
- * text nodes are escaped.
+ * text nodes are escaped. Unless `last` says nothing follows, a tag opener a text
+ * node ends with is escaped too.
  */
-export async function one(node: Node, state: State, parent?: ElementNode, atLineStart = false): Promise<string> {
+export async function one(
+  node: Node,
+  state: State,
+  parent?: ElementNode,
+  atLineStart = false,
+  last = false
+): Promise<string> {
   if (typeof node === 'string') {
+    const beforeSibling = !last
     if (state.context.html) {
       // Do not convert ampersands to entities in raw HTML blocks
       return escapeHtml(node, { '&': undefined, '"': undefined })
@@ -52,9 +60,9 @@ export async function one(node: Node, state: State, parent?: ElementNode, atLine
     // syntax inside it must not be escaped (inline HTML, `$.block === 0`, has
     // its markdown parsed into children and is escaped normally).
     if (parent?.[1].$?.html === 1 && parent[1].$?.block === 1) {
-      return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]))
+      return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]), beforeSibling)
     }
-    return escapeTextNode(node, atLineStart)
+    return escapeTextNode(node, atLineStart, beforeSibling)
   }
 
   if (node[0] === null) {
@@ -80,13 +88,15 @@ export async function one(node: Node, state: State, parent?: ElementNode, atLine
     }
     if (hasOwnAttrs || transforms) {
       const ownAttrs = node[1] as Record<string, unknown>
-      let props = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData) : {}
+      let props = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData, { tag: node[0] }) : {}
       if (transforms) {
         // Hooks get the same props as in the Vue/React/Svelte/Angular renderers
         // (`:` stripped, values JSON-parsed), so one hook works in every renderer.
         // String handlers still render from the raw attributes unless a hook
         // returns new props, which keeps the output of untouched nodes unchanged.
-        const hookProps = hasOwnAttrs ? resolveAttributes(ownAttrs, prevRenderData, { parseJson: true }) : props
+        const hookProps = hasOwnAttrs
+          ? resolveAttributes(ownAttrs, prevRenderData, { parseJson: true, tag: node[0] })
+          : props
         const transformed = applyNodeTransforms(transforms, node, hookProps, prevRenderData, parent)
         if (transformed) {
           // Handlers read the tag and attributes from the node, so render a copy
@@ -141,8 +151,65 @@ export async function flow(
   const children = node.slice(2) as Node[]
   const atLineStart = options?.atLineStart === true
   let result = ''
-  for (const child of children) {
-    result += await one(child, state, parent || node, atLineStart && (result === '' || result.endsWith('\n')))
+  for (let i = 0; i < children.length; i++) {
+    const lineStart = atLineStart && (result === '' || result.endsWith('\n'))
+    result += await one(children[i], state, parent || node, lineStart, i === children.length - 1)
+  }
+  return result
+}
+
+// Output ends at a line start when everything after the last newline is whitespace, so
+// whitespace-only children never hide a following block marker. `before` is the state
+// before `chunk` was appended; only the chunk is scanned, so a run of children stays linear.
+function endsAtLineStart(chunk: string, before: boolean): boolean {
+  for (let i = chunk.length - 1; i >= 0; i--) {
+    const code = chunk.charCodeAt(i)
+    if (code === 10 /* \n */) return true
+    if (code !== 32 && code !== 9 && code !== 13 && code !== 12) return false
+  }
+  return before
+}
+
+/**
+ * Drop up to three leading spaces before a block marker so {@link escapeLeadingBlock}
+ * sees it. The final render trims leading whitespace, which would otherwise expose a
+ * heading or list marker the escape step skipped because of the indentation.
+ */
+function dedentLeadingMarker(text: string): string {
+  let i = 0
+  while (i < 3 && text.charCodeAt(i) === 32 /* space */) i++
+  if (i === 0) return text
+  const rest = text.slice(i)
+  return escapeLeadingBlock(rest) === rest ? text : rest
+}
+
+/**
+ * Render the children of a node whose tag is not a valid element name, without the tag.
+ * Children go through {@link one}, so nested elements keep their transforms and props
+ * scope. Markup cannot form across a child boundary: adjacent strings are merged and
+ * escaped as one, and no child is marked `last`, since the fallback is transparent and
+ * its parent's next sibling follows it (a wrapper ending in `<im` + `g src=x ...>`). Merging also
+ * escapes a block marker split across strings (`'1'`, `'. title'`), and indentation
+ * before a marker at a line start is dropped so the escape survives the final trim.
+ */
+export async function fallbackChildren(children: readonly Node[], state: State, parent?: ElementNode): Promise<string> {
+  let result = ''
+  let lineStart = true
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
+    let out: string
+    if (typeof child === 'string') {
+      let text = child
+      while (i + 1 < children.length && typeof children[i + 1] === 'string') {
+        text += children[++i] as string
+      }
+      const atStart = !state.context.html && lineStart
+      out = await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+    } else {
+      out = await one(child, state, parent)
+    }
+    result += out
+    lineStart = endsAtLineStart(out, lineStart)
   }
   return result
 }
@@ -189,8 +256,10 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
       }
 
       let result = ''
-      for (const child of input as Node[]) {
-        result += await state.one(child, state, undefined, result === '' || result.endsWith('\n'))
+      const nodes = input as Node[]
+      for (let i = 0; i < nodes.length; i++) {
+        const lineStart = result === '' || result.endsWith('\n')
+        result += await state.one(nodes[i], state, undefined, lineStart, i === nodes.length - 1)
       }
       return result
     },
@@ -235,7 +304,7 @@ const TEXT_ONLY_TAGS: Record<string, string> = { script: '<\\/', style: '<\\/', 
  * In `<script>` / `<style>` / `<textarea>`, only an end tag can break out, so
  * only `</` before the element's own name is escaped.
  */
-function escapeRawHtmlText(text: string, tag: string): string {
+function escapeRawHtmlText(text: string, tag: string, beforeSibling: boolean): string {
   if (!text.includes('<')) return text
 
   const lowerTag = tag.toLowerCase()
@@ -256,7 +325,9 @@ function escapeRawHtmlText(text: string, tag: string): string {
   let last = 0
   for (let index = text.indexOf('<'); index !== -1; index = text.indexOf('<', index + 1)) {
     const next = text.charCodeAt(index + 1)
+    // A trailing `<` can open a tag with the next sibling's text.
     const startsTag =
+      (beforeSibling && index + 1 === text.length) ||
       (next >= 65 && next <= 90) /* A-Z */ ||
       (next >= 97 && next <= 122) /* a-z */ ||
       next === 33 /* ! */ ||
@@ -281,8 +352,8 @@ function escapeRawHtmlText(text: string, tag: string): string {
  * line, so their markers are escaped on the first line only when the node
  * begins one (`atLineStart`) and on every line following an embedded newline.
  */
-function escapeTextNode(text: string, atLineStart = false): string {
-  const escaped = escapeInline(text)
+function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boolean): string {
+  const escaped = escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1)
 
   if (!atLineStart && !escaped.includes('\n')) {
     return escaped
@@ -317,11 +388,38 @@ function buildNextIndex(source: string, charCode: number): Int32Array {
 const OPEN_TAG_START = /<\/?[a-z][a-z0-9-]*[\s/]/iy
 
 /**
+ * Index of a `<` that opens a tag the text ends inside (`<`, `</`, `<im`), or -1. Such
+ * an opener can join the next sibling's text into a tag (`<im` + `g src=x ...>`).
+ */
+function trailingTagOpener(text: string): number {
+  let i = text.length - 1
+  while (i >= 0 && isTagNameCode(text.charCodeAt(i))) i--
+  const nameStart = i + 1
+  if (i >= 0 && text.charCodeAt(i) === 47 /* / */) i--
+  if (i < 0 || text.charCodeAt(i) !== 60 /* < */) return -1
+  if (nameStart < text.length) {
+    const first = text.charCodeAt(nameStart)
+    if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) return -1
+  }
+  return i
+}
+
+function isTagNameCode(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) /* A-Z */ ||
+    (code >= 97 && code <= 122) /* a-z */ ||
+    (code >= 48 && code <= 57) /* 0-9 */ ||
+    code === 45 /* - */
+  )
+}
+
+/**
  * Escape inline syntax characters. `_`, `<` and `&` only start a construct in
  * specific positions, so they are left alone otherwise to avoid mangling
- * ordinary prose like `snake_case`, `a < b` or `AT&T`.
+ * ordinary prose like `snake_case`, `a < b` or `AT&T`. `trailingOpener` is the
+ * index of a {@link trailingTagOpener} to escape, or -1.
  */
-function escapeInline(text: string): string {
+function escapeInline(text: string, trailingOpener: number): string {
   // Lazily-built next-`>` index: the tag-likeness check below must not
   // rescan the remainder of the node for every `<` (quadratic on long runs
   // of `<` without a closing `>`).
@@ -335,6 +433,7 @@ function escapeInline(text: string): string {
     // `<` only starts raw HTML / an autolink when followed by a letter, `!`, `?`, or `/`
     // with a `>` somewhere after; comparisons like `a < b` stay unescaped.
     if (char === '<') {
+      if (offset === trailingOpener) return `\\${char}`
       const next = source.charCodeAt(offset + 1)
       const tagStart =
         (next >= 65 && next <= 90) /* A-Z */ ||

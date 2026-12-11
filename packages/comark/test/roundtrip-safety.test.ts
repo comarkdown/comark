@@ -294,3 +294,28 @@ describe('link and image serialization', () => {
     expect(decodeURI(((await parseMarkdown(rendered)).nodes[0] as any)[2][1].href)).toBe(href)
   })
 })
+
+describe('table cell text escaping', () => {
+  const hasImg = (nodes: unknown[]): boolean =>
+    nodes.some((node) => Array.isArray(node) && (node[0] === 'img' || hasImg(node.slice(2))))
+
+  it.each([
+    ['escaped raw html', '| h |\n| - |\n| \\<img src=x onerror=alert(1)> |\n'],
+    ['escaped html after an element', '| h |\n| - |\n| a **b** \\<img src=x onerror=alert(1)> |\n'],
+    ['escaped html in a header', '| \\<img src=x onerror=alert(1)> |\n| - |\n'],
+  ])('keeps %s as text', async (_, md) => {
+    for (const format of ['markdown/comark', 'markdown'] as const) {
+      const t1 = await parseMarkdown(md)
+      const rendered = await renderMarkdown(t1, { format })
+      const t2 = await parseMarkdown(rendered)
+      expect(hasImg(t2.nodes), rendered).toBe(false)
+      expect(t2.nodes).toEqual(t1.nodes)
+    }
+  })
+
+  it('keeps escaped inline syntax and pipes as text', async () => {
+    const { t1, t2, rendered } = await roundTrip('| h |\n| - |\n| \\*a\\* \\| \\`b\\` a\\\\\\|b |\n')
+    expect(rendered).toContain('\\*a\\*')
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+})

@@ -168,6 +168,42 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps :src bindings resolving to a raster data image, drops SVG and href', () => {
+    expect(
+      resolveAttributes(
+        { ':src': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+      )
+    ).toEqual({ src: 'data:image/png;base64,abc' })
+
+    expect(
+      resolveAttributes(
+        { ':src': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/svg+xml,<svg/>' } })
+      )
+    ).toEqual({})
+
+    // `href` is not an image key, so even a raster data image is dropped.
+    expect(
+      resolveAttributes(
+        { ':href': 'frontmatter.cover' },
+        makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+      )
+    ).toEqual({})
+  })
+
+  it('uses the element context for bound data images', () => {
+    const renderData = makeRenderData({ frontmatter: { cover: 'data:image/png;base64,abc' } })
+    // `<img>` loads an image, so the raster data URL is kept.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'img' })).toEqual({
+      src: 'data:image/png;base64,abc',
+    })
+    // `<iframe>` loads a document, so any data URL is dropped.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'iframe' })).toEqual({})
+    // The parser preserves the authored case, so a mixed-case tag must be classified too.
+    expect(resolveAttributes({ ':src': 'frontmatter.cover' }, renderData, { tag: 'iFrame' })).toEqual({})
+  })
+
   it('drops `:^href` / `:.href` bindings resolving to javascript: — Vue still writes `href`', () => {
     const result = resolveAttributes(
       { ':^href': 'frontmatter.home', ':.href': 'frontmatter.home' },
@@ -213,6 +249,158 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
       makeRenderData({ frontmatter: { home: '/about' } })
     )
     expect(result).toEqual({ href: '/about' })
+  })
+
+  it('drops :href bindings resolving to an array (`setAttribute` would coerce it)', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: ['javascript:alert(1)'] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to an object', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: { href: 'javascript:alert(1)' } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to a nested array', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: [['javascript:alert(1)']] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps a bound route object with safe string values', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/docs', query: { q: 'a' } } } })
+    )
+    expect(result).toEqual({ to: { path: '/docs', query: { q: 'a' } } })
+  })
+
+  it('drops a bound route object whose nested path is a javascript: URL', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: 'javascript:alert(1)' } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops a :to binding resolving to an array', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: ['/a', '/b'] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps a route object with a nested array (a query list)', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/x', query: { tags: ['a', 'b'] } } } })
+    )
+    expect(result).toEqual({ to: { path: '/x', query: { tags: ['a', 'b'] } } })
+  })
+
+  it('drops a route object with a javascript: string nested in an array', () => {
+    const result = resolveAttributes(
+      { ':to': 'frontmatter.route' },
+      makeRenderData({ frontmatter: { route: { path: '/x', query: { tags: ['javascript:alert(1)'] } } } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('checks a cyclic route object once without throwing', () => {
+    const cyclic: Record<string, unknown> = { path: '/x' }
+    cyclic.self = cyclic
+    const result = resolveAttributes({ ':to': 'frontmatter.route' }, makeRenderData({ frontmatter: { route: cyclic } }))
+    expect(result.to).toBe(cyclic)
+  })
+
+  it('drops an over-deep route object', () => {
+    let deep: Record<string, unknown> = { path: '/x' }
+    for (let i = 0; i < 20; i++) deep = { child: deep }
+    const result = resolveAttributes({ ':to': 'frontmatter.route' }, makeRenderData({ frontmatter: { route: deep } }))
+    expect(result).toEqual({})
+  })
+
+  it('drops :href bindings resolving to an array in parseJson mode', () => {
+    const result = resolveAttributes(
+      { ':href': 'frontmatter.home' },
+      makeRenderData({ frontmatter: { home: ['javascript:alert(1)'] } }),
+      { parseJson: true }
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :srcset bindings with an unsafe candidate URL', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: 'https://ok.example/a.png 1x, javascript:alert(1) 2x' } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('drops :srcset bindings resolving to an array', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: ['javascript:alert(1)'] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps :srcset bindings whose candidates are safe', () => {
+    const result = resolveAttributes(
+      { ':srcset': 'frontmatter.set' },
+      makeRenderData({ frontmatter: { set: '/a.png 1x, /b.png 2x' } })
+    )
+    expect(result).toEqual({ srcset: '/a.png 1x, /b.png 2x' })
+  })
+
+  it('drops :style bindings that load a javascript: URL', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: 'background:url(javascript:alert(1))' } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps safe :style bindings and style objects', () => {
+    expect(
+      resolveAttributes({ ':style': 'frontmatter.s' }, makeRenderData({ frontmatter: { s: 'color: red' } }))
+    ).toEqual({ style: 'color: red' })
+    expect(
+      resolveAttributes({ ':style': 'frontmatter.s' }, makeRenderData({ frontmatter: { s: { color: 'red' } } }))
+    ).toEqual({ style: { color: 'red' } })
+  })
+
+  it('drops :style bindings whose URL is nested in an array item', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: [{ background: 'url(javascript:alert(1))' }] } })
+    )
+    expect(result).toEqual({})
+  })
+
+  it('keeps :style bindings whose nested style values are safe', () => {
+    const result = resolveAttributes(
+      { ':style': 'frontmatter.s' },
+      makeRenderData({ frontmatter: { s: [{ background: 'url(/a.png)' }] } })
+    )
+    expect(result).toEqual({ style: [{ background: 'url(/a.png)' }] })
+  })
+
+  it('keeps non-URL bindings resolving to arrays and objects', () => {
+    const result = resolveAttributes(
+      { ':items': 'frontmatter.list', ':config': 'frontmatter.cfg' },
+      makeRenderData({ frontmatter: { list: [1, 2], cfg: { a: 1 } } })
+    )
+    expect(result).toEqual({ items: [1, 2], config: { a: 1 } })
   })
 
   it('does not drop literal javascript: hrefs — parse-time validation is the plugin\u2019s job', () => {

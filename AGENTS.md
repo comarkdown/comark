@@ -79,7 +79,7 @@ packages/comark/
 │   │   ├── json-render.ts    # Expands `json-render` code fences into component nodes
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
-│   │   ├── security.ts       # URL, tag, and attribute sanitization (default, runs after user plugins)
+│   │   ├── security.ts       # URL, tag, and attribute sanitization (default, always the last post hook)
 │   │   ├── summary.ts        # Extracts summary before `<!-- more -->` into `meta.summary`
 │   │   ├── task-list.ts      # GFM task lists (default via registerDefaultPlugins)
 │   │   ├── title-description.ts # Extracts h1 and first paragraph into `meta`
@@ -324,6 +324,8 @@ Contract: `packages/comark/SPEC/HTML/README.md`.
 - `html({ markdown: false })` keeps closed-block text literal; a blank line still nests parsed Markdown under the open tag.
 - `<style>`, `<pre>`, `<script>`, `<textarea>`, and block-level `<!-- -->` comments are always verbatim.
 - All-uppercase tag names are lowercased (`<DIV>` -> `div`); any tag name with a lowercase letter preserves its case (`<Hello>`, `<linearGradient>`).
+- Inline processing instructions, CDATA sections and declarations (`<?x ?>`, `<![CDATA[...]]>`, `<!DOCTYPE>`) stay text nodes. Serializers pass comment bodies through `escapeCommentBody()` (`handlers/comment.ts`), so no body can end its comment.
+- Serializer floors: a node whose tag fails `isValidTagName()` (`internal/sanitize.ts`) is never written as a tag; the `html` and `mdc` handlers render its children through `fallbackChildren()`. A text node escapes a trailing tag opener (`a <im`) unless `state.one()`'s `last` argument is true, which child loops pass only for the last child of a delimited parent.
 - `visit` and `visitAsync` stop at `TREE_WALK_MAX_DEPTH` (`50`). Both take an optional 4th argument `{ skip?: number }` that skips the first N top-level nodes (e.g. `state.reusableNodes?.length` while streaming).
 - Deferred edge cases in `test/html-block.test.ts` are skipped tests; do not delete or weaken them.
 

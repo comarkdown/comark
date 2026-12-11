@@ -152,7 +152,7 @@ effects (see `comark/effects`) to the tree before rendering.
       = (node.length >= 2 ? node[1] : {}) ?? {}
     children = node.length > 2 ? (node.slice(2) as NodeType[]) : []
 
-    const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true })
+    const ownProps = resolveAttributes(nodeProps, renderData, { parseJson: true, tag: node[0] as string })
     const transformed = applyNodeTransforms(transformNode, node as ElementNode, ownProps, renderData)
     tag = transformed ? transformed.tag : (node[0] as string)
     const resolved = transformed ? transformed.props : ownProps

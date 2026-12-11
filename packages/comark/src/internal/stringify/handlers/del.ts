@@ -6,8 +6,8 @@ export async function del(node: ElementNode, state: State) {
   const [_, attrs, ...children] = node
 
   let content = ''
-  for (const child of children) {
-    content += await state.one(child, state, node)
+  for (let i = 0; i < children.length; i++) {
+    content += await state.one(children[i], state, node, false, i === children.length - 1)
   }
   content = content.trim()
 

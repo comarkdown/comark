@@ -193,7 +193,12 @@ export type State = {
 
   flow: (node: ElementNode, state: State, parent?: ElementNode, options?: FlowOptions) => Promise<string>
 
-  one: (node: Node, state: State, parent?: ElementNode, atLineStart?: boolean) => Promise<string>
+  /**
+   * Render one node. `last` marks the last child of a parent whose output is closed by
+   * a delimiter: other text nodes escape a trailing tag opener (`a <im`), which could
+   * otherwise join the next sibling's output into a tag.
+   */
+  one: (node: Node, state: State, parent?: ElementNode, atLineStart?: boolean, last?: boolean) => Promise<string>
 
   render: (input: Node[] | ElementNode) => Promise<string>
 

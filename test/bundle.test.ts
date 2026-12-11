@@ -80,9 +80,9 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/plugin-rangi": "30.2k (6 files)",
         "@comark/plugin-shiki": "67.4k (10 files)",
         "@comark/react": "41.0k (65 files)",
-        "@comark/svelte": "43.8k (73 files)",
+        "@comark/svelte": "43.9k (73 files)",
         "@comark/vue": "53.1k (69 files)",
-        "comark": "425k (159 files)",
+        "comark": "453k (159 files)",
       }
     `)
   })

@@ -771,7 +771,11 @@ const processors: Record<string, Processor> = {
       // Bare `<!--` / `-->` fragments use the same stack as elements.
       const comment = tryCommentTag(raw, state)
       if (comment) return { nextIndex: start + 1, node: comment.node }
-      return { nextIndex: start + 1, node: [null, {}, raw] }
+      // Processing instructions, CDATA and declarations (`<?x ?>`, `<![CDATA[...]]>`,
+      // `<!DOCTYPE ...>`) are not comments: emitting them as comment nodes would let
+      // their payload terminate the comment and render live markup. Keep them as text
+      // so every renderer HTML-escapes them.
+      return { nextIndex: start + 1, node: raw }
     }
 
     if (parsed.kind === 'close') {

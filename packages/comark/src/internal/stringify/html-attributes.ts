@@ -1,5 +1,5 @@
 import { escapeHtml, get } from '../../utils/index.ts'
-import { isHtmlSinkKey, isUnsafeRendererProp, isUnsafeUrlValue, isUrlPropKey, isVNodeMarkerKey } from '../sanitize.ts'
+import { isHtmlSinkKey, isUnsafeBoundValue, isUnsafeRendererProp, isVNodeMarkerKey } from '../sanitize.ts'
 import type { NodeRenderData } from '../../types.ts'
 
 export interface ResolveAttributesOptions {
@@ -16,6 +16,13 @@ export interface ResolveAttributesOptions {
    * (like HTML attribute emitters) can apply their own `:prefix` handling.
    */
   parseJson?: boolean
+
+  /**
+   * Element tag the attributes belong to, when known. Used by the render-time URL
+   * floor: a `data:` image binding is only allowed on an element that loads an
+   * image (`<img>`), not on one that loads a document or media (`<iframe>`).
+   */
+  tag?: string
 }
 
 /**
@@ -82,14 +89,13 @@ export function resolveAttributes(
     // into an object.
     if (options.parseJson && isUnsafeRendererProp(outKey, outValue)) continue
 
-    // Hard floor: a binding must never resolve a URL prop to an unsafe scheme
-    // (javascript:, data:text/html, ...). Parse-time validation only sees the
-    // literal path, so the resolved value is checked here even when the
-    // security plugin is not enabled.
-    // The URL props are the ones `validateProp()` checks: `:link="frontmatter.x"` counts too.
-    if (isBinding && isUrlPropKey(outKey) && typeof outValue === 'string' && isUnsafeUrlValue(outValue)) {
-      continue
-    }
+    // Hard floor: a binding must never resolve a URL, `srcset`, or style prop to
+    // a value a renderer could turn into script. Parse-time validation only sees
+    // the literal path and no allowlists are visible here, so a non-string
+    // (an array or object `setAttribute` coerces) is dropped and a string must
+    // clear the protocol floor. The URL props are the ones `validateProp()`
+    // checks: `:link="frontmatter.x"` counts too.
+    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
 
     result[resultKey] = outValue
   }

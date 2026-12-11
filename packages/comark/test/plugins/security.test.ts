@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
+import { createMarkdownParser, defineComarkPlugin, parseMarkdown } from '../../src/index'
 import security from '../../src/plugins/security'
 import { textContent } from '../../src/utils/index.ts'
 import { render, renderMarkdown } from 'comark/render'
@@ -367,6 +367,26 @@ home: javascript:alert(1)
     expect(div![1].innerHTML).toBeUndefined()
     expect(span).toBeDefined()
     expect(span![1][':dangerouslySetInnerHTML']).toBeUndefined()
+  })
+})
+
+describe('security plugin — tag names', () => {
+  it('drops an element whose tag is not a valid element name', async () => {
+    const tree = makeTree([['img src=x onerror=alert(1)', { src: 'x' }, 'child'] as any])
+    await runPlugin(tree, { blockedTags: ['script'] })
+    expect(tree.nodes).toEqual([])
+  })
+
+  it('drops an element with a non-string tag', async () => {
+    const tree = makeTree([[42, {}, 'child'] as any])
+    await runPlugin(tree)
+    expect(tree.nodes).toEqual([])
+  })
+
+  it('keeps a valid component tag', async () => {
+    const tree = makeTree([['MyCard', { title: 'Hi' }, 'child']])
+    await runPlugin(tree)
+    expect(tree.nodes).toEqual([['MyCard', { title: 'Hi' }, 'child']])
   })
 })
 
@@ -915,6 +935,21 @@ describe('security plugin — prop sanitization', () => {
     expect(tree.nodes[0]).toEqual([null, {}, 'comment text'])
   })
 
+  it('drops a comment node whose body is not a string', async () => {
+    // json-render can produce `[null, {}, ...children]`; the serializer must find a string.
+    const commentNode = [null, {}, ['img', { src: 'x', onerror: 'alert(1)' }]] as unknown as Node
+    const tree = makeTree([commentNode])
+    await runPlugin(tree)
+    expect(tree.nodes[0]).toEqual([null, {}, ''])
+  })
+
+  it('drops extra children of a comment node', async () => {
+    const commentNode = [null, {}, 'body', 'extra'] as unknown as Node
+    const tree = makeTree([commentNode])
+    await runPlugin(tree)
+    expect(tree.nodes[0]).toEqual([null, {}, 'body'])
+  })
+
   it('does not modify elements with no props', async () => {
     const tree = makeTree([['p', {}]])
     await runPlugin(tree)
@@ -1023,5 +1058,508 @@ describe('security plugin — allowDataImages', () => {
     const tree = makeTree([['a', { href: 'data:text/html,<script>evil()</script>' }]])
     await runPlugin(tree, { allowDataImages: true })
     expect((tree.nodes[0] as [string, any])[1]).not.toHaveProperty('href')
+  })
+
+  it('keeps a raster data image on img but strips SVG and non-image types', async () => {
+    const tree = await parseWithSecurity(
+      '<img src="data:image/png;base64,abc">\n\n<img src="data:image/svg+xml,<svg/>">\n\n<img src="data:text/html,<script>evil()</script>">'
+    )
+    const imgs = collectElements(tree.nodes).filter((node) => node[0] === 'img')
+    expect(imgs[0][1]).toHaveProperty('src', 'data:image/png;base64,abc')
+    expect(imgs[1][1]).not.toHaveProperty('src')
+    expect(imgs[2][1]).not.toHaveProperty('src')
+  })
+
+  it('strips any data: URL from iframe and embed src, raster included', async () => {
+    const tree = await parseWithSecurity(
+      '<iframe src="data:image/svg+xml;base64,PHN2Zy8+"></iframe>\n\n<embed src="data:image/png;base64,abc">'
+    )
+    for (const [tag, props] of collectElements(tree.nodes).filter(
+      (node) => node[0] === 'iframe' || node[0] === 'embed'
+    )) {
+      expect(props, tag).not.toHaveProperty('src')
+    }
+  })
+
+  it('keeps a :src binding to a raster data image on img, strips it on a frame', async () => {
+    const markdown =
+      '---\ncover: "data:image/png;base64,abc"\n---\n\n<img :src="frontmatter.cover">\n\n<iframe :src="frontmatter.cover"></iframe>'
+    const tree = await parseWithSecurity(markdown)
+    const img = collectElements(tree.nodes).find((node) => node[0] === 'img')!
+    const iframe = collectElements(tree.nodes).find((node) => node[0] === 'iframe')!
+    expect(img[1]).toHaveProperty(':src', 'frontmatter.cover')
+    expect(iframe[1]).not.toHaveProperty(':src')
+  })
+
+  it('strips a :href binding to a data image', async () => {
+    const tree = await parseWithSecurity(
+      '---\nlogo: "data:image/png;base64,abc"\n---\n\n<a :href="frontmatter.logo">x</a>'
+    )
+    const anchor = collectElements(tree.nodes).find((node) => node[0] === 'a')!
+    expect(anchor[1]).not.toHaveProperty(':href')
+  })
+})
+
+describe('security plugin — bound prop values', () => {
+  const props = (tree: MarkdownDocument, index = 0) => (tree.nodes[index] as [string, any])[1]
+
+  it('removes a :href binding to frontmatter outside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('keeps a :href binding to frontmatter inside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://good.example/page' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':href', 'frontmatter.y')
+  })
+
+  it('removes a :href binding whose frontmatter value is an unsafe array (#367)', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.x' }, 'x']])
+    tree.frontmatter = { x: ['javascript:alert(1)'] }
+    await runPlugin(tree)
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('drops a binding that would only be safe after a defaultOrigin rewrite', async () => {
+    const tree = makeTree([['a', { ':href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'], defaultOrigin: 'https://good.example' })
+    expect(props(tree)).not.toHaveProperty(':href')
+  })
+
+  it('removes a v-bind:href binding to a disallowed value', async () => {
+    const tree = makeTree([['a', { 'v-bind:href': 'frontmatter.y' }, 'x']])
+    tree.frontmatter = { y: 'https://evil.example' }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty('v-bind:href')
+  })
+
+  it('removes a :srcset binding with a disallowed candidate', async () => {
+    const tree = makeTree([['img', { ':srcset': 'frontmatter.s' }]])
+    tree.frontmatter = { s: 'https://evil.example/a.png 1x' }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':srcset')
+  })
+
+  it('removes a :style binding that loads a disallowed URL', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: 'background:url(https://evil.example/x.png)' }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':style')
+  })
+
+  it('removes a :style binding to an array whose nested URL is disallowed', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: [{ backgroundImage: 'url(https://evil.example/x.png)' }] }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).not.toHaveProperty(':style')
+  })
+
+  it('keeps a :style binding to an array whose nested URL is allowed', async () => {
+    const tree = makeTree([['div', { ':style': 'frontmatter.s' }, 'x']])
+    tree.frontmatter = { s: [{ backgroundImage: 'url(https://cdn.good.example/x.png)' }] }
+    await runPlugin(tree, { allowedImagePrefixes: ['https://cdn.good.example'] })
+    expect(props(tree)).toHaveProperty(':style', 'frontmatter.s')
+  })
+
+  it('leaves a binding to renderer-only data to the render-time floor', async () => {
+    const tree = makeTree([['a', { ':href': 'data.x' }, 'x']])
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':href', 'data.x')
+  })
+
+  it('removes a raw-HTML :href binding to an unsafe frontmatter array end-to-end', async () => {
+    const tree = await parseWithSecurity(`---\nx: ['javascript:alert(1)']\n---\n\n<a :href="frontmatter.x">raw</a>`)
+    const anchor = collectElements(tree.nodes).find((element) => element[0] === 'a')
+    expect(anchor).toBeDefined()
+    expect(anchor![1][':href']).toBeUndefined()
+  })
+
+  it('removes a :to binding to a route object outside allowedLinkPrefixes', async () => {
+    const tree = makeTree([['a', { ':to': 'frontmatter.route' }, 'x']])
+    tree.frontmatter = { route: { path: 'https://evil.example' } }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).not.toHaveProperty(':to')
+  })
+
+  it('keeps a :to binding to a relative route object', async () => {
+    const tree = makeTree([['a', { ':to': 'frontmatter.route' }, 'x']])
+    tree.frontmatter = { route: { path: '/docs' } }
+    await runPlugin(tree, { allowedLinkPrefixes: ['https://good.example'] })
+    expect(props(tree)).toHaveProperty(':to', 'frontmatter.route')
+  })
+
+  it('does not mutate an earlier document when the parser is reused', async () => {
+    const parse = createMarkdownParser({
+      plugins: [security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const first = await parse(
+      '---\nlink: https://good.example/page\n---\n\n::callout{:href="frontmatter.link"}\nhi\n::'
+    )
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')!
+    expect(firstCallout[1][':href']).toBe('frontmatter.link')
+
+    const second = await parse(
+      '---\nlink: https://evil.example/page\n---\n\n::callout{:href="frontmatter.link"}\nhi\n::'
+    )
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    // The frontmatter sanitizer removes the unsafe value first, so the binding no
+    // longer resolves at render time. It stays on the node (a later stream may bring
+    // the key back), while the earlier document must keep its own binding.
+    expect(second.frontmatter.link).toBeUndefined()
+    expect(secondCallout[1][':href']).toBe('frontmatter.link')
+    expect(firstCallout[1][':href']).toBe('frontmatter.link')
+  })
+
+  it('re-checks a binding when meta appears only on a later streaming parse', async () => {
+    let target: string | undefined
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = target === undefined ? {} : { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')
+    expect(firstCallout![1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    // The re-check replaces the reused top-level node instead of mutating the shared one.
+    expect(second.nodes[0]).not.toBe(first.nodes[0])
+    expect(firstCallout![1][':href']).toBe('meta.target')
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
+    expect(secondCallout![1][':href']).toBeUndefined()
+  })
+
+  it('re-checks a reused binding when meta changes between streaming parses', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')
+    expect(firstCallout![1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    // The callout node is reused (skipped by the walk), so only the re-check can enforce the new value.
+    expect(second.nodes[0]).not.toBe(first.nodes[0])
+    expect(firstCallout![1][':href']).toBe('meta.target')
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')
+    expect(secondCallout![1][':href']).toBeUndefined()
+  })
+
+  it('restores a re-checked binding when the data allows it again', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `::callout{:href="meta.target"}\nhello\n::\n\n${tail}`
+    const calloutHref = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'callout')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(calloutHref(first)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    expect(calloutHref(second)).toBeUndefined()
+
+    target = 'https://good.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(calloutHref(third)).toBe('meta.target')
+  })
+
+  it('restores a binding when an earlier plugin replaces the top-level node every parse', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+        // A fresh top-level node on every parse forces a full walk of reused children.
+        state.tree.nodes = state.tree.nodes.map((node) =>
+          Array.isArray(node) && node[0] !== null ? ([node[0], { ...node[1] }, ...node.slice(2)] as typeof node) : node
+        )
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `::box\n[ok]{:href="meta.target"}\n::\n\n${tail}`
+    const spanHref = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'span')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(spanHref(first)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    expect(spanHref(second)).toBeUndefined()
+    expect(spanHref(first)).toBe('meta.target')
+
+    target = 'https://good.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(spanHref(third)).toBe('meta.target')
+    expect(spanHref(second)).toBeUndefined()
+
+    target = 'https://evil.example/page'
+    const fourth = await parse(md('one two three four'), { streaming: true })
+    expect(spanHref(fourth)).toBeUndefined()
+    expect(spanHref(third)).toBe('meta.target')
+  })
+
+  it('records only the bindings the prop policy keeps, not every structural drop', async () => {
+    let target = 'https://evil.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    // Both spans sit under the reused `box`, so only the re-check can restore `ok`'s binding.
+    const md = (tail: string) =>
+      `::box\n[bad]{as="object" :href="meta.target"}\n\n[ok]{:href="meta.target"}\n::\n\n${tail}`
+    const hrefs = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes)
+        .filter((element) => element[0] === 'span')
+        .map((element) => element[1][':href'])
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(hrefs(first)).toEqual([undefined, undefined])
+
+    target = 'https://good.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    // The `as="object"` span lost every prop, so it records no binding to restore;
+    // the ordinary link was rejected only by its value, so the re-check restores it.
+    expect(hrefs(second)).toEqual([undefined, 'meta.target'])
+  })
+
+  it('checks bound props against sanitized frontmatter, not the raw array', async () => {
+    // Each value passes only one policy: the link prefix or the image prefix.
+    const linkOk = 'https://good.example/link'
+    const imageOk = 'https://img.example/pic.png'
+    const parse = createMarkdownParser({
+      plugins: [
+        security({ allowedLinkPrefixes: ['https://good.example'], allowedImagePrefixes: ['https://img.example'] }),
+      ],
+    })
+    const doc = await parse(`---\nsrc:\n  - ${linkOk}\n  - ${imageOk}\n---\n\n[x]{:href="frontmatter.src.0"}\n`)
+    // `sanitizeData` drops `linkOk` from `src`, so `src.0` now reads `imageOk`, which the
+    // link policy rejects; a check against the raw array would keep the binding.
+    const span = collectElements(doc.nodes).find((element) => element[0] === 'span')!
+    expect(span[1][':href']).toBeUndefined()
+  })
+
+  it('never mutates the previous streaming document when a binding is dropped', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const firstTop = first.nodes[0] as [string, Record<string, unknown>]
+    const firstCallout = collectElements(first.nodes).find((element) => element[0] === 'callout')!
+    expect(firstCallout[1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    // The re-check replaces the top-level node instead of mutating the shared one.
+    expect(second.nodes[0]).not.toBe(firstTop)
+    expect(firstTop[1][':href']).toBe('meta.target')
+    expect(firstCallout[1][':href']).toBe('meta.target')
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    expect(secondCallout[1][':href']).toBeUndefined()
+  })
+
+  it('keeps the top-level node identity when the data does not change', async () => {
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target: 'https://good.example/page' }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+
+    const first = await parse('::callout{:href="meta.target"}\nhello\n::\n\none', { streaming: true })
+    const second = await parse('::callout{:href="meta.target"}\nhello\n::\n\none two', { streaming: true })
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    const secondCallout = collectElements(second.nodes).find((element) => element[0] === 'callout')!
+    expect(secondCallout[1][':href']).toBe('meta.target')
+  })
+
+  it('re-checks a binding after a plugin replaces the top-level wrapper', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    // Ordered before security, this replaces the wrapper on the second parse only, so
+    // the record must follow the replacement owner for the third parse's re-check.
+    let calls = 0
+    const replacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer',
+      post(state) {
+        calls += 1
+        if (calls !== 2) return
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), replacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const href = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'a')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect(href(first)).toBe('meta.target')
+
+    const second = await parse(md('one two'), { streaming: true })
+    expect(href(second)).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(href(third)).toBeUndefined()
+  })
+
+  it('copies a shared element before dropping its binding on a full walk', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    // Copying the wrapper every parse keeps the walk full (the copy is never the reused
+    // node) while the anchor inside stays shared with the previous document.
+    const replacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer',
+      post(state) {
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), replacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const anchor = (doc: MarkdownDocument) => collectElements(doc.nodes).find((element) => element[0] === 'a')!
+
+    const first = await parse(md('one'), { streaming: true })
+    const firstAnchor = anchor(first)
+    expect(firstAnchor[1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    // Dropping the binding must copy the shared anchor, not write through to the
+    // first document, which still renders its own binding.
+    expect(anchor(second)[1][':href']).toBeUndefined()
+    expect(firstAnchor[1][':href']).toBe('meta.target')
+
+    // Nested case: the wrapper copy is fresh but `section` and the anchor stay shared
+    // with the first document, so the drop must copy every shared ancestor on the path.
+    let nestedTarget = 'https://good.example/page'
+    const nestedMetaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source-nested',
+      post(state) {
+        state.tree.meta = { target: nestedTarget }
+      },
+    }))
+    const nestedReplacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer-nested',
+      post(state) {
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const nestedParse = createMarkdownParser({
+      plugins: [nestedMetaSource(), nestedReplacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const nestedMd = (tail: string) => `<div><section><a :href="meta.target">x</a></section></div>\n\n${tail}`
+
+    const nestedFirst = await nestedParse(nestedMd('one'), { streaming: true })
+    expect(anchor(nestedFirst)[1][':href']).toBe('meta.target')
+
+    nestedTarget = 'https://evil.example/page'
+    const nestedSecond = await nestedParse(nestedMd('one two'), { streaming: true })
+    expect(anchor(nestedSecond)[1][':href']).toBeUndefined()
+    // Reached through the first document's own tree, not a saved reference.
+    expect(anchor(nestedFirst)[1][':href']).toBe('meta.target')
+  })
+
+  it('re-checks a binding under a tagFallback replacement node', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [
+        metaSource(),
+        security({
+          blockedTags: ['div'],
+          allowedLinkPrefixes: ['https://good.example'],
+          // Carry the source `$` line metadata: `extractReusableNodes` reuses the
+          // replacement only then, so the re-check, not a full reparse, enforces the value.
+          tagFallback: (element) => ['section', { $: element[1].$ }, ...element.slice(2)] as unknown as ElementNode,
+        }),
+      ],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const href = (doc: MarkdownDocument) =>
+      collectElements(doc.nodes).find((element) => element[0] === 'a')![1][':href']
+
+    const first = await parse(md('one'), { streaming: true })
+    expect((first.nodes[0] as ElementNode)[0]).toBe('section')
+    expect(href(first)).toBe('meta.target')
+
+    // With the data unchanged the replacement is reused, so its identity is stable.
+    const second = await parse(md('one two'), { streaming: true })
+    expect(second.nodes[0]).toBe(first.nodes[0])
+    expect(href(second)).toBe('meta.target')
+
+    // The reused replacement is skipped by the walk, so only the re-check can drop the binding.
+    target = 'https://evil.example/page'
+    const third = await parse(md('one two three'), { streaming: true })
+    expect(third.nodes[0]).not.toBe(second.nodes[0])
+    expect(href(third)).toBeUndefined()
   })
 })

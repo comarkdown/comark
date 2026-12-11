@@ -1,6 +1,8 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { htmlAttributes } from '../html-attributes.ts'
+import { fallbackChildren } from '../state.ts'
+import { isValidTagName } from '../../sanitize.ts'
 import { indent, toNativeAttributes } from '../../../utils/index.ts'
 
 const textBlocks = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'td', 'th'])
@@ -28,7 +30,15 @@ const blockTags = new Set([
 ])
 
 export async function html(node: ElementNode, state: State, parent?: ElementNode) {
-  const [tag, attr, ...children] = node
+  const [rawTag, attr, ...children] = node
+  const tag = rawTag as unknown
+  // Hard floor: a tag that is not a valid element name must never be emitted as
+  // markup, whatever produced the node (renderers trust no tag strings). Only
+  // its children are rendered, so injected markup cannot survive serialization.
+  if (typeof tag !== 'string' || !isValidTagName(tag)) {
+    return fallbackChildren(children, state, parent)
+  }
+
   const { $ = {}, ...rawAttributes } = attr
   // A `rel` or `target` added by `external-links` isn't part of the source
   if (!state.context.html) {
@@ -97,7 +107,7 @@ export async function html(node: ElementNode, state: State, parent?: ElementNode
     // A hard break (`br`) also ends a line, so check the rendered text, not only the previous node type.
     const prev = childrenContent[i - 1]
     const atLineStart = markdownBody && (i === 0 || isBlockChild(children[i - 1]) || prev.endsWith('\n'))
-    childrenContent.push(await state.one(children[i], state, node, atLineStart))
+    childrenContent.push(await state.one(children[i], state, node, atLineStart, i === children.length - 1))
   }
 
   // A blank line inside a raw-HTML element would terminate it on reparse
