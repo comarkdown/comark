@@ -688,10 +688,14 @@ function healRegion(text: string, o: Opts): string {
       while (text.charCodeAt(i + n) === c) n++
       const prev = codePointBefore(text, i)
       const next = i + n < len ? codePointAt(text, i + n) : ''
-      // An escaped character (`\*`) is literal text, so a run right after it can
-      // still close an open frame (`*\**`); for opening it counts as a boundary.
-      const closesLeft = prev !== '' && !isSpaceCode(prev.charCodeAt(0))
-      const attachedLeft = closesLeft && i !== escEnd
+      // An escaped character (`\*`) is literal punctuation, so a run right after
+      // it can still close an open frame when it is right-flanking (`*\**`, but
+      // not `*\**word`); for opening it counts as a boundary.
+      const closesLeft =
+        prev !== '' &&
+        !isSpaceCode(prev.charCodeAt(0)) &&
+        (i !== escEnd || next === '' || isSpaceCode(next.charCodeAt(0)) || isPunct(next))
+      const attachedLeft = prev !== '' && !isSpaceCode(prev.charCodeAt(0)) && i !== escEnd
       // `_` only opens at a boundary: whitespace, an escape or another marker.
       // That keeps `func(_arg` literal while `**_text` and `\___bold` still open.
       const openLeft = !attachedLeft || (c === 95 && (prev === '*' || prev === '_' || prev === '~'))

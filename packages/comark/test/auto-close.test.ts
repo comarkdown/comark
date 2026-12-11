@@ -950,6 +950,12 @@ describe('escaped markers', () => {
     expect(strong.nodes).toEqual([['p', {}, ['strong', {}, '*']]])
   })
 
+  it('should not close emphasis with a run after an escape that opens a word', async () => {
+    expect(autoCloseMarkdown('*\\**word')).toBe('*\\**word**')
+    const tree = await parseMarkdown('*\\**word')
+    expect(tree.nodes).toEqual([['p', {}, ['em', {}, '*', ['em', {}, 'word']]]])
+  })
+
   it('should still open emphasis right after an escaped marker', () => {
     expect(autoCloseMarkdown('\\**bold')).toBe('\\**bold*')
     expect(autoCloseMarkdown('\\___bold')).toBe('\\___bold__')
