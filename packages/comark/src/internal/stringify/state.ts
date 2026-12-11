@@ -353,7 +353,7 @@ function escapeRawHtmlText(text: string, tag: string, beforeSibling: boolean): s
  * begins one (`atLineStart`) and on every line following an embedded newline.
  */
 function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boolean): string {
-  const escaped = escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1)
+  const escaped = encodeEdgeSpaces(escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1))
 
   if (!atLineStart && !escaped.includes('\n')) {
     return escaped
@@ -363,6 +363,53 @@ function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boole
     .split('\n')
     .map((line, index) => (index > 0 || atLineStart ? escapeLeadingBlock(line) : line))
     .join('\n')
+}
+
+/** Unicode characters that `String.prototype.trim()` removes but Markdown keeps as text. */
+function isEdgeSpaceCode(code: number): boolean {
+  return (
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  )
+}
+
+/** Any character `trim()` removes from an edge: ASCII whitespace or an {@link isEdgeSpaceCode} one. */
+function isTrimmedCode(code: number): boolean {
+  return code === 0x20 || (code >= 0x09 && code <= 0x0d) || isEdgeSpaceCode(code)
+}
+
+/**
+ * Write the Unicode spaces at the edges of a text node as character references.
+ * Handlers trim their content (paragraphs, emphasis, list items, the document),
+ * and `trim()` also strips U+00A0 and the other Unicode spaces, so `&nbsp;x`
+ * came back as `x` and a `&nbsp;` spacer paragraph disappeared. The edge is
+ * what `trim()` would remove, so a run that mixes ASCII and Unicode spaces
+ * (` \u00a0x`) is covered too; the ASCII characters stay as they are.
+ */
+function encodeEdgeSpaces(text: string): string {
+  let start = 0
+  while (start < text.length && isTrimmedCode(text.charCodeAt(start))) start++
+  let end = text.length
+  while (end > start && isTrimmedCode(text.charCodeAt(end - 1))) end--
+  if (start === 0 && end === text.length) return text
+  return encodeSpaceRun(text.slice(0, start)) + text.slice(start, end) + encodeSpaceRun(text.slice(end))
+}
+
+function encodeSpaceRun(run: string): string {
+  let out = ''
+  for (let i = 0; i < run.length; i++) {
+    const code = run.charCodeAt(i)
+    if (!isEdgeSpaceCode(code)) out += run[i]
+    else out += code === 0xa0 ? '&nbsp;' : `&#x${code.toString(16).toUpperCase()};`
+  }
+  return out
 }
 
 function isAlphaNumeric(char: string | undefined): boolean {

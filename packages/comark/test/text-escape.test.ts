@@ -238,3 +238,37 @@ describe('tag openers that end a text node before a sibling', () => {
     expect((await renderMarkdown(paragraph('a ', ['strong', {}, 'b'], ' vector<T'))).trim()).toBe('a **b** vector<T')
   })
 })
+
+describe('Unicode spaces at text edges', () => {
+  // `trim()` strips U+00A0 and the other Unicode spaces, so they are written as
+  // character references where a handler would otherwise drop them.
+  const cases: Record<string, string> = {
+    'leading nbsp': '&nbsp;x',
+    'trailing nbsp': 'x&nbsp;',
+    'nbsp spacer paragraph': '&nbsp;',
+    'spacer between paragraphs': 'p1\n\n&nbsp;\n\np2',
+    'list item': '- &nbsp;item',
+    heading: '# &nbsp;H',
+    strong: '**&nbsp;b**',
+    'em space': '&emsp;indent',
+    'zero-width no-break space': '**&#xFEFF;x**',
+    'line separator': '**&#x2028;x**',
+  }
+
+  for (const [name, input] of Object.entries(cases)) {
+    it(name, async () => {
+      const tree = await parseMarkdown(input)
+      const md = await renderMarkdown(tree)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  it('keeps a Unicode space behind an ASCII space at the edge', async () => {
+    const md = await renderMarkdown(paragraph(['strong', {}, ' \u00a0b\u00a0 ']))
+    expect(md.trim()).toBe('**&nbsp;b&nbsp;**')
+  })
+
+  it('uses references only at the edges', async () => {
+    expect((await renderMarkdown(paragraph('\u00a0a\u00a0b\u2003'))).trim()).toBe('&nbsp;a\u00a0b&#x2003;')
+  })
+})
