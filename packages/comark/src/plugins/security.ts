@@ -260,27 +260,27 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     }
   }
 
-  // Sanitizes an element in place, or returns true when its tag is filtered out.
-  // `records` collects the element's bound keys under its top-level node so a later
-  // parse can re-check them; `path` is its index path from that top-level node.
+  // Sanitize an element, collecting bound records. Returns `null` when its tag is
+  // filtered out, otherwise the element (a copy when a data-dependent binding drop
+  // must not mutate an element shared with a previous streaming document).
   const sanitizeElement = (
     element: ElementNode,
     renderData: BoundRenderData,
     records: BoundRecord[],
     path: number[]
-  ): boolean => {
+  ): ElementNode | null => {
     // `as` and `is` change the tag renderers create, so the element is checked as each tag it names:
     // otherwise `[x]{as="AdminPanel"}` bypasses the tag filters. Its own tag is checked too, as
     // renderers fall back to it when no component matches the `as` value.
     const rawTag = element[0] as unknown
     // A tag that is not a string or not a valid element name would let a plugin
     // (e.g. json-render) inject arbitrary markup: drop it whatever the filters.
-    if (typeof rawTag !== 'string' || !isValidTagName(rawTag)) return true
+    if (typeof rawTag !== 'string' || !isValidTagName(rawTag)) return null
     const props = element[1]
     const keys = Object.keys(props)
     const keyCount = keys.length
     // An element with no props names no tag selector, so nothing to validate or filter.
-    if (keyCount === 0 && !hasTagFilters) return false
+    if (keyCount === 0 && !hasTagFilters) return element
 
     let tagNames: string[] | undefined
     let bindings: BoundBinding[] | undefined
@@ -311,7 +311,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       const names = tagNames ?? [element[0].toLowerCase()]
       const isBlocked = names.some((tag) => dropSet.has(tag))
       const isNotAllowed = allowSet.size > 0 && names.some((tag) => !allowSet.has(tag))
-      if (isNotAllowed || isBlocked) return true
+      if (isNotAllowed || isBlocked) return null
     }
 
     // Resolve `:href`-style bindings against parse-time data so the plugin's
@@ -331,12 +331,16 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       const type = tagNames ? (tagNames.find((tag) => unsafeTags.includes(tag)) ?? tagNames[0]) : element[0]
       validated = validateProps(type, props, propsOptions)
     }
+    let result = element
     if (dropped === undefined) {
       element[1] = validated
     } else {
+      // Copy-on-write: dropping a binding is data-dependent, so it must not mutate
+      // an element shared with a previous streaming document. The parent slot gets
+      // a fresh array and props; the record's index path is unchanged.
       const nextProps = { ...validated }
       for (const key of dropped) delete nextProps[key]
-      element[1] = nextProps
+      result = [element[0], nextProps, ...(element.slice(2) as Node[])] as unknown as ElementNode
     }
 
     // A dropped element registers nothing: its subtree is gone. Record only the
@@ -351,7 +355,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       }
       if (kept.length > 0) recordBoundElement(records, path, kept)
     }
-    return false
+    return result
   }
 
   // A comment is `[null, {}, body]`. json-render can push element children after the
@@ -398,7 +402,9 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     depth: number
   ): Node | null => {
     if (depth >= TREE_WALK_MAX_DEPTH) return null
-    if (sanitizeElement(node, renderData, records, path)) return null
+    const sanitized = sanitizeElement(node, renderData, records, path)
+    if (sanitized === null) return null
+    node = sanitized
 
     let i = 2
     while (i < node.length) {
@@ -435,8 +441,9 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     depth: number
   ): Promise<Node | null> => {
     if (depth >= TREE_WALK_MAX_DEPTH) return null
+    const sanitized = sanitizeElement(node, renderData, records, path)
     let current: ElementNode = node
-    if (sanitizeElement(node, renderData, records, path)) {
+    if (sanitized === null) {
       const fallback = await tagFallback!(node)
       if (fallback === false) return null
       if (typeof fallback === 'string') return fallback
@@ -446,6 +453,8 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
       }
       // The replacement's own props are trusted developer output; only its descendants are walked.
       current = fallback as ElementNode
+    } else {
+      current = sanitized
     }
 
     let i = 2
@@ -524,12 +533,14 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
           continue
         }
         const records: BoundRecord[] = []
-        if (sanitizeSubtree(node as ElementNode, renderData, records, [], 0) === null) {
+        const result = sanitizeSubtree(node as ElementNode, renderData, records, [], 0)
+        if (result === null) {
           nodes.splice(i, 1)
           i -= 1
           continue
         }
-        if (records.length > 0) boundByTopNode.set(node, records)
+        if (result !== node) nodes[i] = result
+        if (records.length > 0) boundByTopNode.set(result as Exclude<Node, string>, records)
       }
       finish(state, skip)
     },

@@ -1420,6 +1420,41 @@ describe('security plugin — bound prop values', () => {
     expect(href(third)).toBeUndefined()
   })
 
+  it('copies a shared element before dropping its binding on a full walk', async () => {
+    let target = 'https://good.example/page'
+    const metaSource = defineComarkPlugin(() => ({
+      name: 'test-meta-source',
+      post(state) {
+        state.tree.meta = { target }
+      },
+    }))
+    // Copying the wrapper every parse keeps the walk full (the copy is never the reused
+    // node) while the anchor inside stays shared with the previous document.
+    const replacer = defineComarkPlugin(() => ({
+      name: 'test-wrapper-replacer',
+      post(state) {
+        const top = state.tree.nodes[0]
+        if (Array.isArray(top) && top[0] === 'div') state.tree.nodes[0] = top.slice() as unknown as Node
+      },
+    }))
+    const parse = createMarkdownParser({
+      plugins: [metaSource(), replacer(), security({ allowedLinkPrefixes: ['https://good.example'] })],
+    })
+    const md = (tail: string) => `<div><a :href="meta.target">x</a></div>\n\n${tail}`
+    const anchor = (doc: MarkdownDocument) => collectElements(doc.nodes).find((element) => element[0] === 'a')!
+
+    const first = await parse(md('one'), { streaming: true })
+    const firstAnchor = anchor(first)
+    expect(firstAnchor[1][':href']).toBe('meta.target')
+
+    target = 'https://evil.example/page'
+    const second = await parse(md('one two'), { streaming: true })
+    // Dropping the binding must copy the shared anchor, not write through to the
+    // first document, which still renders its own binding.
+    expect(anchor(second)[1][':href']).toBeUndefined()
+    expect(firstAnchor[1][':href']).toBe('meta.target')
+  })
+
   it('re-checks a binding under a tagFallback replacement node', async () => {
     let target = 'https://good.example/page'
     const metaSource = defineComarkPlugin(() => ({
