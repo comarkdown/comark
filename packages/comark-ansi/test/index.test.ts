@@ -168,6 +168,32 @@ describe('renderAnsiFromDocument', () => {
       expect(out).toContain('Two')
       expect(out).toContain('Three')
     })
+
+    it('numbers ordered list items from 1 by default', async () => {
+      const out = await plain('1. One\n1. Two\n1. Three')
+      expect(out).toMatch(/1\. One\n2\. Two\n3\. Three/)
+    })
+
+    it('honours the start number of an ordered list', async () => {
+      const out = await plain('3. Three\n4. Four\n5. Five')
+      expect(out).toMatch(/3\. Three\n4\. Four\n5\. Five/)
+    })
+
+    it('honours a zero start number', async () => {
+      const out = await plain('0. Zero\n1. One')
+      expect(out).toMatch(/0\. Zero\n1\. One/)
+    })
+
+    it('counts exactly from a start past the safe integer range', async () => {
+      const out = await plain('<ol start="9007199254740993"><li>a</li><li>b</li></ol>')
+      expect(out).toMatch(/9007199254740993\. a\n9007199254740994\. b/)
+    })
+
+    it('falls back to 1 for a start that is not a number or string', async () => {
+      const doc = { frontmatter: {}, meta: {}, nodes: [['ol', { start: Object.create(null) }, ['li', {}, 'a']]] }
+      const out = await renderAnsiFromDocument(doc as any, { colors: false })
+      expect(out).toMatch(/1\. a/)
+    })
   })
 
   describe('tables', () => {

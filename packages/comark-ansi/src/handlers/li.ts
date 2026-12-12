@@ -9,7 +9,8 @@ export const li: NodeHandler = async (node, state) => {
   const children = node.slice(2) as Node[]
   const order = state.context.order
 
-  let prefix = order ? `${order}. ` : '• '
+  // `order` is false inside a `ul`; a bigint (possibly 0n) inside an `ol`
+  let prefix = typeof order === 'bigint' ? `${order}. ` : '• '
 
   const className = String((node[1].className as string[])?.join?.(' ') ?? node[1].class ?? '')
   if (className.includes('task-list-item')) {
@@ -38,8 +39,8 @@ export const li: NodeHandler = async (node, state) => {
   }
   result = result.trim()
 
-  if (typeof order === 'number') {
-    state.applyContext({ order: order + 1 })
+  if (typeof order === 'bigint') {
+    state.applyContext({ order: order + 1n })
   }
 
   return `${prefix}${result}\n`
