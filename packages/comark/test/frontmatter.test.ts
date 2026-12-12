@@ -182,6 +182,30 @@ Content`
     expect(result.content.trim()).toBe('Content')
   })
 
+  it.each(['----', '-----', '---x', '--- x', '---\\'])('does not open frontmatter on a %j line', (opener) => {
+    const input = `${opener}\ntitle: a\n---\n\nBody`
+    const result = parseFrontmatter(input)
+    expect(result.data).toEqual({})
+    expect(result.frontmatterText).toBe('')
+    expect(result.content).toBe(input)
+  })
+
+  it('opens frontmatter on `---` followed by trailing spaces, tabs or CRLF', () => {
+    for (const opener of ['--- ', '---\t', '---  \t ', '---\r']) {
+      const result = parseFrontmatter(`${opener}\ntitle: a\n---\n\nBody`)
+      expect(result.data).toEqual({ title: 'a' })
+      expect(result.content.trim()).toBe('Body')
+    }
+    const crlf = parseFrontmatter('--- \r\ntitle: a\r\n---\r\n\r\nBody')
+    expect(crlf.data).toEqual({ title: 'a' })
+    expect(crlf.content.trim()).toBe('Body')
+  })
+
+  it('keeps the BOM-prefixed opener rule exact', () => {
+    expect(parseFrontmatter('\uFEFF---\ntitle: a\n---\nBody').data).toEqual({ title: 'a' })
+    expect(parseFrontmatter('\uFEFF----\ntitle: a\n---\nBody').data).toEqual({})
+  })
+
   it('should handle frontmatter with numbers', () => {
     const input = `---
 count: 42
@@ -425,6 +449,17 @@ describe('frontmatter default plugin', () => {
     const tree = await parseMarkdown('---\ntitle: Hello\n---\n\n# Hi')
     expect(tree.frontmatter).toEqual({ title: 'Hello' })
     expect(tree.nodes).toEqual([['h1', { id: 'hi' }, 'Hi']])
+  })
+
+  it('keeps the paragraph after a `----` thematic break instead of reading it as frontmatter', async () => {
+    const tree = await parseMarkdown('----\n\nIntro paragraph.\n\n---\n\nBody\n', { autoClose: false })
+    expect(tree.frontmatter).toEqual({})
+    expect(tree.nodes).toEqual([
+      ['hr', {}],
+      ['p', {}, 'Intro paragraph.'],
+      ['hr', {}],
+      ['p', {}, 'Body'],
+    ])
   })
 
   it('treats --- as markdown when registerDefaultPlugins is false', async () => {
