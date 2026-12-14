@@ -319,3 +319,41 @@ describe('table cell text escaping', () => {
     expect(t2.nodes).toEqual(t1.nodes)
   })
 })
+
+describe('thematic break', () => {
+  it('keeps the content of a document that starts with a thematic break', async () => {
+    const { t1, t2, rendered } = await roundTrip('***\n\n## Intro\n\nSome text.\n\n***\n\nMore.\n')
+    expect(rendered.startsWith('***\n')).toBe(true)
+    expect(t2.frontmatter).toEqual({})
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it('keeps writing `---` for a thematic break that is not first', async () => {
+    const rendered = await renderMarkdown((await parseMarkdown('a\n\n***\n\nb\n')) as MarkdownDocument)
+    expect(rendered).toBe('a\n\n---\n\nb')
+  })
+
+  it('keeps writing `---` first when the document has frontmatter', async () => {
+    const { t1, t2, rendered } = await roundTrip('---\ntitle: x\n---\n\n***\n\nb\n')
+    expect(rendered).toBe('---\ntitle: x\n---\n\n---\n\nb')
+    expect(t2.frontmatter).toEqual({ title: 'x' })
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it('keeps `---` in a list item that takes the `*` bullet next to another list', async () => {
+    const { t1, t2, rendered } = await roundTrip('- a\n\n* - - -\n')
+    expect(rendered).toBe('- a\n\n* ---')
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['bullet', '- Foo\n- * * *\n'],
+    ['bullet written as `-` from a `*` source', '* Foo\n* - - -\n'],
+    ['only item', '- ***\n- b\n'],
+    ['nested in a blockquote', '> - ***\n'],
+    ['ordered item', '1. Foo\n2. ***\n'],
+  ])('keeps a thematic break in a list item (%s)', async (_, md) => {
+    const { t1, t2, rendered } = await roundTrip(md)
+    expect(t2.nodes, rendered).toEqual(t1.nodes)
+  })
+})
