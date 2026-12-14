@@ -213,20 +213,6 @@ describe('tag openers that end a text node before a sibling', () => {
     await reparsesClean(doc([node]))
   })
 
-  it('escapes the opener in a json-render spec', async () => {
-    const spec = JSON.stringify({
-      root: 'r',
-      elements: {
-        r: { type: 'p', props: {}, children: ['a', 'br', 'b'] },
-        a: { type: 'Text', props: { content: '<img' } },
-        br: { type: 'br', props: {} },
-        b: { type: 'Text', props: { content: PAYLOAD } },
-      },
-    })
-    const { default: jsonRender } = await import('../src/plugins/json-render')
-    await reparsesClean(await parseMarkdown('```json-render\n' + spec + '\n```', { plugins: [jsonRender()] }))
-  })
-
   it('escapes the opener split by the breaks plugin', async () => {
     const { default: breaks } = await import('../src/plugins/breaks')
     for (const md of [`x \\<img\n${PAYLOAD}`, `**x \\<img\n${PAYLOAD}**`, `- x \\<img\n  ${PAYLOAD}`]) {

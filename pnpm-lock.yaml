@@ -234,6 +234,9 @@ catalogs:
     '@json-render/core':
       specifier: ^0.24.0
       version: 0.24.0
+    '@json-render/vue':
+      specifier: ^0.24.0
+      version: 0.24.0
     '@monaco-editor/loader':
       specifier: ^1.7.0
       version: 1.7.0
@@ -620,6 +623,12 @@ importers:
       '@comark/vue':
         specifier: workspace:*
         version: link:../packages/comark-vue
+      '@json-render/core':
+        specifier: 'catalog:'
+        version: 0.24.0(zod@4.6.7)
+      '@json-render/vue':
+        specifier: 'catalog:'
+        version: 0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)
       '@monaco-editor/loader':
         specifier: 'catalog:'
         version: 1.7.0
@@ -1376,6 +1385,12 @@ importers:
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
+      '@json-render/core':
+        specifier: 'catalog:'
+        version: 0.24.0(zod@4.6.7)
+      '@json-render/vue':
+        specifier: 'catalog:'
+        version: 0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)
       '@nuxt/ui':
         specifier: 'catalog:'
         version: 4.13.2(c78f53a58b6d3e3bd135eeb3451d3dac)
@@ -1394,6 +1409,9 @@ importers:
       vue:
         specifier: 'catalog:'
         version: 3.5.47(typescript@6.0.3)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
@@ -3916,6 +3934,12 @@ packages:
   '@json-render/core@0.24.0':
     resolution: {integrity: sha512-RoKG8fNTXJ2ovwT1tvb3f6xyjDrzqZo9LTelZZoYnssuMA50oxTlWyBgjWJNy4TP+C/iFNNaI/Qcv/JPS7Te1w==}
     peerDependencies:
+      zod: ^4.0.0
+
+  '@json-render/vue@0.24.0':
+    resolution: {integrity: sha512-Vr3qq56TzZEngNq3PUhgwolv4KwjopLF1HY7GSH1ldgtD8liY7qwOTxvX7/2D341ztPZke2pH1LZsHkWQpBEiQ==}
+    peerDependencies:
+      vue: ^3.5.0
       zod: ^4.0.0
 
   '@jsonjoy.com/base64@1.1.2':
@@ -15083,6 +15107,12 @@ snapshots:
 
   '@json-render/core@0.24.0(zod@4.6.7)':
     dependencies:
+      zod: 4.6.7
+
+  '@json-render/vue@0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)':
+    dependencies:
+      '@json-render/core': 0.24.0(zod@4.6.7)
+      vue: 3.5.47(typescript@6.0.3)
       zod: 4.6.7
 
   '@jsonjoy.com/base64@1.1.2(tslib@2.9.1)':

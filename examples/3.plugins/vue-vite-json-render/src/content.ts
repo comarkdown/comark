@@ -1,41 +1,53 @@
 export const content = `# JSON Render for Comark
 
-[JSON Render](https://json-render.dev/) lets you describe **UI components declaratively as JSON or YAML** inside Markdown code blocks. The Comark plugin parses \`json-render\` and \`yaml-render\` fenced blocks and converts them into AST nodes at parse time — no client-side runtime needed.
+[JSON Render](https://json-render.dev/) describes **UI declaratively as JSON or YAML**. The Comark plugin turns each \`json-render\` and \`yaml-render\` code block into one node, and the app's \`JsonRender\` component renders it with json-render's own \`<Renderer>\`, so state, bindings, actions, and visibility all work.
 
 ---
 
 ## Live Demos
 
-### Full Spec
+### State and actions
 
-A full spec defines a tree of named elements with a \`root\` entry point and an \`elements\` map:
+The input writes to \`/name\` with \`$bindState\`, the text reads it with \`$template\`, and the button runs the app's \`greet\` action:
 
 \`\`\`json-render
 {
   "root": "card",
+  "state": { "name": "Ada" },
   "elements": {
     "card": {
       "type": "Card",
-      "props": { "title": "Welcome to JSON Render" },
-      "children": ["description", "badge"]
+      "props": { "title": "Say hello", "description": "Rendered by json-render inside Comark" },
+      "children": ["stack"]
     },
-    "description": {
+    "stack": {
+      "type": "Stack",
+      "props": { "direction": "column" },
+      "children": ["input", "greeting", "button"]
+    },
+    "input": {
+      "type": "Input",
+      "props": { "value": { "$bindState": "/name" }, "placeholder": "Your name" },
+      "children": []
+    },
+    "greeting": {
       "type": "Text",
-      "props": { "content": "This card was described entirely in JSON and rendered by the Comark plugin." }
+      "props": { "content": { "$template": "Hello, \${/name}!" } },
+      "children": []
     },
-    "badge": {
-      "type": "Badge",
-      "children": ["poweredby"]
-    },
-    "poweredby": {
-      "type": "Text",
-      "props": { "content": "Powered by Comark" }
+    "button": {
+      "type": "Button",
+      "props": { "label": "Greet" },
+      "on": { "press": { "action": "greet", "params": { "name": { "$state": "/name" } } } },
+      "children": []
     }
   }
 }
 \`\`\`
 
-The same spec in YAML:
+### YAML
+
+The same kind of spec written in YAML:
 
 \`\`\`yaml-render
 root: card
@@ -43,73 +55,34 @@ elements:
   card:
     type: Card
     props:
-      title: Welcome to YAML Render
-    children:
-      - description
-      - badge
-  description:
+      title: Written in YAML
+      description: null
+    children: [row]
+  row:
+    type: Stack
+    props:
+      direction: row
+    children: [text, badge]
+  text:
     type: Text
     props:
-      content: "This card was described in YAML and rendered by the same Comark plugin."
+      content: The parser turns YAML into the same JSON spec.
+    children: []
   badge:
     type: Badge
-    children:
-      - poweredby
-  poweredby:
-    type: Text
     props:
-      content: Powered by Comark
+      label: yaml-render
+    children: []
 \`\`\`
 
-### Single Element (Shorthand)
+### Single element
 
-When you only need one element, skip \`root\` and \`elements\` — the plugin wraps it automatically:
+When you only need one element, skip \`root\` and \`elements\`:
 
 \`\`\`json-render
 {
-  "type": "Text",
-  "props": { "content": "A standalone text element using the JSON shorthand format." }
-}
-\`\`\`
-
-\`\`\`yaml-render
-type: Text
-props:
-  content: A standalone text element using the YAML shorthand format.
-\`\`\`
-
-### Nested Layout
-
-Build deeper trees by referencing children by key:
-
-\`\`\`json-render
-{
-  "root": "page",
-  "elements": {
-    "page": {
-      "type": "div",
-      "props": {},
-      "children": ["heading", "body"]
-    },
-    "heading": {
-      "type": "h3",
-      "props": {},
-      "children": ["heading-text"]
-    },
-    "heading-text": {
-      "type": "Text",
-      "props": { "content": "A Nested Layout" }
-    },
-    "body": {
-      "type": "p",
-      "props": {},
-      "children": ["body-text"]
-    },
-    "body-text": {
-      "type": "Text",
-      "props": { "content": "This paragraph and heading were composed from a nested JSON Render spec with five elements." }
-    }
-  }
+  "type": "Badge",
+  "props": { "label": "A standalone badge" }
 }
 \`\`\`
 
@@ -117,55 +90,27 @@ Build deeper trees by referencing children by key:
 
 ## Setup
 
-### Installation
-
-The plugin is built into the core \`comark\` package — no extra dependencies required.
+Install json-render for your framework next to Comark:
 
 \`\`\`bash
-pnpm add comark        # or @comark/vue, @comark/react, @comark/svelte, @comark/angular
+pnpm add @comark/vue @json-render/core @json-render/vue zod
 \`\`\`
 
-### Usage
-
-Import the plugin and pass it to \`parseMarkdown()\` or the \`<Markdown>\` component:
-
-\`\`\`ts
-import { parseMarkdown } from 'comark'
-import jsonRender from 'comark/plugins/json-render'
-
-const result = await parseMarkdown(markdown, {
-  plugins: [jsonRender()]
-})
-\`\`\`
-
-With Vue:
+Register the plugin and your \`JsonRender\` component:
 
 \`\`\`vue
 <script setup>
 import { Markdown } from '@comark/vue'
 import jsonRender from '@comark/vue/plugins/json-render'
+import JsonRender from './JsonRender.vue'
 </script>
 
 <template>
   <Suspense>
-    <Markdown :plugins="[jsonRender()]">{{ content }}</Markdown>
+    <Markdown :plugins="[jsonRender()]" :components="{ JsonRender }">{{ content }}</Markdown>
   </Suspense>
 </template>
 \`\`\`
 
----
-
-## Spec Reference
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| \`root\` | \`string\` | Full spec only | Key of the root element in \`elements\` |
-| \`elements\` | \`Record<string, UIElement>\` | Full spec only | Map of named element definitions |
-| \`type\` | \`string\` | Yes | Component or HTML element name (\`Text\` is special — renders as plain text) |
-| \`props\` | \`object\` | Yes | Properties passed to the element |
-| \`children\` | \`string[]\` | No | Keys of child elements in the \`elements\` map |
-
-> **Tip** — \`Text\` is a special element type: its \`props.content\` value is rendered as a plain text node rather than as a component.
-
-> **Tip** — Both \`json-render\` and \`yaml-render\` code blocks use the same plugin and produce identical output. Choose whichever format you prefer.
+\`JsonRender.vue\` receives the parsed spec as its \`spec\` prop and renders it with json-render's \`JSONUIProvider\` and \`Renderer\`, using a registry built from your catalog.
 `

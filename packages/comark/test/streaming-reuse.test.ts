@@ -248,8 +248,8 @@ describe('security plugin with reused streaming nodes', () => {
     // Soft break inside the highlighted card keeps its `<br>`.
     expect(findTag(two.nodes, 'br').length).toBeGreaterThanOrEqual(1)
 
-    // `json-render` block stays expanded to the rendered component, not reverted to `<pre>`.
-    expect(findTag(two.nodes, 'Box').length).toBe(1)
+    // `json-render` block stays a `json-render` node, not reverted to `<pre>`.
+    expect(findTag(two.nodes, 'json-render').length).toBe(1)
     expect(one.nodes.length).toBeGreaterThan(0)
   })
 })

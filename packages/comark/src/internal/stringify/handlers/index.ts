@@ -20,6 +20,7 @@ import { table, thead, tbody, tr, th, td } from './table.ts'
 import { comment } from './comment.ts'
 import { math } from './math.ts'
 import { mermaid } from './mermaid.ts'
+import { jsonRender } from './json-render.ts'
 import type { NodeHandler } from 'comark/render'
 
 export const handlers: Record<string, NodeHandler> = {
@@ -55,4 +56,5 @@ export const handlers: Record<string, NodeHandler> = {
   comment,
   math,
   mermaid,
+  'json-render': jsonRender,
 }

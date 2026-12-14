@@ -54,6 +54,8 @@ const components: Record<string, () => Promise<unknown>> = {
   TwoColumn: () => import('@/components/playground/TwoColumn.vue'),
   BookingCard: () => import('@/components/playground/BookingCard.vue'),
   Ingredients: () => import('@/components/playground/Ingredients.vue'),
+  // Renders the `json-render` nodes the json-render plugin emits.
+  JsonRender: () => import('@/components/playground/JsonRender.vue'),
   ReleaseImage: () => import('@/components/prose/ReleaseImage.vue'),
 }
 

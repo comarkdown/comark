@@ -1,121 +1,97 @@
-import type { Spec, UIElement } from '@json-render/core'
-import type { ElementNode, ElementNodeAttributes, Node } from 'comark'
+import type { Spec } from '@json-render/core'
+import type { ElementNodeAttributes, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { textContent, visit } from 'comark/utils'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
-import { isValidTagName } from '../internal/sanitize.ts'
+import { ownsComponentOptions } from '../internal/sanitize.ts'
 import { parseYaml } from '../utils/yaml.ts'
 
-// Budgets for spec expansion. Specs are author-controlled and elements can
-// reference the same key many times (a DAG), so recursive materialization
-// must be bounded; otherwise a ~1KB fence inflates into billions of AST
-// nodes and exhausts the heap before any renderer or sanitizer runs.
+// json-render's client `Renderer` follows `children` and `slots` with no cycle
+// check or node budget, so a cyclic spec never finishes rendering and a ~1KB spec
+// whose elements reference the same key several times mounts exponentially many
+// components. Specs come from authors or models, so the plugin only hands over
+// specs whose expanded tree stays within these bounds.
 const MAX_EXPANDED_NODES = 10_000
 const MAX_DEPTH = 100
 const hasOwn = Object.prototype.hasOwnProperty
 
-/** Own-property lookup: `elements` is untrusted JSON, so `__proto__` / `constructor` never resolve. */
-function lookupElement(elements: Record<string, UIElement>, name: unknown): UIElement | undefined {
-  return typeof name === 'string' && hasOwn.call(elements, name) ? elements[name] : undefined
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function jsonRenderToAst(jrt: Spec | UIElement): Node | undefined {
-  if (!(jrt as Spec).root) {
-    jrt = {
-      root: 'template',
-      elements: { template: jrt as UIElement },
-    }
+/**
+ * Wraps the single-element shorthand in a full spec and gives every element a `props` object;
+ * `undefined` when the value is neither form or `security()` would break it.
+ */
+function normalizeSpec(value: unknown): Spec | undefined {
+  if (!isPlainObject(value)) return undefined
+  if (!hasOwn.call(value, 'root')) {
+    if (typeof value.type !== 'string') return undefined
+    value = { root: 'root', elements: { root: value } }
   }
-
-  const tree = jrt as Spec
-  const root = lookupElement(tree.elements, tree.root)
-  if (!root) return undefined
-  return jsonRenderElementToAst(root, tree.elements, 0, { nodes: 0 })
+  const { root, elements } = value as Record<string, unknown>
+  if (typeof root !== 'string' || !isPlainObject(elements) || !hasOwn.call(elements, root)) return undefined
+  // `security()` drops any object in a `:` prop that has a Vue component-option key
+  // (`template`, `setup`, ...), and json-render throws on an element without `props`
+  // or a spec without `elements`, so such specs keep their code block.
+  if (ownsComponentOptions(elements)) return undefined
+  for (const element of Object.values(elements)) {
+    if (!isPlainObject(element)) continue
+    if (!isPlainObject(element.props)) element.props = {}
+    if (ownsComponentOptions(element) || ownsComponentOptions(element.props)) return undefined
+  }
+  return value as unknown as Spec
 }
 
-function jsonRenderElementToAst(
-  element: UIElement,
-  elements: Record<string, UIElement>,
+/** Whether the tree under `key` is acyclic and within the depth and expansion budgets. */
+function isBounded(
+  elements: Record<string, unknown>,
+  key: unknown,
   depth: number,
+  ancestors: Set<string>,
   budget: { nodes: number }
-): Node | undefined {
-  if (depth > MAX_DEPTH || ++budget.nodes > MAX_EXPANDED_NODES) {
-    throw new Error('json-render spec exceeds the expansion budget')
-  }
+): boolean {
+  if (depth > MAX_DEPTH || ++budget.nodes > MAX_EXPANDED_NODES) return false
+  // Own-property lookup: `elements` is untrusted JSON, so `__proto__` never resolves.
+  if (typeof key !== 'string' || !hasOwn.call(elements, key)) return true
+  if (ancestors.has(key)) return false
+  const element = elements[key]
+  if (!isPlainObject(element)) return true
 
-  const rawType = (element as { type?: unknown }).type
-  if (rawType === 'Text') {
-    const props = element.props as { content?: unknown } | undefined
-    return String(props && typeof props === 'object' ? props.content : '')
-  }
-  // A `type` that is not a valid element name would reach the renderers as a tag
-  // and inject arbitrary markup, so the element (and its subtree) is dropped.
-  if (typeof rawType !== 'string' || !isValidTagName(rawType)) return undefined
-
-  const rawProps = element.props as unknown
-  const node: ElementNode = [
-    rawType,
-    // A spec may omit `props`, but every element node carries an attributes object.
-    rawProps && typeof rawProps === 'object' && !Array.isArray(rawProps) ? (rawProps as ElementNode[1]) : {},
-  ]
-
-  const children = element.children
-  if (Array.isArray(children)) {
-    for (const childName of children) {
-      const child = lookupElement(elements, childName)
-      if (!child) continue
-      const childNode = jsonRenderElementToAst(child, elements, depth + 1, budget)
-      if (childNode !== undefined) node.push(childNode)
+  ancestors.add(key)
+  const lists: unknown[] = [element.children]
+  if (isPlainObject(element.slots)) lists.push(...Object.values(element.slots))
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue
+    for (const child of list) {
+      if (!isBounded(elements, child, depth + 1, ancestors, budget)) return false
     }
   }
-  return node
+  ancestors.delete(key)
+  return true
 }
 
 interface JsonRenderConfig {}
 
 /**
- * Plugin for rendering [JSON Render](https://json-render.dev/) specs as UI components.
+ * Plugin for rendering [JSON Render](https://json-render.dev/) specs with json-render's own renderer.
  *
- * Transforms `json-render` fenced code blocks into Comark AST nodes at parse time.
- * Supports both full specs (with `root` and `elements`) and single-element shorthand.
- *
- * @example
- * ```ts
- * import { parseMarkdown } from 'comark'
- * import jsonRender from 'comark/plugins/json-render'
- *
- * const result = await parseMarkdown(`
- * \`\`\`json-render
- * {
- *   "root": "card",
- *   "elements": {
- *     "card": {
- *       "type": "Card",
- *       "props": { "title": "Hello" },
- *       "children": ["text"]
- *     },
- *     "text": {
- *       "type": "Text",
- *       "props": { "content": "World" }
- *     }
- *   }
- * }
- * \`\`\`
- * `, {
- *   plugins: [jsonRender()]
- * })
- * ```
+ * Replaces each `json-render` or `yaml-render` fenced code block with one `json-render` node
+ * whose `:spec` prop holds the spec as JSON. Renderers resolve the node to a `JsonRender`
+ * component that the app registers in `components` and that renders json-render's `<Renderer>`.
+ * Malformed, cyclic, or oversized specs keep their code block.
  *
  * @example
  * ```vue
  * <script setup>
  * import { Markdown } from '@comark/vue'
  * import jsonRender from '@comark/vue/plugins/json-render'
+ * import JsonRender from './JsonRender.vue'
  * </script>
  *
  * <template>
  *   <Suspense>
- *     <Markdown :plugins="[jsonRender()]">{{ content }}</Markdown>
+ *     <Markdown :plugins="[jsonRender()]" :components="{ JsonRender }">{{ content }}</Markdown>
  *   </Suspense>
  * </template>
  * ```
@@ -134,21 +110,17 @@ export default defineComarkPlugin((_config: JsonRenderConfig = {}) => {
           ((node[1] as ElementNodeAttributes).language === 'json-render' ||
             (node[1] as ElementNodeAttributes).language === 'yaml-render'),
         (preNode) => {
-          const language = (preNode[1] as ElementNodeAttributes).language
+          const source = textContent(preNode)
+          let spec: Spec | undefined
           try {
-            let spec: Spec | UIElement | undefined = undefined
-            if (language === 'json-render') {
-              spec = JSON.parse(textContent(preNode)) as unknown as Spec | UIElement
-            } else if (language === 'yaml-render') {
-              spec = parseYaml(textContent(preNode)) as unknown as Spec | UIElement
-            }
-
-            if (spec) {
-              return jsonRenderToAst(spec)
-            }
+            spec = normalizeSpec(
+              (preNode[1] as ElementNodeAttributes).language === 'json-render' ? JSON.parse(source) : parseYaml(source)
+            )
           } catch {
-            // Ignore malformed or over-budget specs
+            return
           }
+          if (!spec || !isBounded(spec.elements, spec.root, 0, new Set(), { nodes: 0 })) return
+          return ['json-render', { ':spec': JSON.stringify(spec) }]
         },
         { skip }
       )

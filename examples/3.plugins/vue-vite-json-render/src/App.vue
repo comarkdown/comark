@@ -6,8 +6,10 @@ import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 import { useColorMode } from '@vueuse/core'
+import JsonRender from './JsonRender.vue'
 
 const colorMode = useColorMode()
+const components = { JsonRender }
 
 const plugins = [
   jsonRender(),
@@ -51,6 +53,7 @@ const plugins = [
           <Markdown
             class="prose"
             :plugins="plugins"
+            :components="components"
           >
             {{ content }}
           </Markdown>

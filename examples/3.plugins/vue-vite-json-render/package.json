@@ -10,12 +10,15 @@
   "dependencies": {
     "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
+    "@json-render/core": "catalog:",
+    "@json-render/vue": "catalog:",
     "@nuxt/ui": "catalog:",
     "@shikijs/themes": "catalog:",
     "@vueuse/core": "catalog:",
     "comark": "workspace:*",
     "tailwindcss": "catalog:",
-    "vue": "catalog:"
+    "vue": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "catalog:",
