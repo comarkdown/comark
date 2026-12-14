@@ -20,13 +20,13 @@ allowBuilds:
 
 catalog:
   # AI
-  "@ai-sdk/gateway": ^4.0.163
-  "@ai-sdk/vue": ^4.0.191
-  "@astrojs/react": ^7.1.9
+  "@ai-sdk/gateway": ^4.0.167
+  "@ai-sdk/vue": ^4.0.195
+  "@astrojs/react": ^7.1.10
   "@clack/prompts": ^1.9.0
 
   # Misc
-  "@json-render/core": ^0.23.2
+  "@json-render/core": ^0.24.0
   "@monaco-editor/loader": ^1.7.0
   modern-screenshot: ^4.7.0
   "@nuxt/devtools-kit": 4.3.0
@@ -34,10 +34,10 @@ catalog:
   # (dual schema breaks `defineNuxtModule` setup typing + declaration emit).
   "@nuxt/kit": 4.7.1
   "@nuxt/schema": 4.7.1
-  "@nuxt/ui": ^4.13.1
-  "satori": ^0.64.3
+  "@nuxt/ui": ^4.13.2
+  "satori": ^0.65.0
   "@resvg/resvg-js": ^2.6.2
-  "@nuxtjs/mcp-toolkit": 0.24.5
+  "@nuxtjs/mcp-toolkit": 0.24.6
   "@nuxtlabs/monarch-mdc": ^0.10.0
   "@shikijs/langs": ^4.6.1
 
@@ -46,7 +46,7 @@ catalog:
   "@shikijs/themes": ^4.6.1
   "@shikijs/twoslash": ^4.6.1
   "@sveltejs/adapter-auto": ^10.0.0
-  "@sveltejs/kit": ^3.5.1
+  "@sveltejs/kit": ^3.5.2
   "@sveltejs/package": ^3.0.3
   "@sveltejs/vite-plugin-svelte": ^7.3.3
   "@tailwindcss/postcss": ^4.3.5
@@ -55,7 +55,7 @@ catalog:
   # Types
   "@types/json-schema": ^7.0.15
   "@types/markdown-it": ^14.2.0
-  "@types/node": ^26.6.11
+  "@types/node": ^26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@types/splitpanes": ^2.2.6
@@ -75,16 +75,16 @@ catalog:
   "@vueuse/core": ^15.1.0
   "@xterm/addon-fit": ^0.11.0
   "@xterm/xterm": ^6.0.0
-  ai: ^7.1.1
+  ai: ^7.1.5
 
   # Other Frameworks
-  astro: ^7.4.14
+  astro: ^7.5.1
   autoprefixer: ^10.7.1
   beautiful-mermaid: ^1.1.3
   citty: ^0.2.2
 
   # Workspace packages (publish versions, locally overridden by resolutions)
-  comark: ^0.10.0
+  comark: ^0.10.1
 
   # Core comark dependencies
   character-entities: ^2.0.2
@@ -92,7 +92,7 @@ catalog:
 
   github-slugger: ^2.0.0
   hast-util-to-string: ^3.0.1
-  js-yaml: ^5.5.1
+  js-yaml: ^5.6.0
   katex: ^0.19.1
   linkify-it: ^6.1.0
   markdown-exit: 2.1.3
@@ -106,12 +106,12 @@ catalog:
   nuxt-studio: 1.8.2
 
   # Linting
-  comark-linter: ^0.14.6
+  comark-linter: ^0.15.3
   oxfmt: ^0.82.0
   oxlint: ^1.97.0
   parse5: ^8.1.1
-  playwright: ^1.65.2
-  postcss: ^8.5.34
+  playwright: ^1.66.0
+  postcss: ^8.5.35
 
   # React
   react: ^19.3.1
@@ -131,30 +131,30 @@ catalog:
   splitpanes: ^4.1.2
 
   # Svelte
-  svelte: ^5.60.2
-  svelte-check: ^4.7.9
+  svelte: ^5.61.0
+  svelte-check: ^4.8.0
 
   # Angular
-  "@angular/common": ^22.3.2
-  "@angular/compiler": ^22.3.2
-  "@angular/compiler-cli": ^22.3.2
-  "@angular/core": ^22.3.2
-  "@angular/cli": ^22.3.0
-  "@angular/build": ^22.3.0
-  "@angular/platform-browser": ^22.3.2
-  "@angular/platform-browser-dynamic": ^22.3.2
-  "@angular/platform-server": ^22.3.2
-  "@angular/router": ^22.3.2
-  "@angular-devkit/build-angular": ^22.2.7
-  "@analogjs/vite-plugin-angular": 3.0.1
+  "@angular/common": ^22.3.3
+  "@angular/compiler": ^22.3.3
+  "@angular/compiler-cli": ^22.3.3
+  "@angular/core": ^22.3.3
+  "@angular/cli": ^22.3.1
+  "@angular/build": ^22.3.1
+  "@angular/platform-browser": ^22.3.3
+  "@angular/platform-browser-dynamic": ^22.3.3
+  "@angular/platform-server": ^22.3.3
+  "@angular/router": ^22.3.3
+  "@angular-devkit/build-angular": ^22.3.1
+  "@analogjs/vite-plugin-angular": 3.1.0
   ng-packagr: ^22.3.0
-  zone.js: ^0.16.3
+  zone.js: ^0.16.4
   rxjs: ^7.8.2
   tslib: ^2.9.1
 
   # CSS
   tailwindcss: ^4.3.5
-  tsx: ^4.23.15
+  tsx: ^4.23.16
   twoslash: ^0.3.9
   twoslash-cdn: ^0.3.9
   typescript: ^6.0.3
@@ -174,7 +174,7 @@ catalog:
   # Vue
   vue: 3.5.47
   vue-json-pretty: ^2.6.0
-  vue-router: ^5.6.1
+  vue-router: ^5.7.1
   vue-tsc: ^3.4.1
   zod: "^4.6.7"
 
