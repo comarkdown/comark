@@ -183,6 +183,7 @@ function renderNode(
     const childrenRenderData = hasOwnAttrs ? { ...renderData, props: scopeProps } : renderData
     const slots: Record<string, () => (VNode | string)[]> = {}
     const regularChildren: (VNode | string)[] = []
+    const regularIndexes: number[] = []
     const childKeys = getChildKeys(children)
 
     for (let i = 0; i < children.length; i++) {
@@ -238,12 +239,35 @@ function renderNode(
       )
       if (rendered !== null) {
         regularChildren.push(rendered)
+        regularIndexes.push(i)
       }
     }
 
     if (customComponent) {
       if (regularChildren.length > 0) {
-        slots.default = () => regularChildren
+        // New vnodes on each call, like a compiled slot: a component rendering its slot more than once
+        // (a marquee repeating its content) must not mount the same vnodes twice
+        let unused: (VNode | string)[] | undefined = regularChildren
+        slots.default = () => {
+          if (unused) {
+            const first = unused
+            unused = undefined
+            return first
+          }
+          return regularIndexes
+            .map((i) =>
+              renderNode(
+                children[i]!,
+                components,
+                childKeys[i],
+                componentsManifest,
+                node,
+                childrenRenderData,
+                transformNode
+              )
+            )
+            .filter((rendered): rendered is VNode | string => rendered !== null)
+        }
       }
 
       return h(component, props, slots)
