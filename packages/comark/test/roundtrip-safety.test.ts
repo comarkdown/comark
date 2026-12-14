@@ -273,6 +273,24 @@ describe('link and image serialization', () => {
     expect((await parseMarkdown(rendered)).nodes[0]).toHaveLength(3)
   })
 
+  it('keeps a link title with both quote kinds exactly as it was', async () => {
+    const title = `it's "quoted" \\ <b>`
+    const rendered = await renderMarkdown(doc(['a', { href: '/a', title }, 'link']))
+    const link = ((await parseMarkdown(rendered)).nodes[0] as any)[2]
+    expect(link).toEqual(['a', { href: '/a', title }, 'link'])
+    for (const md of [
+      `[link](/a "it's \\"q\\"")`,
+      `[link](/a 'say "hi"')`,
+      '<https://a.com>',
+      '[link](/a){title=""}',
+      '[link](/a "[1,2]")',
+      '[link](/a "42")',
+    ]) {
+      const { t1, t2 } = await roundTrip(md)
+      expect(t2.nodes).toEqual(t1.nodes)
+    }
+  })
+
   it('writes a missing or empty destination as <>, so a title is not read as the URL', async () => {
     for (const attrs of [{ title: '<iframe src=javascript:alert(1)>' }, { src: '', title: 'javascript:alert(1)' }]) {
       const rendered = await renderMarkdown(doc(['img', { alt: 'x', ...attrs }]))
