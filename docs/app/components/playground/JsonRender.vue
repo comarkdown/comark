@@ -52,7 +52,11 @@ const registry = new Proxy({} as Record<string, Component>, {
                 target,
                 {
                   ...elementProps,
-                  onClick: () => props.emit('press'),
+                  // Specs name the event `press` (json-render's convention) or `click`; emit both.
+                  onClick: () => {
+                    props.emit('press')
+                    props.emit('click')
+                  },
                   'onUpdate:modelValue': props.bindings?.modelValue ? setModel : undefined,
                 },
                 slots
