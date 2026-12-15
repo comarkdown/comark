@@ -50,7 +50,8 @@ function isRenderable(spec: Spec, state: unknown): boolean {
     ancestors.add(key)
     let ok: boolean
     const statePath = element?.repeat?.statePath
-    if (element?.repeat === undefined) {
+    // json-render treats a falsy `repeat` as no repeat and renders the children directly.
+    if (!element?.repeat) {
       ok = visitLists(basePath)
     } else {
       const isPath = typeof statePath === 'string' || typeof (statePath as { $item?: unknown })?.$item === 'string'
