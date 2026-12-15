@@ -83,6 +83,7 @@ export default defineNuxtConfig({
     // The math plugin is an official plugin in its own package
     '/plugins/built-in/math': { redirect: '/plugins/official/katex' },
     '/plugins/built-in/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },
+    '/plugins/built-in/json-render': { redirect: '/plugins/official/json-render' },
     // The official plugin pages are named after their packages
     '/plugins/official/math': { redirect: '/plugins/official/katex' },
     '/plugins/official/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },

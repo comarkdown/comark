@@ -16,11 +16,22 @@ links:
     to: /examples/plugins/vue-vite-json-render
     color: neutral
     variant: soft
+  - label: json-render
+    icon: i-lucide-external-link
+    to: https://json-render.dev
+    color: neutral
+    variant: soft
 ---
 
-The `comark/plugins/json-render` plugin turns each `json-render` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
+The `@comark/plugin-json-render` plugin turns each `json-render` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
 
-The plugin has no dependency on json-render. Install json-render for your framework, define a [catalog](https://json-render.dev/docs/catalog) and a registry, and register `JsonRender` in the `components` prop.
+The plugin has no dependency on json-render, so install json-render for your framework next to it:
+
+```bash [terminal]
+npm install @comark/plugin-json-render @json-render/core @json-render/vue zod
+```
+
+Use `@json-render/react` or `@json-render/svelte` for those frameworks. Then define a [catalog](https://json-render.dev/docs/catalog) and a registry, and register `JsonRender` in the `components` prop.
 
 ## Usage
 
@@ -35,7 +46,7 @@ import type { Spec } from '@json-render/core'
 import { JSONUIProvider, Renderer, defineRegistry } from '@json-render/vue'
 import { catalog } from './catalog'
 
-defineProps<{ spec?: Spec }>()
+defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
 
 const { registry } = defineRegistry(catalog, {
   components: {
@@ -48,7 +59,7 @@ const handlers = { submit: (params: Record<string, unknown>) => console.log('sub
 </script>
 
 <template>
-  <JSONUIProvider :registry="registry" :handlers="handlers">
+  <JSONUIProvider :registry="registry" :handlers="handlers" :initial-state="spec?.state">
     <Renderer :spec="spec ?? null" :registry="registry" />
   </JSONUIProvider>
 </template>
@@ -74,9 +85,9 @@ const { registry } = defineRegistry(catalog, {
 
 const handlers = { submit: async (params: Record<string, unknown>) => console.log('submit', params) }
 
-export function JsonRender({ spec }: { spec?: Spec }) {
+export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, unknown> } }) {
   return (
-    <JSONUIProvider handlers={handlers}>
+    <JSONUIProvider handlers={handlers} initialState={spec?.state}>
       <Renderer spec={spec ?? null} registry={registry} />
     </JSONUIProvider>
   )
@@ -91,15 +102,14 @@ export function JsonRender({ spec }: { spec?: Spec }) {
   import Card from './Card.svelte'
   import Button from './Button.svelte'
 
-  let { spec }: { spec?: Spec } = $props()
+  let { spec }: { spec?: Spec & { state?: Record<string, unknown> } } = $props()
 
-  const { registry, handlers } = defineRegistry(catalog, {
-    components: { Card, Button },
-    actions: { submit: async (params) => console.log('submit', params) },
-  })
+  const { registry } = defineRegistry(catalog, { components: { Card, Button } })
+
+  const handlers = { submit: async (params: Record<string, unknown>) => console.log('submit', params) }
 </script>
 
-<JsonUIProvider {handlers}>
+<JsonUIProvider {handlers} initialState={spec?.state}>
   <Renderer spec={spec ?? null} {registry} />
 </JsonUIProvider>
 ```
@@ -113,7 +123,7 @@ Then register the plugin and the component:
 ```vue [Vue]
 <script setup lang="ts">
 import { Markdown } from '@comark/vue'
-import jsonRender from '@comark/vue/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import JsonRender from './JsonRender.vue'
 </script>
 
@@ -126,7 +136,7 @@ import JsonRender from './JsonRender.vue'
 
 ```tsx [React]
 import { Markdown } from '@comark/react'
-import jsonRender from '@comark/react/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import { JsonRender } from './JsonRender'
 
 <Markdown plugins={[jsonRender()]} components={{ JsonRender }}>{content}</Markdown>
@@ -135,7 +145,7 @@ import { JsonRender } from './JsonRender'
 ```svelte [Svelte]
 <script lang="ts">
   import { Markdown } from '@comark/svelte'
-  import jsonRender from '@comark/svelte/plugins/json-render'
+  import jsonRender from '@comark/plugin-json-render'
   import JsonRender from './JsonRender.svelte'
 </script>
 
@@ -189,12 +199,12 @@ When one element is enough, omit `root` and `elements`. The plugin wraps the ele
 
 Where you put json-render's provider decides how far state reaches:
 
-- **Per block**: with the provider inside `JsonRender`, as in the examples above, each block keeps its own state. Pass `spec.state` as the provider's `initialState` to honor a spec's [`state`](https://json-render.dev/docs/data-binding) field.
+- **Per block**: with the provider inside `JsonRender`, as in the examples above, each block keeps its own state, starting from the spec's [`state`](https://json-render.dev/docs/data-binding) field through `initialState`.
 - **Shared**: render only `<Renderer>` in `JsonRender` and wrap `<Markdown>` in the provider instead. Every block in the document then reads and writes the same state, so a form in one block can drive a summary in another.
 
 ### Streaming
 
-While a block is still streaming, its body is not valid JSON yet, so it renders as a code block until the closing fence arrives.
+While a block is still streaming, it renders as a code block until its body is valid JSON. A body usually becomes valid with its last `}`, so most blocks switch when they finish.
 
 ---
 

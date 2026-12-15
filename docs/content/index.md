@@ -199,7 +199,7 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
 #code-1
   ```tsx [Dashboard.tsx]
   import { Markdown } from '@comark/react'
-  import jsonRender from '@comark/react/plugins/json-render'
+  import jsonRender from '@comark/plugin-json-render'
   import { JsonRender } from './JsonRender'
 
   export function Dashboard({ content }: { content: string }) {
