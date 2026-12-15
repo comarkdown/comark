@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, defineComponent, getCurrentInstance, h, type Component, type PropType } from 'vue'
 import type { Spec } from '@json-render/core'
-import { JSONUIProvider, Renderer } from '@json-render/vue'
+import { JSONUIProvider, Renderer, useBoundProp } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
 
@@ -29,16 +29,31 @@ const registry = new Proxy({} as Record<string, Component>, {
       cache.set(
         type,
         defineComponent({
-          // json-render also passes `emit`, `on`, `bindings`, and `loading`, which these components do not use.
+          // json-render also passes `on` and `loading`, which these components do not use.
           inheritAttrs: false,
-          props: { element: { type: Object as PropType<{ props?: Record<string, any> }>, required: true } },
-          setup:
-            (props, { slots }) =>
-            () => {
+          props: {
+            element: { type: Object as PropType<{ props?: Record<string, any> }>, required: true },
+            emit: { type: Function as PropType<(event: string) => void>, required: true },
+            bindings: { type: Object as PropType<Record<string, string>>, default: undefined },
+          },
+          setup: (props, { slots }) => {
+            // A `$bindState` on `modelValue` writes the component's updates back to json-render's state.
+            const [, setModel] = useBoundProp<unknown>(undefined, props.bindings?.modelValue)
+            return () => {
               const elementProps = props.element.props ?? {}
               if (type === 'Text') return String(elementProps.content ?? elementProps.text ?? '')
-              return target ? h(target, elementProps, slots) : null
-            },
+              if (!target) return null
+              return h(
+                target,
+                {
+                  ...elementProps,
+                  onClick: () => props.emit('press'),
+                  'onUpdate:modelValue': props.bindings?.modelValue ? setModel : undefined,
+                },
+                slots
+              )
+            }
+          },
         })
       )
     }
