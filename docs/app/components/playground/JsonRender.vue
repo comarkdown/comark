@@ -8,7 +8,8 @@ import {
   type Component,
   type PropType,
 } from 'vue'
-import type { Spec } from '@json-render/core'
+import type { RepeatStatePath, Spec } from '@json-render/core'
+import { getByPath, resolveRepeatItemStatePath, resolveRepeatStatePath } from '@json-render/core'
 import { JSONUIProvider, Renderer, useStateStore } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
@@ -18,49 +19,54 @@ defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
 
 // Shared playground links carry their Markdown, so a spec can come from anyone. json-render's
 // Renderer follows `children` and `slots` without a cycle check or a size limit, and renders a
-// `repeat` element's children once per state item, so a cyclic spec never finishes rendering and
-// a small spec can mount a huge tree.
+// `repeat` element's children once per item of the array at its state path, so a cyclic spec
+// never finishes rendering and a small spec can mount a huge tree.
 const MAX_ELEMENTS = 2000
 
-/** The longest array in `state`: the most items a `repeat` over it can render. */
-function longestArray(state: unknown): number {
-  let longest = 0
-  const pending: unknown[] = [state]
-  while (pending.length > 0) {
-    const value = pending.pop()
-    if (typeof value !== 'object' || value === null) continue
-    if (Array.isArray(value)) longest = Math.max(longest, value.length)
-    for (const item of Object.values(value)) pending.push(item)
-  }
-  return longest
-}
+type GuardElement = { children?: unknown; slots?: unknown; repeat?: { statePath?: unknown } }
 
 /**
- * Whether the tree from `spec.root` is acyclic and expands to at most `MAX_ELEMENTS` elements,
- * counting a repeated subtree once per item of the longest array in `state`.
+ * Whether the tree from `spec.root` is acyclic and mounts at most `MAX_ELEMENTS` elements. It walks
+ * the tree the way json-render's Renderer does: a `repeat` renders its children once per item of the
+ * array at its own state path in `state`, resolving `{ $item }` paths against the enclosing item.
  */
 function isRenderable(spec: Spec, state: unknown): boolean {
   const elements = (spec as { elements?: unknown }).elements
   if (typeof elements !== 'object' || elements === null || Array.isArray(elements)) return false
-  const map = elements as Record<string, { children?: unknown; slots?: unknown; repeat?: unknown }>
-  const repeatItems = Math.max(1, longestArray(state))
+  const map = elements as Record<string, GuardElement>
   let count = 0
-  const visit = (key: unknown, weight: number, ancestors: Set<string>): boolean => {
-    count += weight
-    if (count > MAX_ELEMENTS) return false
+  const visit = (key: unknown, basePath: string | undefined, ancestors: Set<string>): boolean => {
+    if (++count > MAX_ELEMENTS) return false
     if (typeof key !== 'string' || !Object.hasOwn(map, key)) return true
     if (ancestors.has(key)) return false
     const element = map[key]
-    const childWeight = element?.repeat === undefined ? weight : weight * repeatItems
     const lists = [element?.children, ...Object.values((element?.slots as Record<string, unknown>) ?? {})]
+    const visitLists = (path: string | undefined): boolean => {
+      for (const list of lists) {
+        if (Array.isArray(list) && !list.every((child) => visit(child, path, ancestors))) return false
+      }
+      return true
+    }
     ancestors.add(key)
-    for (const list of lists) {
-      if (Array.isArray(list) && !list.every((child) => visit(child, childWeight, ancestors))) return false
+    let ok: boolean
+    const statePath = element?.repeat?.statePath
+    if (element?.repeat === undefined) {
+      ok = visitLists(basePath)
+    } else {
+      const isPath = typeof statePath === 'string' || typeof (statePath as { $item?: unknown })?.$item === 'string'
+      const path = isPath ? resolveRepeatStatePath(statePath as RepeatStatePath, basePath) : undefined
+      const items = path === undefined ? undefined : getByPath(state as Record<string, unknown>, path)
+      ok = true
+      if (Array.isArray(items)) {
+        for (let index = 0; ok && index < items.length; index++) {
+          ok = visitLists(resolveRepeatItemStatePath(path!, index))
+        }
+      }
     }
     ancestors.delete(key)
-    return true
+    return ok
   }
-  return visit(spec.root, 1, new Set())
+  return visit(spec.root, undefined, new Set())
 }
 
 /** Renders the spec, or a warning when it cannot render; re-checks whenever json-render state changes. */
@@ -86,12 +92,19 @@ const GuardedRenderer = defineComponent({
 
 const appComponents = getCurrentInstance()?.appContext.components ?? {}
 
+/** Whether `name` cannot resolve to an inherited `Object.prototype` member in the manifest's lookup. */
+function isManifestName(name: string): boolean {
+  return !(name in Object.prototype) && !(pascalCase(name) in Object.prototype)
+}
+
 /** The component a spec `type` names: a global (prose) component or one from the playground manifest. */
 function resolveTarget(type: string): Component | undefined {
   const name = pascalCase(type)
   const global = appComponents[`Prose${name}`] || appComponents[name]
   if (global) return global
-  // The manifest can return a non-Promise for names such as `constructor`; only a loader is usable.
+  // `resolveManifestComponent` reads its map without an own-property check, so inherited names such
+  // as `constructor` or `__proto__` must not reach it; only a returned Promise is a loader.
+  if (!isManifestName(type)) return undefined
   const loader = resolveManifestComponent(type) as unknown
   return loader instanceof Promise ? defineAsyncComponent(() => loader as Promise<Component>) : undefined
 }
