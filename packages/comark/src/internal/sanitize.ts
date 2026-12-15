@@ -851,7 +851,7 @@ function isComponentSelectorViolation(attribute: string, value: unknown): boolea
  * Whether `value` is an object with a component-option key of its own. Only one level: the
  * sanitizers already walk every nested object, so checking subtrees here would make them quadratic.
  */
-export function ownsComponentOptions(value: unknown): boolean {
+function ownsComponentOptions(value: unknown): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   for (const key of Object.keys(value)) {
     if (componentOptionKeys.has(key.toLowerCase())) return true

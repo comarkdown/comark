@@ -4,7 +4,6 @@ import shiki from '../../comark-plugin-shiki/src/index.ts'
 import breaks from '../src/plugins/breaks'
 import externalLinks from '../src/plugins/external-links'
 import headingLinks from '../src/plugins/heading-links'
-import jsonRender from '../src/plugins/json-render'
 import security from '../src/plugins/security'
 import { extractReusableNodes } from '../src/internal/parse/utils'
 import type { ElementNode, MarkdownDocument, Node } from '../src/types'
@@ -181,7 +180,7 @@ describe('security plugin with reused streaming nodes', () => {
     expect(findAnchors(two.nodes)).toEqual([])
   })
 
-  it('preserves headingLinks, externalLinks, breaks, and jsonRender output when shiki runs before them while streaming', async () => {
+  it('preserves headingLinks, externalLinks, and breaks output when shiki runs before them while streaming', async () => {
     const findTag = (nodes: Node[], tag: string): ElementNode[] => {
       const found: ElementNode[] = []
       const walk = (list: Node[]) => {
@@ -195,13 +194,8 @@ describe('security plugin with reused streaming nodes', () => {
       return found
     }
 
-    const spec = JSON.stringify({
-      root: 'box',
-      elements: { box: { type: 'Box', props: { title: 'ok' }, children: [] } },
-    })
-
     const parse = createMarkdownParser({
-      plugins: [shiki(), headingLinks(), externalLinks({ target: '_blank' }), breaks(), jsonRender()],
+      plugins: [shiki(), headingLinks(), externalLinks({ target: '_blank' }), breaks()],
     })
 
     const first = [
@@ -221,10 +215,6 @@ describe('security plugin with reused streaming nodes', () => {
       'const y = 2',
       '```',
       '::',
-      '',
-      '```json-render',
-      spec,
-      '```',
       '',
       'Middle',
       '',
@@ -248,8 +238,6 @@ describe('security plugin with reused streaming nodes', () => {
     // Soft break inside the highlighted card keeps its `<br>`.
     expect(findTag(two.nodes, 'br').length).toBeGreaterThanOrEqual(1)
 
-    // `json-render` block stays a `json-render` node, not reverted to `<pre>`.
-    expect(findTag(two.nodes, 'json-render').length).toBe(1)
     expect(one.nodes.length).toBeGreaterThan(0)
   })
 })

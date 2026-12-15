@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "@comark/plugin-beautiful-mermaid": "workspace:*",
+    "@comark/plugin-json-render": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

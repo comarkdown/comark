@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { parseMarkdown } from 'comark'
-import jsonRender from 'comark/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
 
 describe('@comark/vue plugin-json-render', () => {

@@ -63,7 +63,7 @@ When you only need one element, skip \`root\` and \`elements\`:
 Install json-render for your framework next to Comark:
 
 \`\`\`bash
-pnpm add @comark/vue @json-render/core @json-render/vue zod
+pnpm add @comark/vue @comark/plugin-json-render @json-render/core @json-render/vue zod
 \`\`\`
 
 Register the plugin and your \`JsonRender\` component:
@@ -71,7 +71,7 @@ Register the plugin and your \`JsonRender\` component:
 \`\`\`vue
 <script setup>
 import { Markdown } from '@comark/vue'
-import jsonRender from '@comark/vue/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import JsonRender from './JsonRender.vue'
 </script>
 

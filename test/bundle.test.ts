@@ -75,6 +75,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/html": "13.5k (51 files)",
         "@comark/nuxt": "9.5k (51 files)",
         "@comark/plugin-beautiful-mermaid": "41.4k (20 files)",
+        "@comark/plugin-json-render": "10.1k (4 files)",
         "@comark/plugin-katex": "41.9k (23 files)",
         "@comark/plugin-pierre-highlights": "15.9k (4 files)",
         "@comark/plugin-rangi": "30.2k (6 files)",
@@ -82,7 +83,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/react": "41.0k (65 files)",
         "@comark/svelte": "43.9k (73 files)",
         "@comark/vue": "53.1k (69 files)",
-        "comark": "455k (161 files)",
+        "comark": "451k (159 files)",
       }
     `)
   })

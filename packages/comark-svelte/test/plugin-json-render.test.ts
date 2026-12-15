@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import { parseMarkdown } from 'comark'
-import jsonRender from 'comark/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import MarkdownDocument from '../src/components/MarkdownDocument.svelte'
 import JsonRender from './test-components/JsonRender.svelte'
 

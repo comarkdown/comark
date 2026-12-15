@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown } from '../../src/index'
-import { renderMarkdown } from '../../src/render/index.ts'
-import jsonRender from '../../src/plugins/json-render'
+import { parseMarkdown } from 'comark'
+import { renderMarkdown } from 'comark/render'
+import jsonRender from '../src/index.ts'
 
 const fence = (spec: unknown, language = 'json-render') =>
   `\`\`\`${language}\n${typeof spec === 'string' ? spec : JSON.stringify(spec)}\n\`\`\``
@@ -87,6 +87,14 @@ describe('json-render plugin', () => {
     // security() drops objects with Vue component-option keys, which would remove `elements` or `props`.
     expectInert((await parse(fence({ root: 'setup', elements: { setup: { type: 'A', props: {} } } }))).nodes[0])
     expectInert((await parse(fence({ type: 'A', props: { template: 'x' } }))).nodes[0])
+    expectInert((await parse(fence({ type: 'A', props: { item: { nested: { setup: 'x' } } } }))).nodes[0])
+    expectInert((await parse(fence({ root: 'a', elements: { a: { type: 'A' } }, state: { render: 1 } }))).nodes[0])
+  })
+
+  it('leaves specs with non-object elements as code blocks', async () => {
+    // json-render reads `element.props` on each element it renders and throws on a string.
+    expectInert((await parse(fence({ root: 'a', elements: { a: { type: 'A', children: ['b'] }, b: 'x' } }))).nodes[0])
+    expectInert((await parse(fence({ root: 'a', elements: { a: { type: 'A' }, b: null } }))).nodes[0])
   })
 
   it('leaves malformed and non-spec fences as code blocks', async () => {

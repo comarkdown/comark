@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { parseMarkdown } from 'comark'
-import jsonRender from 'comark/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import { MarkdownDocument } from '../src/components/MarkdownDocument'
 
 describe('@comark/react plugin-json-render', () => {

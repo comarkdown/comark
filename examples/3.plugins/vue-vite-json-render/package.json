@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@comark/plugin-json-render": "workspace:*",
     "@comark/plugin-shiki": "workspace:*",
     "@comark/vue": "workspace:*",
     "@json-render/core": "catalog:",

@@ -1,6 +1,6 @@
 # JSON Render in Vue and Vite
 
-This example renders `json-render` fenced code blocks with json-render's own Vue renderer (`@json-render/vue`), using `@comark/vue/plugins/json-render` and Nuxt UI components.
+This example renders `json-render` fenced code blocks with json-render's own Vue renderer (`@json-render/vue`), using `@comark/plugin-json-render` and Nuxt UI components.
 
 ## Features
 
@@ -10,9 +10,9 @@ This example renders `json-render` fenced code blocks with json-render's own Vue
 
 ## Usage
 
-1. Install json-render for Vue:
+1. Install the plugin and json-render for Vue:
    ```bash
-   pnpm add @json-render/core @json-render/vue zod
+   pnpm add @comark/plugin-json-render @json-render/core @json-render/vue zod
    ```
 
 2. Write a `JsonRender.vue` that renders the `spec` prop with json-render's `JSONUIProvider` and `Renderer` (see `src/JsonRender.vue`).
