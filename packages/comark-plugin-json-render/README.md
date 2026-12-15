@@ -14,7 +14,7 @@
 
 - No dependency on json-render: bring `@json-render/vue`, `@json-render/react`, or `@json-render/svelte`
 - One `json-render` node per block, with the spec as a parsed `spec` prop
-- Keeps the code block for malformed, cyclic, or oversized specs, which would hang json-render's renderer
+- Leaves validation to json-render: the plugin only parses the JSON
 
 ## Installation
 

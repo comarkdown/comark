@@ -233,18 +233,10 @@ Each node looks like this:
 
 The `:` prefix makes renderers parse the JSON string, so the component registered as `JsonRender` receives `spec` as an object. `renderMarkdown()` writes the node back as a `json-render` fence with formatted JSON.
 
-Elements without `props` get an empty `props` object, which json-render's renderer requires. A block keeps its code block when its body is not valid JSON, is not a spec, or fails these limits:
+A block keeps its code block when its body is not valid JSON, or is neither a spec with a `root` nor a single element with a `type`. The plugin does not validate the spec further: json-render owns its structure, and only types in your json-render registry mount, while unknown types go to `<Renderer>`'s `fallback`.
 
-- No element may be its own ancestor through `children` or `slots`.
-- The tree may be at most 100 elements deep.
-- The expanded tree may hold at most 10,000 elements, counting an element once per place it appears, and a `repeat` element's children once per item of the longest array in the spec's own `state`. The parser cannot count state that the app provides or that changes after parsing, so a `repeat` over such state can still render more.
+### Validation and safety
 
-json-render's renderer follows `children` and `slots` without these checks, so a cyclic spec would never finish rendering, and a spec under 1KB could mount millions of components.
+As of json-render 0.24, its client `<Renderer>` follows `children` and `slots` without a cycle check or a size limit, and `validateSpec()` from `@json-render/core` does not report either. A cyclic spec never finishes rendering, and a small spec that reuses elements can mount a very large tree. When specs come from users or a model, check them in `JsonRender` before rendering and render a fallback for one you reject.
 
-### Security
-
-Only types in your json-render registry mount, and unknown types go to `<Renderer>`'s `fallback`.
-
-The default `security()` plugin checks every key in the spec like a prop. It removes `javascript:` and other unsafe URLs from keys such as `href` and `src`, event handler keys such as `onClick`, and HTML sink keys such as `innerHTML`. json-render's own fields, such as `on`, `visible`, `repeat`, `state`, and `$state` expressions, pass through. Registry components still own what they do with a prop, so validate values your component trusts, such as a `Link` destination.
-
-`security()` also drops any object that has a Vue component option key (`template`, `render`, `setup`, `extends`, `mixins`). The plugin keeps the code block for a spec that uses one of these names as an element key or a prop name, because removing it would break the spec.
+The default `security()` plugin still checks the `:spec` value like any other prop. It removes `javascript:` and other unsafe URLs from keys such as `href` and `src`, event handler keys such as `onClick`, and HTML sink keys such as `innerHTML`, at any depth. It also drops any object with a Vue component option key (`template`, `render`, `setup`, `extends`, `mixins`), so avoid those names as element keys or prop names. Registry components still own what they do with a prop, so validate values your component trusts, such as a `Link` destination.

@@ -207,7 +207,7 @@ Official JSON Render plugin: the `jsonRender()` plugin turns each `json-render` 
 
 - Entry point: `.` (plugin, `parseJsonRenderSpec`, `JsonRenderSpec`). No dependency on json-render.
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`. Rewrites fence tokens in a markdown-it core rule, like `@comark/plugin-beautiful-mermaid`, so it needs no streaming bookkeeping.
-- Keeps the code block for specs that are cyclic, deeper than 100 elements, or expand past 10,000 elements (json-render's client renderer has no such limits), and for specs with non-object elements or Vue component-option keys at any depth, which `security()` would strip. `COMPONENT_OPTION_KEYS` mirrors `componentOptionKeys` in `comark/src/internal/sanitize.ts`; keep them in sync.
+- Only parses the JSON and wraps the single-element shorthand (`{ type }`) in a full spec with a `props` object; validating the spec is left to json-render and the app's `JsonRender`.
 - `comark` keeps the `json-render` stringify handler (`src/internal/stringify/handlers/json-render.ts`) so `renderMarkdown()` writes the fence back without the plugin package.
 
 ## Package exports reference
