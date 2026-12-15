@@ -1,11 +1,46 @@
 <script setup lang="ts">
-import { defineAsyncComponent, defineComponent, getCurrentInstance, h, type Component, type PropType } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  getCurrentInstance,
+  h,
+  type Component,
+  type PropType,
+} from 'vue'
 import type { Spec } from '@json-render/core'
 import { JSONUIProvider, Renderer, useStateStore } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
 
-defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
+const props = defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
+
+// Shared playground links carry their Markdown, so a spec can come from anyone. json-render's
+// Renderer follows `children` and `slots` without a cycle check or a size limit, so a cyclic
+// spec never finishes rendering and a small spec that reuses elements mounts a huge tree.
+const MAX_ELEMENTS = 2000
+
+/** Whether the tree from `spec.root` is acyclic and expands to at most `MAX_ELEMENTS` elements. */
+function isRenderable(spec: Spec): boolean {
+  const elements = spec.elements as Record<string, { children?: unknown; slots?: unknown }>
+  let count = 0
+  const visit = (key: unknown, ancestors: Set<string>): boolean => {
+    if (++count > MAX_ELEMENTS) return false
+    if (typeof key !== 'string' || !Object.hasOwn(elements, key)) return true
+    if (ancestors.has(key)) return false
+    const element = elements[key]
+    const lists = [element?.children, ...Object.values((element?.slots as Record<string, unknown>) ?? {})]
+    ancestors.add(key)
+    for (const list of lists) {
+      if (Array.isArray(list) && !list.every((child) => visit(child, ancestors))) return false
+    }
+    ancestors.delete(key)
+    return true
+  }
+  return visit(spec.root, new Set())
+}
+
+const renderable = computed(() => !props.spec || isRenderable(props.spec))
 
 const appComponents = getCurrentInstance()?.appContext.components ?? {}
 
@@ -72,7 +107,15 @@ const registry = new Proxy({} as Record<string, Component>, {
 </script>
 
 <template>
+  <UAlert
+    v-if="!renderable"
+    color="warning"
+    variant="soft"
+    icon="i-lucide-triangle-alert"
+    title="This spec references itself or is too large to render."
+  />
   <JSONUIProvider
+    v-else
     :registry="registry"
     :initial-state="spec?.state"
   >
