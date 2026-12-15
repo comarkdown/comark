@@ -76,6 +76,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/nuxt": "9.5k (51 files)",
         "@comark/plugin-beautiful-mermaid": "41.4k (20 files)",
         "@comark/plugin-katex": "41.9k (23 files)",
+        "@comark/plugin-pele": "62.3k (26 files)",
         "@comark/plugin-pierre-highlights": "15.9k (4 files)",
         "@comark/plugin-rangi": "30.2k (6 files)",
         "@comark/plugin-shiki": "67.4k (10 files)",

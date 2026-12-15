@@ -146,6 +146,10 @@ Official plugins live in their own `@comark/plugin-*` package, which declares th
   Render diagrams from `mermaid` code blocks with beautiful-mermaid
   ::
 
+  ::card{icon="i-lucide-workflow" title="Pele" to="/plugins/official/pele"}
+  Render responsive, themeable SVG diagrams from `mermaid` code blocks with Pele
+  ::
+
   ::card{icon="i-lucide-code" title="Shiki" to="/plugins/official/shiki"}
   Highlight code blocks and inline code with Shiki themes and transformers
   ::

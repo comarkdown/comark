@@ -25,6 +25,7 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 │   ├── comark-angular/   # Angular 21+ renderer (@comark/angular)
 │   ├── comark-plugin-katex/ # Official KaTeX math plugin (@comark/plugin-katex: Vue/React/Svelte/Angular/HTML/ANSI adapters)
 │   ├── comark-plugin-beautiful-mermaid/ # Official Mermaid diagram plugin (@comark/plugin-beautiful-mermaid: Vue/React/Svelte/Angular/HTML/ANSI adapters)
+│   ├── comark-plugin-pele/ # Official Pele diagram plugin (@comark/plugin-pele: Vue/React/Svelte/Angular/HTML/ANSI adapters)
 │   ├── comark-plugin-shiki/ # Official Shiki highlighting plugin (@comark/plugin-shiki: core and language-comark entries)
 │   ├── comark-plugin-pierre-highlights/ # Official Pierre Highlights plugin (@comark/plugin-pierre-highlights)
 │   ├── comark-plugin-rangi/ # Official Rangi highlighting plugin (@comark/plugin-rangi: language-comark entry)
@@ -176,6 +177,15 @@ Official Mermaid diagram plugin: the `mermaid()` parser plugin, which turns ` ``
 - Framework packages are **optional peerDependencies**, as in `@comark/plugin-katex`: emitted entries keep bare `vue`/`react`/`svelte`/`@angular/core` imports that resolve from the consumer's app.
 - The core `comark` package keeps the `mermaid` stringify handler (`src/internal/stringify/handlers/mermaid.ts`) so `renderMarkdown()` writes the fence back without the plugin package.
 
+### `@comark/plugin-pele` (`packages/comark-plugin-pele/`)
+
+Official Pele diagram plugin: the `pele()` parser plugin, which turns ` ```mermaid ` and ` ```pele ` fences into `pele` AST nodes, and the `Pele` component for every framework, with `pele` as a regular dependency so installing the package is enough.
+
+- Entry points: `.` (parser plugin, `PeleConfig`, `PeleNodeAttributes`, `searchProps`, and the `Pele` Markdown stringify handler), `./html`, `./ansi`, `./vue`, `./react`, `./svelte`, `./angular`. Component entries export `Pele` and `createPeleComponent(options)`, never the plugin, which comes from the package root.
+- Fence tokens get the `mdc_block_shorthand` type with tag `pele`, so `tree.ts` turns them into nodes at any depth (inside blockquotes, list items and components). A custom token type would be dropped once nested.
+- Built like `@comark/plugin-beautiful-mermaid`: `tsc`, then `svelte-package`, then `ng-packagr`. `src/angular/render.ts` is a bundled copy of `src/render.ts` and must stay in sync; Svelte imports `../render.js`.
+- Tests run in Vitest with happy-dom (`test/dom.ts` gives elements a size so Pele's `mount()` draws). `vitest.config.ts` enables legacy decorators for the Angular component test.
+
 ### `@comark/plugin-shiki` (`packages/comark-plugin-shiki/`)
 
 Official Shiki highlighting plugin: the `shiki()` plugin that highlights `<pre><code>` blocks and language-tagged inline code, with `shiki` as a regular dependency so installing the package is enough.
@@ -257,6 +267,8 @@ import { Math as MathVue } from '@comark/plugin-katex/vue' // also /react, /svel
 import '@comark/plugin-katex/katex.css' // KaTeX stylesheet
 import mermaid, { type MermaidConfig, type ThemeNames } from '@comark/plugin-beautiful-mermaid' // parse only
 import { Mermaid as MermaidVue } from '@comark/plugin-beautiful-mermaid/vue' // also /react, /svelte, /angular, /html, /ansi
+import pele, { Pele as PeleMarkdown, type PeleConfig } from '@comark/plugin-pele' // parse + Markdown stringify handler
+import { Pele as PeleVue, createPeleComponent } from '@comark/plugin-pele/vue' // also /react, /svelte, /angular, /html, /ansi
 import shiki, { getHighlighter, highlightCodeBlocks, resetHighlighter } from '@comark/plugin-shiki'
 import shikiCore from '@comark/plugin-shiki/core'
 import shikiComarkLanguages from '@comark/plugin-shiki/language-comark'

@@ -1,0 +1,113 @@
+{
+  "name": "@comark/plugin-pele",
+  "version": "0.10.1",
+  "description": "Mermaid diagram plugin for Comark, rendered with Pele. Supports HTML, ANSI, Vue, React, Svelte and Angular.",
+  "keywords": [
+    "comark",
+    "diagram",
+    "markdown",
+    "markdown-plugin",
+    "mermaid",
+    "pele",
+    "plugin",
+    "react",
+    "svelte",
+    "vue"
+  ],
+  "homepage": "https://comark.dev/plugins/official/pele",
+  "bugs": {
+    "url": "https://github.com/comarkdown/comark/issues"
+  },
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comarkdown/comark.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./html": "./dist/html.js",
+    "./ansi": "./dist/ansi.js",
+    "./vue": "./dist/vue.js",
+    "./react": "./dist/react.js",
+    "./angular": {
+      "types": "./dist/angular/types/comark-plugin-pele.d.ts",
+      "default": "./dist/angular/fesm2022/comark-plugin-pele.mjs"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "default": "./dist/svelte/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "stub": "node ../../scripts/stub.mjs",
+    "build": "tsc -p tsconfig.build.json && svelte-package -i src/svelte -o dist/svelte -p && ng-packagr -p ng-package.json && node scripts/strip-sourcemaps.mjs",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "comark": "workspace:*",
+    "pele": "catalog:"
+  },
+  "devDependencies": {
+    "@angular/common": "catalog:",
+    "@angular/compiler": "catalog:",
+    "@angular/compiler-cli": "catalog:",
+    "@angular/core": "catalog:",
+    "@angular/platform-browser": "catalog:",
+    "@comark/ansi": "workspace:*",
+    "@comark/html": "workspace:*",
+    "@comark/react": "workspace:*",
+    "@comark/vue": "workspace:*",
+    "@sveltejs/package": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "happy-dom": "catalog:",
+    "ng-packagr": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "rxjs": "catalog:",
+    "svelte": "catalog:",
+    "tslib": "catalog:",
+    "vitest": "catalog:",
+    "vue": "catalog:"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=21.0.0 <23.0.0",
+    "@angular/core": ">=21.0.0 <23.0.0",
+    "react": "^19.3.0",
+    "svelte": "^5.57.1",
+    "vue": "^3.5.43"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  }
+}

@@ -81,6 +81,7 @@ catalog:
   astro: ^7.5.1
   autoprefixer: ^10.7.1
   beautiful-mermaid: ^1.1.3
+  pele: ^1.13.0
   citty: ^0.2.2
 
   # Workspace packages (publish versions, locally overridden by resolutions)
