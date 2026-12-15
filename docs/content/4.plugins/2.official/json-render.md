@@ -35,7 +35,7 @@ Use `@json-render/react` or `@json-render/svelte` for those frameworks. Then def
 
 ## Usage
 
-`JsonRender` receives the spec as its `spec` prop, already parsed into an object. It renders json-render's provider and `<Renderer>` with your registry. The examples assume a `catalog` that declares `Card` and `Button` components.
+`JsonRender` receives the spec as its `spec` prop, already parsed into an object. It renders json-render's provider and `<Renderer>` with your registry. The examples assume a `catalog` that declares `Card` and `Button` components and a `submit` action.
 
 ::code-group
 
@@ -48,14 +48,17 @@ import { catalog } from './catalog'
 
 defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
 
+const submit = async (params: Record<string, unknown>) => console.log('submit', params)
+
 const { registry } = defineRegistry(catalog, {
   components: {
     Card: ({ props, children }) => h('section', { class: 'card' }, [h('h3', props.title), children]),
     Button: ({ props, emit }) => h('button', { onClick: () => emit('press') }, props.label),
   },
+  actions: { submit },
 })
 
-const handlers = { submit: (params: Record<string, unknown>) => console.log('submit', params) }
+const handlers = { submit }
 </script>
 
 <template>
@@ -71,6 +74,8 @@ import type { Spec } from '@json-render/core'
 import { JSONUIProvider, Renderer, defineRegistry } from '@json-render/react'
 import { catalog } from './catalog'
 
+const submit = async (params: Record<string, unknown>) => console.log('submit', params)
+
 const { registry } = defineRegistry(catalog, {
   components: {
     Card: ({ props, children }) => (
@@ -81,13 +86,14 @@ const { registry } = defineRegistry(catalog, {
     ),
     Button: ({ props, emit }) => <button onClick={() => emit('press')}>{props.label}</button>,
   },
+  actions: { submit },
 })
 
-const handlers = { submit: async (params: Record<string, unknown>) => console.log('submit', params) }
+const handlers = { submit }
 
 export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, unknown> } }) {
   return (
-    <JSONUIProvider handlers={handlers} initialState={spec?.state}>
+    <JSONUIProvider registry={registry} handlers={handlers} initialState={spec?.state}>
       <Renderer spec={spec ?? null} registry={registry} />
     </JSONUIProvider>
   )
@@ -104,9 +110,12 @@ export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, un
 
   let { spec }: { spec?: Spec & { state?: Record<string, unknown> } } = $props()
 
-  const { registry } = defineRegistry(catalog, { components: { Card, Button } })
+  const submit = async (params: Record<string, unknown>) => console.log('submit', params)
 
-  const handlers = { submit: async (params: Record<string, unknown>) => console.log('submit', params) }
+  const { registry } = defineRegistry(catalog, { components: { Card, Button }, actions: { submit } })
+
+  // JsonUIProvider takes a handler map; `defineRegistry`'s `handlers` is a factory in @json-render/svelte.
+  const handlers = { submit }
 </script>
 
 <JsonUIProvider {handlers} initialState={spec?.state}>
@@ -228,7 +237,7 @@ Elements without `props` get an empty `props` object, which json-render's render
 
 - No element may be its own ancestor through `children` or `slots`.
 - The tree may be at most 100 elements deep.
-- The expanded tree may hold at most 10,000 elements, counting an element once per place it appears.
+- The expanded tree may hold at most 10,000 elements, counting an element once per place it appears, and a `repeat` element's children once per item of the longest array in the spec's own `state`. The parser cannot count state that the app provides or that changes after parsing, so a `repeat` over such state can still render more.
 
 json-render's renderer follows `children` and `slots` without these checks, so a cyclic spec would never finish rendering, and a spec under 1KB could mount millions of components.
 
