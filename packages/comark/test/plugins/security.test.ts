@@ -1098,6 +1098,24 @@ describe('security plugin — allowDataImages', () => {
     const anchor = collectElements(tree.nodes).find((node) => node[0] === 'a')!
     expect(anchor[1]).not.toHaveProperty(':href')
   })
+
+  it('keeps an SVG data image with dataImageTypes, still strips it from a link', async () => {
+    const svg = 'data:image/svg+xml;base64,PHN2Zy8+'
+    const markdown = `<img src="${svg}">\n\n<img srcset="${svg} 1x">\n\n<a href="${svg}">chart</a>`
+    const dataImageTypes = ['image/png', 'image/svg+xml']
+
+    const tree = await parseWithSecurity(markdown, { dataImageTypes })
+    const elements = collectElements(tree.nodes)
+    expect(elements.filter((node) => node[0] === 'img').map((node) => node[1])).toEqual([
+      expect.objectContaining({ src: svg }),
+      expect.objectContaining({ srcset: `${svg} 1x` }),
+    ])
+    expect(elements.find((node) => node[0] === 'a')![1]).not.toHaveProperty('href')
+
+    const strict = collectElements((await parseWithSecurity(markdown)).nodes).filter((node) => node[0] === 'img')
+    expect(strict[0][1]).not.toHaveProperty('src')
+    expect(strict[1][1]).not.toHaveProperty('srcset')
+  })
 })
 
 describe('security plugin — bound prop values', () => {
