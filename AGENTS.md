@@ -205,10 +205,10 @@ Official Rangi highlighting plugin: the `rangi()` plugin, which tokenizes with `
 
 Official JSON Render plugin: the `jsonRender()` plugin turns each `json-render` fence into one `json-render` node whose `:spec` prop holds the spec as JSON. The app renders it with a `JsonRender` component built on json-render's own `<Renderer>` (`@json-render/vue`, `/react`, `/svelte`).
 
-- Entry point: `.` (plugin, `parseJsonRenderSpec`, `JsonRenderSpec`). No dependency on json-render.
+- Entry point: `.` (plugin, `parseJsonRenderSpec`, `stringifyJsonRender`, `JsonRenderSpec`). No dependency on json-render.
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`. Rewrites fence tokens in a markdown-it core rule, like `@comark/plugin-beautiful-mermaid`, so it needs no streaming bookkeeping.
 - Only parses the JSON and wraps the single-element shorthand (`{ type }`) in a full spec with a `props` object; validating the spec is left to json-render and the app's `JsonRender`.
-- `comark` keeps the `json-render` stringify handler (`src/internal/stringify/handlers/json-render.ts`) so `renderMarkdown()` writes the fence back without the plugin package.
+- `comark` has no `json-render` stringify handler: `stringifyJsonRender` writes the fence back when passed as `renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })`.
 
 ## Package exports reference
 

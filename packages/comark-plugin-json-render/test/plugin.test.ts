@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from 'comark'
 import { renderMarkdown } from 'comark/render'
-import jsonRender from '../src/index.ts'
+import jsonRender, { stringifyJsonRender } from '../src/index.ts'
 
 const fence = (spec: unknown, language = 'json-render') =>
   `\`\`\`${language}\n${typeof spec === 'string' ? spec : JSON.stringify(spec)}\n\`\`\``
@@ -48,8 +48,16 @@ describe('json-render plugin', () => {
 
   it('writes the node back as a json-render fence that parses to the same node', async () => {
     const doc = await parse(`Intro\n\n${fence({ type: 'Text', props: { text: 'a\n```\nb' } })}`)
-    const markdown = await renderMarkdown(doc)
+    const markdown = await renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })
     expect(markdown).toContain('```json-render\n{\n  "root": "root",')
     expect((await parse(markdown)).nodes).toEqual(doc.nodes)
+  })
+
+  it('picks a fence longer than any backtick run that starts a line in the spec', async () => {
+    const node = ['json-render', { ':spec': '{\n````\n}' }]
+    const markdown = await renderMarkdown({ nodes: [node] } as any, {
+      components: { 'json-render': stringifyJsonRender },
+    })
+    expect(markdown).toBe('`````json-render\n{\n````\n}\n`````')
   })
 })

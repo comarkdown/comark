@@ -231,7 +231,20 @@ Each node looks like this:
 ['json-render', { ':spec': '{"root":"card","elements":{...}}' }]
 ```
 
-The `:` prefix makes renderers parse the JSON string, so the component registered as `JsonRender` receives `spec` as an object. `renderMarkdown()` writes the node back as a `json-render` fence with formatted JSON.
+The `:` prefix makes renderers parse the JSON string, so the component registered as `JsonRender` receives `spec` as an object.
+
+### `stringifyJsonRender`
+
+A `renderMarkdown()` handler that writes a `json-render` node back as a `json-render` fence with formatted JSON. Register it under the `json-render` key of `components`:
+
+```ts
+import { renderMarkdown } from 'comark/render'
+import { stringifyJsonRender } from '@comark/plugin-json-render'
+
+const markdown = await renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })
+```
+
+Without it, `renderMarkdown()` writes the node as a `::json-render{:spec='...'}` component, which the plugin does not read back.
 
 A block keeps its code block when its body is not valid JSON, or is neither a spec with a `root` nor a single element with a `type`. The plugin does not validate the spec further: json-render owns its structure, and only types in your json-render registry mount, while unknown types go to `<Renderer>`'s `fallback`.
 
