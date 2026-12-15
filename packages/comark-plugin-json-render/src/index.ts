@@ -1,6 +1,5 @@
 import type { MarkdownExit } from 'markdown-exit/core'
-import type { ElementNode, MarkdownItPlugin } from 'comark'
-import type { State } from 'comark/render'
+import type { ElementNode, MarkdownItPlugin, State } from 'comark'
 import { defineComarkPlugin } from 'comark'
 
 /** A json-render spec: a flat `elements` map entered at `root`. */
