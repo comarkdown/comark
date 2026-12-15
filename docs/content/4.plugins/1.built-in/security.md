@@ -136,11 +136,11 @@ These URLs are **always** blocked, even if `allowedProtocols: ['*']` is set:
 - `javascript:` and `vbscript:` URLs
 - `data:` URLs in link props (`href`, `to`, and others)
 - `data:` URLs on elements that load a document or media (`iframe`, `embed`, `script`, `audio`, `video`, `track`, and others), even with an image MIME type
-- `data:` URLs in image props, unless their MIME type is a raster image type and the element loads it as an image (see [`allowDataImages`](#allowdataimages))
+- `data:` URLs in image props, unless their MIME type is an allowed image type and the element loads it as an image (see [`allowDataImages`](#allowdataimages) and [`dataImageTypes`](#dataimagetypes))
 
 A `data:` URL is checked the way browsers read its MIME type, which ignores spaces after `data:`. So `data: text/html,...` is blocked like `data:text/html,...`.
 
-Only raster image MIME types are allowed: `image/png`, `image/jpeg`, `image/jpg`, `image/gif`, `image/webp`, `image/avif`, `image/bmp`, `image/x-icon`, and `image/vnd.microsoft.icon`. `image/svg+xml` is **never** allowed, because an SVG document can run script when a browser loads it as a document.
+By default, only raster image MIME types are allowed: `image/png`, `image/jpeg`, `image/jpg`, `image/gif`, `image/webp`, `image/avif`, `image/bmp`, `image/x-icon`, and `image/vnd.microsoft.icon`. `image/svg+xml` is **not** allowed by default, because an SVG document can run script when a browser loads it as a document. [`dataImageTypes`](#dataimagetypes) replaces this list.
 
 The same check runs on `:href` and `:src` bindings both at parse time (on the JSON-decoded value) and at render time (on the resolved value), so bindings cannot smuggle an unsafe URL through frontmatter or other data sources.
 
@@ -205,6 +205,7 @@ Returns a `ComarkPlugin` that sanitizes the parsed AST.
 | [`allowedImagePrefixes`](#allowedimageprefixes) | `string[]` | `['*']` | URL prefixes permitted in image props (`src`, `*src`, `srcset`, `poster`) and `url()` in `style` |
 | [`defaultOrigin`](#defaultorigin) | `string` | `undefined` | Rewrite disallowed URLs to this origin instead of stripping |
 | [`allowDataImages`](#allowdataimages) | `boolean` | `true` | Allow raster `data:image/*` URIs on image elements |
+| [`dataImageTypes`](#dataimagetypes) | `string[]` | raster types | MIME types a `data:` URL may have where it loads as an image |
 | [`frontmatter`](#frontmatter-1) | `boolean` | `true` | Sanitize frontmatter as well as the AST |
 
 ### `blockedTags`
@@ -323,7 +324,7 @@ security({
 Controls whether raster `data:image/*` URIs are allowed on image elements and image props (`src`, `*src`, `srcset`, `poster`, and `url()` in `style`). Only raster MIME types are allowed, and only where the value loads as an image: `src` on `img`, `source`, and `input`, plus `srcset` and `poster`. On an element that loads a document or media (`iframe`, `embed`, `script`, `audio`, `video`, `track`), `data:` URLs are rejected whatever the MIME type. Set to `false` to block base64-encoded images, which can be used as tracking pixels or embedded payloads.
 
 ::warning
-`data:image/svg+xml` is never allowed, and `data:` URLs in link props (`href`, `to`) are always blocked, regardless of this setting.
+`data:image/svg+xml` is not allowed by default (see [`dataImageTypes`](#dataimagetypes)), and `data:` URLs in link props (`href`, `to`) are always blocked, regardless of this setting.
 ::
 
 ```typescript
@@ -334,6 +335,24 @@ security({
 
 ::tip
 `data:` URLs in link props, and non-image `data:` URLs anywhere, are always blocked by the hard-coded floor regardless of this setting.
+::
+
+### `dataImageTypes`
+
+The MIME types a `data:` URL may have where the element loads it as an image (see [`allowDataImages`](#allowdataimages)). It replaces the default raster list, so list the raster types you want to keep as well. Matching is case-insensitive.
+
+Add `image/svg+xml` to show SVG data images, for example diagrams in user-edited documents. An SVG loaded through `<img>` runs no script and loads no external resources, and it never becomes markup in the page. `data:` URLs in link props and on elements that load a document or media stay blocked, whatever this list holds.
+
+```typescript
+security({
+  dataImageTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']
+})
+```
+
+An empty list blocks every `data:` URL, like `allowDataImages: false`. The option has no effect when `allowDataImages` is `false`.
+
+::note
+The option applies where the plugin runs, at parse time. Markdown image syntax (`![alt](data:...)`) is checked earlier by the parser, which accepts only `data:image/gif`, `png`, `jpeg`, and `webp`, so other types need an `<img>` element or a component prop. A `:src` binding is checked again at render time against the default list.
 ::
 
 ### `frontmatter`

@@ -92,6 +92,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowedProtocols,
     defaultOrigin,
     allowDataImages,
+    dataImageTypes,
   } = options
 
   const dropSet = new Set(blockedTags.map((t) => t.toLowerCase()))
@@ -103,6 +104,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowedProtocols,
     defaultOrigin,
     allowDataImages,
+    dataImageTypes,
   }
 
   // Built once: frontmatter sanitization used to allocate this per parse.
