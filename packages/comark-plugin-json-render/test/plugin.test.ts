@@ -91,6 +91,84 @@ describe('json-render plugin', () => {
     expectInert((await parse(fence({ root: 'a', elements: { a: { type: 'A' } }, state: { render: 1 } }))).nodes[0])
   })
 
+  it('leaves element keys and slot names that security() strips as code blocks', async () => {
+    // security() checks keys inside `:spec` like prop names and drops `href`, `onClick`, `as`, ...
+    for (const key of ['href', 'src', 'onClick', 'innerHTML', 'as', 'tag', 'v-bind:href']) {
+      expectInert((await parse(fence({ root: key, elements: { [key]: { type: 'Card', props: {} } } }))).nodes[0])
+    }
+    const slotted = {
+      root: 'a',
+      elements: { a: { type: 'Layout', props: {}, slots: { href: ['b'] } }, b: { type: 'T' } },
+    }
+    expectInert((await parse(fence(slotted))).nodes[0])
+    // Names security() keeps for object values still work, such as `link`, `to`, or `onboarding`-like words.
+    const ok = {
+      root: 'link-list',
+      elements: {
+        'link-list': { type: 'Stack', props: {}, slots: { header: ['onboarding'] } },
+        onboarding: { type: 'T' },
+      },
+    }
+    expect((await parse(fence(ok))).nodes[0][0]).toBe('json-render')
+  })
+
+  it('accepts an element key only when security() keeps that element', async () => {
+    // The plugin mirrors security()'s name rules; the default parser runs security() last, so an
+    // accepted spec that lost an element would show up here as an `elements` map missing its key.
+    const names = ['click', 'onclick', 'onboarding', 'onwebkitx', 'mouseover', 'labelHtml', 'xlink:href', 'v-on:click']
+    for (const key of [...names, 'srcset', 'is', 'textContent', 'link', 'to', 'style', 'header']) {
+      const node = (await parse(fence({ root: key, elements: { [key]: { type: 'Card', props: {} } } }))).nodes[0]
+      if (node[0] === 'json-render') expect(Object.keys(specOf(node).elements)).toEqual([key])
+    }
+    for (const key of [
+      'onclick',
+      'onwebkitx',
+      'labelHtml',
+      'xlink:href',
+      'v-on:click',
+      'srcset',
+      'is',
+      'textContent',
+    ]) {
+      expectInert((await parse(fence({ root: key, elements: { [key]: { type: 'Card', props: {} } } }))).nodes[0])
+    }
+  })
+
+  it('leaves specs with malformed child or slot lists as code blocks', async () => {
+    // A number resolves to element "0" in json-render's lookup, which would bypass the cycle check.
+    const numeric = {
+      root: 'a',
+      elements: { a: { type: 'S', props: {}, children: [0] }, 0: { type: 'S', props: {}, children: [0] } },
+    }
+    expectInert((await parse(fence(numeric))).nodes[0])
+    // json-render calls `.map` on `children` and slot lists.
+    expectInert((await parse(fence({ type: 'S', props: {}, children: 'a' }))).nodes[0])
+    expectInert((await parse(fence({ type: 'S', props: {}, slots: { header: 'a' } }))).nodes[0])
+    expectInert((await parse(fence({ type: 'S', props: {}, slots: ['a'] }))).nodes[0])
+  })
+
+  it('validates a spec with a huge slots map without throwing', async () => {
+    const slots = Object.fromEntries(Array.from({ length: 200_000 }, (_, i) => [`s${i}`, []]))
+    // 200,000 slot visits stay within the budget only because each slot list is empty.
+    expect((await parse(fence({ type: 'S', props: {}, slots }))).nodes[0][0]).toBe('json-render')
+  })
+
+  it('counts repeated children once per item of the spec state', async () => {
+    const repeat = (items: number) => ({
+      root: 'outer',
+      state: { items: Array.from({ length: items }, (_, i) => i) },
+      elements: {
+        outer: { type: 'S', props: {}, repeat: { statePath: '/items' }, children: ['inner'] },
+        inner: { type: 'S', props: {}, repeat: { statePath: '/items' }, children: ['leaf'] },
+        leaf: { type: 'T', props: {} },
+      },
+    })
+    // Two nested repeats over 100 items render 1 + 100 + 10,000 elements.
+    expectInert((await parse(fence(repeat(100)))).nodes[0])
+    // Over 90 items they render 1 + 90 + 8,100.
+    expect((await parse(fence(repeat(90)))).nodes[0][0]).toBe('json-render')
+  })
+
   it('leaves specs with non-object elements as code blocks', async () => {
     // json-render reads `element.props` on each element it renders and throws on a string.
     expectInert((await parse(fence({ root: 'a', elements: { a: { type: 'A', children: ['b'] }, b: 'x' } }))).nodes[0])
