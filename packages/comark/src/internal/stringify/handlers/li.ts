@@ -3,6 +3,7 @@ import type { ElementNode, Node } from 'comark'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, userBlockAttrs } from '../attributes.ts'
 import { inlineTags } from './html.ts'
+import { isInlineListItem } from './mdc.ts'
 
 // Block elements that need explicit indentation in list items.
 // Note: ol/ul are handled by their own handlers, which indent by the `listIndent` this item sets.
@@ -31,10 +32,11 @@ export async function li(node: ElementNode, state: State) {
     }
   }
 
-  // Direct text or formatting children render sibling components and comments inline.
-  const hasInlineContent = children.some(
-    (child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string))
-  )
+  // Direct text or formatting children, or inline content only, render sibling components and comments inline.
+  const hasInlineContent =
+    children.some(
+      (child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string))
+    ) || isInlineListItem(node, state)
 
   // A nested list must be indented to this item's content, whose column
   // depends on the marker width (`1. ` vs `10. `).

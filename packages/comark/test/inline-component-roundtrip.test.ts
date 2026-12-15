@@ -165,3 +165,29 @@ describe('markdown/html output of a component in a heading or table cell', () =>
     )
   })
 })
+
+describe('component that opens a tight list item', () => {
+  it.each([
+    ['the only content of an item', '- :doc[A]{nid="1"}\n- b'],
+    ['the only content of a later item', '- a\n- :badge[x]'],
+    ['an ordered item', '1. :badge[x]\n2. b'],
+    ['a task item', '- [ ] :badge[x]\n- [x] b'],
+    ['a component without content', '- :icon{name="a"}\n- b'],
+    ['an item with a nested list', '- :badge[x]\n  - sub'],
+  ])('keeps %s inline', async (_, md) => {
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it('keeps a component with block content in block form', async () => {
+    const md = '- ::note\n  One.\n\n  Two.\n  ::'
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toContain('::note')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+})
