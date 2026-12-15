@@ -153,6 +153,33 @@ describe('json-render plugin', () => {
     expect((await parse(fence({ type: 'S', props: {}, slots }))).nodes[0][0]).toBe('json-render')
   })
 
+  it('leaves specs with a malformed repeat as code blocks', async () => {
+    // json-render passes `$item` to `joinStatePath`, which calls `startsWith` on it.
+    const spec = (statePath: unknown) => ({
+      root: 'list',
+      state: { items: [{}] },
+      elements: {
+        list: { type: 'S', props: {}, repeat: { statePath: '/items' }, children: ['inner'] },
+        inner: { type: 'S', props: {}, repeat: { statePath }, children: [] },
+      },
+    })
+    expectInert((await parse(fence(spec({ $item: 1 })))).nodes[0])
+    expectInert((await parse(fence(spec(null)))).nodes[0])
+    expect((await parse(fence(spec({ $item: 'tags' })))).nodes[0][0]).toBe('json-render')
+  })
+
+  it('validates a heavily referenced element with a huge slots map quickly', async () => {
+    // 5,000 references to one element with 200,000 empty slots would scan a billion slots per parse.
+    const slots = Object.fromEntries(Array.from({ length: 200_000 }, (_, i) => [`s${i}`, []]))
+    const spec = {
+      root: 'r',
+      elements: { r: { type: 'S', props: {}, children: Array(5000).fill('a') }, a: { type: 'S', props: {}, slots } },
+    }
+    const start = performance.now()
+    expect((await parse(fence(spec))).nodes[0][0]).toBe('json-render')
+    expect(performance.now() - start).toBeLessThan(5000)
+  })
+
   it('counts repeated children once per item of the spec state', async () => {
     const repeat = (items: number) => ({
       root: 'outer',

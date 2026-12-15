@@ -98,6 +98,13 @@ function isKeyList(list: unknown): list is string[] {
   return true
 }
 
+/** Whether `repeat` has the shape json-render reads: a state path string, or `{ $item }` with a string. */
+function isRepeat(repeat: unknown): boolean {
+  if (!isPlainObject(repeat)) return false
+  const { statePath } = repeat
+  return typeof statePath === 'string' || (isPlainObject(statePath) && typeof statePath.$item === 'string')
+}
+
 /**
  * Wraps the single-element shorthand in a full spec and gives every element a `props` object;
  * `undefined` when the value is neither form or json-render or `security()` would break it.
@@ -115,6 +122,7 @@ function normalizeSpec(value: unknown): JsonRenderSpec | undefined {
     if (!isSafeName(key) || !isPlainObject(element)) return undefined
     if (!isPlainObject(element.props)) element.props = {}
     if (element.children !== undefined && !isKeyList(element.children)) return undefined
+    if (element.repeat !== undefined && !isRepeat(element.repeat)) return undefined
     if (element.slots !== undefined) {
       if (!isPlainObject(element.slots)) return undefined
       for (const name in element.slots) {
@@ -144,9 +152,28 @@ function longestStateArray(state: unknown): number {
   return longest
 }
 
+/**
+ * Each element's child keys from `children` and every slot, built once per element.
+ * A spec can reference one element thousands of times, so rebuilding these per visit
+ * would scan a large `slots` map thousands of times without spending node budget.
+ */
+function childKeyLists(elements: Record<string, Record<string, unknown>>): Map<string, string[]> {
+  const lists = new Map<string, string[]>()
+  for (const key of Object.keys(elements)) {
+    const element = elements[key]
+    const children: string[] = []
+    if (element.children) for (const child of element.children as string[]) children.push(child)
+    const slots = element.slots as Record<string, string[]> | undefined
+    for (const name in slots) for (const child of slots[name]) children.push(child)
+    lists.set(key, children)
+  }
+  return lists
+}
+
 /** Whether the tree under `key` is acyclic and within the depth and expansion budgets. */
 function isBounded(
   elements: Record<string, Record<string, unknown>>,
+  children: Map<string, string[]>,
   key: string,
   depth: number,
   weight: number,
@@ -159,19 +186,11 @@ function isBounded(
   // Own-property lookup: `elements` is untrusted JSON, so `__proto__` never resolves.
   if (!hasOwn.call(elements, key)) return true
   if (ancestors.has(key)) return false
-  const element = elements[key]
-  const childWeight = element.repeat === undefined ? weight : weight * Math.max(1, repeatItems)
+  const childWeight = elements[key].repeat === undefined ? weight : weight * Math.max(1, repeatItems)
 
   ancestors.add(key)
-  const lists = [element.children as string[] | undefined]
-  for (const name in element.slots as Record<string, string[]> | undefined) {
-    lists.push((element.slots as Record<string, string[]>)[name])
-  }
-  for (const list of lists) {
-    if (!list) continue
-    for (const child of list) {
-      if (!isBounded(elements, child, depth + 1, childWeight, repeatItems, ancestors, budget)) return false
-    }
+  for (const child of children.get(key)!) {
+    if (!isBounded(elements, children, child, depth + 1, childWeight, repeatItems, ancestors, budget)) return false
   }
   ancestors.delete(key)
   return true
@@ -183,7 +202,8 @@ export function parseJsonRenderSpec(source: string): JsonRenderSpec | undefined 
     const spec = normalizeSpec(JSON.parse(source))
     if (!spec) return undefined
     const repeatItems = longestStateArray(spec.state)
-    if (!isBounded(spec.elements, spec.root, 0, 1, repeatItems, new Set(), { nodes: 0 })) return undefined
+    const children = childKeyLists(spec.elements)
+    if (!isBounded(spec.elements, children, spec.root, 0, 1, repeatItems, new Set(), { nodes: 0 })) return undefined
     return spec
   } catch {
     return undefined
