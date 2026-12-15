@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, defineComponent, getCurrentInstance, h, type Component, type PropType } from 'vue'
 import type { Spec } from '@json-render/core'
-import { JSONUIProvider, Renderer, useBoundProp } from '@json-render/vue'
+import { JSONUIProvider, Renderer, useStateStore } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
 
@@ -38,7 +38,12 @@ const registry = new Proxy({} as Record<string, Component>, {
           },
           setup: (props, { slots }) => {
             // A `$bindState` on `modelValue` writes the component's updates back to json-render's state.
-            const [, setModel] = useBoundProp<unknown>(undefined, props.bindings?.modelValue)
+            // The path is read on each update: an edited spec can rebind a mounted component.
+            const { set } = useStateStore()
+            const setModel = (value: unknown) => {
+              const path = props.bindings?.modelValue
+              if (path) set(path, value)
+            }
             return () => {
               const elementProps = props.element.props ?? {}
               if (type === 'Text') return String(elementProps.content ?? elementProps.text ?? '')
