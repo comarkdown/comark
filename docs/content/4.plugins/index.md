@@ -112,7 +112,7 @@ Register optional plugins through the `plugins` option.
   ::
 
   ::card{icon="i-lucide-braces" title="JSON Render" to="/plugins/built-in/json-render"}
-  Render JSON Render specs as UI components from `json-render` or `yaml-render` code blocks
+  Render JSON Render specs as UI components from `json-render` code blocks
   ::
 
   ::card{icon="i-lucide-quote" title="Punctuation" to="/plugins/built-in/punctuation"}

@@ -40,19 +40,8 @@ describe('json-render plugin', () => {
     expect(doc.nodes).toEqual([['json-render', { ':spec': JSON.stringify(card) }]])
   })
 
-  it('normalizes yaml-render to the same JSON spec', async () => {
-    const yaml = [
-      'root: card',
-      'elements:',
-      '  card:',
-      '    type: Card',
-      '    props: { title: Hello }',
-      '    children: [text]',
-      '  text:',
-      '    type: Text',
-      '    props: { text: World }',
-    ].join('\n')
-    expect((await parse(fence(yaml, 'yaml-render'))).nodes).toEqual((await parse(fence(card))).nodes)
+  it('leaves yaml-render fences as code blocks', async () => {
+    expectInert((await parse(fence('type: Text\nprops:\n  text: Hi', 'yaml-render'))).nodes[0], 'yaml-render')
   })
 
   it('wraps the single-element shorthand in a full spec', async () => {
@@ -104,7 +93,6 @@ describe('json-render plugin', () => {
     for (const body of ['{"root": "card", "elements": {', '[1, 2]', '{"root": "missing", "elements": {}}', '"x"']) {
       expectInert((await parse(fence(body))).nodes[0])
     }
-    expectInert((await parse(fence('root: [', 'yaml-render'))).nodes[0], 'yaml-render')
   })
 
   it('leaves a cyclic spec as a code block', async () => {

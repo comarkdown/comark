@@ -76,7 +76,7 @@ packages/comark/
 │   │   ├── heading-links.ts  # Wraps or appends anchor links on headings
 │   │   ├── headings.ts       # Deprecated alias for title-description (remove next major)
 │   │   ├── html.ts           # Raw HTML block/inline parsing (default via registerDefaultPlugins)
-│   │   ├── json-render.ts    # Turns `json-render`/`yaml-render` fences into one `json-render` node with a `:spec` JSON prop
+│   │   ├── json-render.ts    # Turns `json-render` fences into one `json-render` node with a `:spec` JSON prop
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
 │   │   ├── security.ts       # URL, tag, and attribute sanitization (default, always the last post hook)

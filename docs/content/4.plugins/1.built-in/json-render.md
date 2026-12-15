@@ -1,6 +1,6 @@
 ---
 title: JSON Render
-description: Render JSON Render specs from json-render and yaml-render code blocks with json-render's own renderer.
+description: Render JSON Render specs from json-render code blocks with json-render's own renderer.
 seo:
   title: JSON Render Plugin
 navigation:
@@ -18,7 +18,7 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/json-render` plugin turns each `json-render` and `yaml-render` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
+The `comark/plugins/json-render` plugin turns each `json-render` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
 
 The plugin has no dependency on json-render. Install json-render for your framework, define a [catalog](https://json-render.dev/docs/catalog) and a registry, and register `JsonRender` in the `components` prop.
 
@@ -156,11 +156,8 @@ In React, `<Markdown>` is an async server component and `<Renderer>` uses hooks,
 
 ### Full spec
 
-A full spec names its elements in a flat `elements` map and starts at `root`. JSON and YAML produce the same node:
+A full spec names its elements in a flat `elements` map and starts at `root`:
 
-::code-group
-
-~~~json [json-render]
 ```json-render
 {
   "root": "card",
@@ -179,31 +176,6 @@ A full spec names its elements in a flat `elements` map and starts at `root`. JS
   }
 }
 ```
-~~~
-
-~~~yaml [yaml-render]
-```yaml-render
-root: card
-elements:
-  card:
-    type: Card
-    props:
-      title: Welcome
-    children: [button]
-  button:
-    type: Button
-    props:
-      label: Submit
-    on:
-      press:
-        action: submit
-    children: []
-```
-~~~
-
-::
-
-The plugin converts YAML to JSON at parse time, so `JsonRender` always receives the same object.
 
 ### Single element
 
@@ -230,7 +202,7 @@ While a block is still streaming, its body is not valid JSON yet, so it renders 
 
 ### `jsonRender()`
 
-Returns a `ComarkPlugin` that replaces `json-render` and `yaml-render` code blocks with `json-render` nodes. Takes no options.
+Returns a `ComarkPlugin` that replaces `json-render` code blocks with `json-render` nodes. Takes no options.
 
 **Returns:** `ComarkPlugin`
 
@@ -242,7 +214,7 @@ Each node looks like this:
 
 The `:` prefix makes renderers parse the JSON string, so the component registered as `JsonRender` receives `spec` as an object. `renderMarkdown()` writes the node back as a `json-render` fence with formatted JSON.
 
-Elements without `props` get an empty `props` object, which json-render's renderer requires. A block keeps its code block when its body is not valid JSON or YAML, is not a spec, or fails these limits:
+Elements without `props` get an empty `props` object, which json-render's renderer requires. A block keeps its code block when its body is not valid JSON, is not a spec, or fails these limits:
 
 - No element may be its own ancestor through `children` or `slots`.
 - The tree may be at most 100 elements deep.

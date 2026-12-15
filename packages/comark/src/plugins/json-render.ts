@@ -4,7 +4,6 @@ import { defineComarkPlugin } from 'comark'
 import { textContent, visit } from 'comark/utils'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import { ownsComponentOptions } from '../internal/sanitize.ts'
-import { parseYaml } from '../utils/yaml.ts'
 
 // json-render's client `Renderer` follows `children` and `slots` with no cycle
 // check or node budget, so a cyclic spec never finishes rendering and a ~1KB spec
@@ -76,7 +75,7 @@ interface JsonRenderConfig {}
 /**
  * Plugin for rendering [JSON Render](https://json-render.dev/) specs with json-render's own renderer.
  *
- * Replaces each `json-render` or `yaml-render` fenced code block with one `json-render` node
+ * Replaces each `json-render` fenced code block with one `json-render` node
  * whose `:spec` prop holds the spec as JSON. Renderers resolve the node to a `JsonRender`
  * component that the app registers in `components` and that renders json-render's `<Renderer>`.
  * Malformed, cyclic, or oversized specs keep their code block.
@@ -105,17 +104,11 @@ export default defineComarkPlugin((_config: JsonRenderConfig = {}) => {
       const skip = countProcessedPrefix(state, processedNodes)
       visit(
         state.tree,
-        (node) =>
-          node[0] === 'pre' &&
-          ((node[1] as ElementNodeAttributes).language === 'json-render' ||
-            (node[1] as ElementNodeAttributes).language === 'yaml-render'),
+        (node) => node[0] === 'pre' && (node[1] as ElementNodeAttributes).language === 'json-render',
         (preNode) => {
-          const source = textContent(preNode)
           let spec: Spec | undefined
           try {
-            spec = normalizeSpec(
-              (preNode[1] as ElementNodeAttributes).language === 'json-render' ? JSON.parse(source) : parseYaml(source)
-            )
+            spec = normalizeSpec(JSON.parse(textContent(preNode)))
           } catch {
             return
           }

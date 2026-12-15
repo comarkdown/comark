@@ -1,6 +1,6 @@
 ---
 title: 'JSON Render: UI Components from JSON Specs in Vue Markdown'
-description: Render UI component trees from json-render and yaml-render fenced code blocks in Vue and Vite.
+description: Render UI component trees from json-render fenced code blocks in Vue and Vite.
 navigation:
   title: 'JSON Render'
   icon: i-lucide-braces
@@ -18,14 +18,13 @@ defaultValue: src/App.vue
 ::browser{src="https://comark-json-render.vercel.app"}
 ::
 
-This example renders `json-render` and `yaml-render` fenced code blocks with json-render's own Vue renderer (`@json-render/vue`), using `@comark/vue/plugins/json-render` and Nuxt UI components.
+This example renders `json-render` fenced code blocks with json-render's own Vue renderer (`@json-render/vue`), using `@comark/vue/plugins/json-render` and Nuxt UI components.
 
 ## Features
 
 - **json-render runtime**: state, `$bindState` two-way binding, `$template` strings, and `on` actions work inside Markdown.
 - **App-owned renderer**: `src/JsonRender.vue` maps the catalog in `src/catalog.ts` to Nuxt UI components and renders each spec with `JSONUIProvider` and `Renderer`.
 - **Single-element shorthand**: accepts a single `{ type, props }` object when a full tree map is unnecessary.
-- **YAML syntax**: accepts the same specs written in YAML inside `yaml-render` fences.
 
 ## Usage
 
@@ -46,7 +45,7 @@ This example renders `json-render` and `yaml-render` fenced code blocks with jso
    </Markdown>
    ```
 
-4. Write `json-render` or `yaml-render` code blocks in Markdown:
+4. Write `json-render` code blocks in Markdown:
    ````markdown
    ```json-render
    {

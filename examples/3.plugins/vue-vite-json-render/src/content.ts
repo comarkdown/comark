@@ -1,6 +1,6 @@
 export const content = `# JSON Render for Comark
 
-[JSON Render](https://json-render.dev/) describes **UI declaratively as JSON or YAML**. The Comark plugin turns each \`json-render\` and \`yaml-render\` code block into one node, and the app's \`JsonRender\` component renders it with json-render's own \`<Renderer>\`, so state, bindings, actions, and visibility all work.
+[JSON Render](https://json-render.dev/) describes **UI declaratively as JSON**. The Comark plugin turns each \`json-render\` code block into one node, and the app's \`JsonRender\` component renders it with json-render's own \`<Renderer>\`, so state, bindings, actions, and visibility all work.
 
 ---
 
@@ -43,36 +43,6 @@ The input writes to \`/name\` with \`$bindState\`, the text reads it with \`$tem
     }
   }
 }
-\`\`\`
-
-### YAML
-
-The same kind of spec written in YAML:
-
-\`\`\`yaml-render
-root: card
-elements:
-  card:
-    type: Card
-    props:
-      title: Written in YAML
-      description: null
-    children: [row]
-  row:
-    type: Stack
-    props:
-      direction: row
-    children: [text, badge]
-  text:
-    type: Text
-    props:
-      content: The parser turns YAML into the same JSON spec.
-    children: []
-  badge:
-    type: Badge
-    props:
-      label: yaml-render
-    children: []
 \`\`\`
 
 ### Single element
