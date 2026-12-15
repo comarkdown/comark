@@ -530,6 +530,21 @@ describe('HTML inside markdown containers', () => {
   })
 })
 
+describe('soft line breaks after inline HTML', () => {
+  it('keeps a softbreak after an inline HTML element', async () => {
+    expect((await parseMarkdown('press <kbd>Ctrl</kbd>\nthen')).nodes).toEqual([
+      ['p', {}, 'press ', ['kbd', { $: { html: 1, block: 0 } }, 'Ctrl'], '\nthen'],
+    ])
+    expect((await parseMarkdown('x <u>y</u>\nz')).nodes).toEqual([
+      ['p', {}, 'x ', ['u', { $: { html: 1, block: 0 } }, 'y'], '\nz'],
+    ])
+  })
+
+  it('keeps a softbreak after a processing instruction', async () => {
+    expect((await parseMarkdown('<?php echo 1; ?>\nafter')).nodes).toEqual([['p', {}, '<?php echo 1; ?>\nafter']])
+  })
+})
+
 describe('stray HTML close tags', () => {
   it('keeps the surrounding paragraph when a close tag has no opener', async () => {
     const result = await parseMarkdown('</div> orphan')
