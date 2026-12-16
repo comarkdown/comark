@@ -29,7 +29,7 @@ Guest favorite
 One of the most loved homes to book, according to guests
 ::
 
-\`\`\`json-render
+\`\`\`spec
 {
   "type": "HostInfo",
   "props": {
@@ -217,7 +217,7 @@ Community favourite
 One of the most loved recipes, according to our cooks
 ::
 
-\`\`\`json-render
+\`\`\`spec
 {
   "type": "Ingredients",
   "props": {
@@ -445,13 +445,13 @@ title: JSON Render
 
 # JSON Render
 
-The \`json-render\` plugin hands each \`json-render\` block to [json-render](https://json-render.dev)'s own renderer, so specs keep their state, bindings, and actions.
+The \`json-render\` plugin hands each \`spec\` block to [json-render](https://json-render.dev)'s own renderer, so specs keep their state, bindings, and actions.
 
 ## State and bindings
 
 Type in the input: it writes to \`/name\` with \`$bindState\`, and the alert reads it back with \`$template\`.
 
-\`\`\`json-render
+\`\`\`spec
 {
   "root": "card",
   "state": { "name": "Ada" },
@@ -479,7 +479,7 @@ Type in the input: it writes to \`/name\` with \`$bindState\`, and the alert rea
 
 The button runs json-render's built-in \`setState\` action, and \`visible\` shows the badge once \`/liked\` is true.
 
-\`\`\`json-render
+\`\`\`spec
 {
   "root": "row",
   "state": { "liked": false },
@@ -509,7 +509,7 @@ The button runs json-render's built-in \`setState\` action, and \`visible\` show
 
 Spec types resolve to the same components as Comark's component syntax, such as \`HostInfo\`:
 
-\`\`\`json-render
+\`\`\`spec
 {
   "type": "HostInfo",
   "props": { "name": "Thomas", "badge": "Superhost", "duration": "5 years hosting" }

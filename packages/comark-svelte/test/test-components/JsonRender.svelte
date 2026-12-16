@@ -1,5 +1,5 @@
 <script lang="ts">
-  let { spec }: { spec?: unknown } = $props()
+  let { spec, loading = false }: { spec?: unknown; loading?: boolean } = $props()
 </script>
 
-<div class="json-render">{typeof spec}:{JSON.stringify(spec)}</div>
+<div class="json-render" data-loading={loading}>{typeof spec}:{JSON.stringify(spec)}</div>

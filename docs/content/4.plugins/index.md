@@ -155,7 +155,7 @@ Official plugins live in their own `@comark/plugin-*` package, which declares th
   ::
 
   ::card{icon="i-lucide-braces" title="JSON Render" to="/plugins/official/json-render"}
-  Render `json-render` code blocks with json-render's own Vue, React, and Svelte renderers
+  Render `spec` code blocks with json-render's own Vue, React, and Svelte renderers
   ::
 ::
 

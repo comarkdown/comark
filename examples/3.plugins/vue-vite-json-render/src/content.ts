@@ -1,6 +1,6 @@
 export const content = `# JSON Render for Comark
 
-[JSON Render](https://json-render.dev/) describes **UI declaratively as JSON**. The Comark plugin turns each \`json-render\` code block into one node, and the app's \`JsonRender\` component renders it with json-render's own \`<Renderer>\`, so state, bindings, actions, and visibility all work.
+[JSON Render](https://json-render.dev/) describes **UI declaratively as JSON**. The Comark plugin turns each \`spec\` code block into one node, and the app's \`JsonRender\` component renders it with json-render's own \`<Renderer>\`, so state, bindings, actions, and visibility all work.
 
 ---
 
@@ -10,7 +10,7 @@ export const content = `# JSON Render for Comark
 
 The input writes to \`/name\` with \`$bindState\`, the text reads it with \`$template\`, and the button runs the app's \`greet\` action:
 
-\`\`\`json-render
+\`\`\`spec
 {
   "root": "card",
   "state": { "name": "Ada" },
@@ -49,7 +49,7 @@ The input writes to \`/name\` with \`$bindState\`, the text reads it with \`$tem
 
 When you only need one element, skip \`root\` and \`elements\`:
 
-\`\`\`json-render
+\`\`\`spec
 {
   "type": "Badge",
   "props": { "label": "A standalone badge" }
@@ -82,5 +82,5 @@ import JsonRender from './JsonRender.vue'
 </template>
 \`\`\`
 
-\`JsonRender.vue\` receives the parsed spec as its \`spec\` prop and renders it with json-render's \`JSONUIProvider\` and \`Renderer\`, using a registry built from your catalog.
+\`JsonRender.vue\` receives the parsed spec as its \`spec\` prop and renders it with json-render's \`JSONUIProvider\` and \`Renderer\`, using a registry built from your catalog. While a streamed block is still open, it also receives \`loading\` and passes it on to \`<Renderer>\`.
 `

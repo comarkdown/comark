@@ -203,12 +203,12 @@ Official Rangi highlighting plugin: the `rangi()` plugin, which tokenizes with `
 
 ### `@comark/plugin-json-render` (`packages/comark-plugin-json-render/`)
 
-Official JSON Render plugin: the `jsonRender()` plugin turns each `json-render` fence into one `json-render` node whose `:spec` prop holds the spec as JSON. The app renders it with a `JsonRender` component built on json-render's own `<Renderer>` (`@json-render/vue`, `/react`, `/svelte`).
+Official JSON Render plugin: the `jsonRender()` plugin turns each `spec` fence (`languages` option, default `['spec']`) into one `json-render` node whose `:spec` prop holds the spec as JSON, plus `:loading: 'true'` while a streaming parse (`env.streaming`) ends inside the fence. The app renders it with a `JsonRender` component built on json-render's own `<Renderer>` (`@json-render/vue`, `/react`, `/svelte`).
 
-- Entry point: `.` (plugin, `parseJsonRenderSpec`, `stringifyJsonRender`, `JsonRenderSpec`). No dependency on json-render.
+- Entry point: `.` (plugin, `parseJsonRenderSpec`, `stringifyJsonRender`, `createJsonRenderStringifier`, `JsonRenderSpec`, `JsonRenderOptions`). No dependency on json-render.
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`. Rewrites fence tokens in a markdown-it core rule, like `@comark/plugin-beautiful-mermaid`, so it needs no streaming bookkeeping.
-- Only parses the JSON and wraps the single-element shorthand (`{ type }`) in a full spec, adding `props: {}` when the element has none; an explicit `props` value, such as `null`, is kept. Validating the spec is left to json-render and the app's `JsonRender`.
-- `comark` has no `json-render` stringify handler: `stringifyJsonRender` writes the fence back when passed as `renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })`.
+- Parses a JSON spec (adding `elements: {}` and `props: {}` when missing), wraps the single-element shorthand (`{ type }`) in a full spec, or compiles a SpecStream (one RFC 6902 patch per line, with prototype-safe JSON Pointers). An explicit `props` value, such as `null`, is kept. Only while streaming an open fence: an incomplete last SpecStream line is skipped and half-written JSON is closed (elements without a `type` dropped). Validating the spec is left to json-render and the app's `JsonRender`.
+- `comark` has no `json-render` stringify handler: `stringifyJsonRender` writes a `spec` fence back when passed as `renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })`.
 
 ## Package exports reference
 

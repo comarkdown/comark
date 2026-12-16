@@ -1,6 +1,6 @@
 ---
 title: JSON Render
-description: Render JSON Render specs from json-render code blocks with json-render's own renderer.
+description: Render JSON Render specs from spec code blocks with json-render's own renderer.
 seo:
   title: JSON Render Plugin
 navigation:
@@ -23,7 +23,7 @@ links:
     variant: soft
 ---
 
-The `@comark/plugin-json-render` plugin turns each `json-render` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
+The `@comark/plugin-json-render` plugin turns each `spec` code block into one `json-render` node that holds a [JSON Render](https://json-render.dev/) spec. You render that node with a `JsonRender` component you own, which hands the spec to json-render's `<Renderer>`, so specs keep json-render's state, bindings, actions, visibility, and validation.
 
 The plugin has no dependency on json-render, so install json-render for your framework next to it:
 
@@ -35,7 +35,7 @@ Use `@json-render/react` or `@json-render/svelte` for those frameworks. Then def
 
 ## Usage
 
-`JsonRender` receives the spec as its `spec` prop, already parsed into an object. It renders json-render's provider and `<Renderer>` with your registry. The examples assume a `catalog` that declares `Card` and `Button` components and a `submit` action.
+`JsonRender` receives the spec as its `spec` prop, already parsed into an object, and a `loading` prop that is `true` while a [streamed](#streaming) block is still open. It renders json-render's provider and `<Renderer>` with your registry, passing `loading` on. The examples assume a `catalog` that declares `Card` and `Button` components and a `submit` action.
 
 ::code-group
 
@@ -46,7 +46,7 @@ import type { Spec } from '@json-render/core'
 import { JSONUIProvider, Renderer, defineRegistry } from '@json-render/vue'
 import { catalog } from './catalog'
 
-defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
+defineProps<{ spec?: Spec & { state?: Record<string, unknown> }; loading?: boolean }>()
 
 const submit = async (params: Record<string, unknown>) => console.log('submit', params)
 
@@ -63,7 +63,7 @@ const handlers = { submit }
 
 <template>
   <JSONUIProvider :registry="registry" :handlers="handlers" :initial-state="spec?.state">
-    <Renderer :spec="spec ?? null" :registry="registry" />
+    <Renderer :spec="spec ?? null" :registry="registry" :loading="loading" />
   </JSONUIProvider>
 </template>
 ```
@@ -91,10 +91,10 @@ const { registry } = defineRegistry(catalog, {
 
 const handlers = { submit }
 
-export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, unknown> } }) {
+export function JsonRender({ spec, loading }: { spec?: Spec & { state?: Record<string, unknown> }; loading?: boolean }) {
   return (
     <JSONUIProvider registry={registry} handlers={handlers} initialState={spec?.state}>
-      <Renderer spec={spec ?? null} registry={registry} />
+      <Renderer spec={spec ?? null} registry={registry} loading={loading} />
     </JSONUIProvider>
   )
 }
@@ -108,7 +108,7 @@ export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, un
   import Card from './Card.svelte'
   import Button from './Button.svelte'
 
-  let { spec }: { spec?: Spec & { state?: Record<string, unknown> } } = $props()
+  let { spec, loading = false }: { spec?: Spec & { state?: Record<string, unknown> }; loading?: boolean } = $props()
 
   const submit = async (params: Record<string, unknown>) => console.log('submit', params)
 
@@ -119,7 +119,7 @@ export function JsonRender({ spec }: { spec?: Spec & { state?: Record<string, un
 </script>
 
 <JsonUIProvider {handlers} initialState={spec?.state}>
-  <Renderer spec={spec ?? null} {registry} />
+  <Renderer spec={spec ?? null} {registry} {loading} />
 </JsonUIProvider>
 ```
 
@@ -167,7 +167,7 @@ In React, `<Markdown>` is an async server component and `<Renderer>` uses hooks,
 
 ### HTML, ANSI, and Angular
 
-json-render has no renderer for `@comark/html`, `@comark/ansi`, or `@comark/angular`. If you only render to those, omit `jsonRender()` from `plugins` and `json-render` blocks stay plain code blocks.
+json-render has no renderer for `@comark/html`, `@comark/ansi`, or `@comark/angular`. If you only render to those, omit `jsonRender()` from `plugins` and `spec` blocks stay plain code blocks.
 
 When one parsed `MarkdownDocument` feeds both a web renderer and `@comark/html` or `@comark/ansi`, register a `JsonRender` handler in `components` (the `json-render` key works too). The handler receives the raw node, so it reads the spec from `attrs[':spec']`:
 
@@ -221,7 +221,7 @@ For `@comark/angular`, omit `jsonRender()` to keep code blocks, or register your
 
 A full spec names its elements in a flat `elements` map and starts at `root`:
 
-```json-render
+```spec
 {
   "root": "card",
   "elements": {
@@ -244,9 +244,21 @@ A full spec names its elements in a flat `elements` map and starts at `root`:
 
 When one element is enough, omit `root` and `elements`. The plugin wraps the element in a full spec whose root key is `root`:
 
-```json-render
+```spec
 { "type": "Button", "props": { "label": "Submit" } }
 ```
+
+### SpecStream
+
+A block can also hold a SpecStream, the format json-render streams specs in: one [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902) operation per line, applied in order to `{ "root": "", "elements": {} }`. All six operations (`add`, `remove`, `replace`, `move`, `copy`, `test`) are supported, and blank lines and `//` comments are skipped:
+
+```spec
+{"op":"add","path":"/root","value":"card"}
+{"op":"add","path":"/elements/card","value":{"type":"Card","props":{"title":"Welcome"},"children":["button"]}}
+{"op":"add","path":"/elements/button","value":{"type":"Button","props":{"label":"Submit"},"children":[]}}
+```
+
+A path that reaches `__proto__`, `constructor`, or `prototype` is skipped, and a failed `test` leaves the block as a code block.
 
 ### State
 
@@ -257,29 +269,43 @@ Where you put json-render's provider decides how far state reaches:
 
 ### Streaming
 
-While a block is still streaming, it renders as a code block until its body is valid JSON. A body usually becomes valid with its last `}`, so most blocks switch when they finish.
+When you parse with `{ streaming: true }`, as `<Markdown streaming>` does, a block renders while the model is still writing it:
+
+- A **SpecStream** applies every complete line. The node appears once a line sets `root`, and each element shows up as its line arrives; until then `<Renderer>` renders nothing for the missing element.
+- A **JSON spec** is closed where it stops: an open string is ended, a key without a value and a cut-off literal such as `tru` are dropped, and open arrays and objects are closed. Elements that have no `type` yet are left out, and every element gets `props`.
+
+Until the closing fence arrives, the node carries `loading`, so `JsonRender` receives `loading: true` and can pass it to `<Renderer>`. Once the fence closes, or in a parse without `streaming`, a body that is not a valid spec or SpecStream stays a code block.
 
 ---
 
 ## API
 
-### `jsonRender()`
+### `jsonRender(options?)`
 
-Returns a `ComarkPlugin` that replaces `json-render` code blocks with `json-render` nodes. Takes no options.
+Returns a `ComarkPlugin` that replaces `spec` code blocks with `json-render` nodes.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `languages` | `string[]` | `['spec']` | Fence languages to render. `spec` is the fence json-render's `catalog.prompt({ mode: 'inline' })` asks models for. |
+
+```ts
+// Read both `spec` and `json-render` blocks
+jsonRender({ languages: ['spec', 'json-render'] })
+```
 
 **Returns:** `ComarkPlugin`
 
-Each node looks like this:
+Each node looks like this, with `:loading` only while a streaming parse ends inside the block:
 
 ```ts
-['json-render', { ':spec': '{"root":"card","elements":{...}}' }]
+['json-render', { ':spec': '{"root":"card","elements":{...}}', ':loading': 'true' }]
 ```
 
-The `:` prefix makes renderers parse the JSON string, so the component registered as `JsonRender` receives `spec` as an object.
+The `:` prefix makes renderers parse the JSON strings, so the component registered as `JsonRender` receives `spec` as an object and `loading` as a boolean.
 
 ### `stringifyJsonRender`
 
-A `renderMarkdown()` handler that writes a `json-render` node back as a `json-render` fence with formatted JSON. Register it under the `json-render` key of `components`:
+A `renderMarkdown()` handler that writes a `json-render` node back as a `spec` fence with formatted JSON. Register it under the `json-render` key of `components`:
 
 ```ts
 import { renderMarkdown } from 'comark/render'
@@ -288,9 +314,19 @@ import { stringifyJsonRender } from '@comark/plugin-json-render'
 const markdown = await renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })
 ```
 
-Without it, `renderMarkdown()` writes the node as a `::json-render{:spec='...'}` component, which the plugin does not read back.
+Without it, `renderMarkdown()` writes the node as a `::json-render{:spec='...'}` component, which the plugin does not read back. A SpecStream is written back as the JSON spec it compiles to.
 
-A block keeps its code block when its body is not valid JSON, or is neither a spec with a `root` nor a single element with a `type`. The plugin does not validate the spec further: json-render owns its structure, and only types in your json-render registry mount, while unknown types go to `<Renderer>`'s `fallback`.
+To write another fence language, create the handler with `createJsonRenderStringifier()`:
+
+```ts
+import { createJsonRenderStringifier } from '@comark/plugin-json-render'
+
+const markdown = await renderMarkdown(doc, {
+  components: { 'json-render': createJsonRenderStringifier('json-render') },
+})
+```
+
+A block keeps its code block when its body is neither a spec with a `root`, a single element with a `type`, nor a SpecStream that sets `root`. The plugin does not validate the spec further: json-render owns its structure, and only types in your json-render registry mount, while unknown types go to `<Renderer>`'s `fallback`.
 
 ### Validation and safety
 
