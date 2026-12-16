@@ -165,9 +165,53 @@ import { JsonRender } from './JsonRender'
 
 In React, `<Markdown>` is an async server component and `<Renderer>` uses hooks, so `JsonRender.tsx` is a `'use client'` island. Svelte registry components such as `Card` are their own `.svelte` files that receive json-render's `BaseComponentProps`.
 
-::note
-`@comark/html` and `@comark/ansi` have no json-render renderer yet.
+### HTML, ANSI, and Angular
+
+json-render has no renderer for `@comark/html`, `@comark/ansi`, or `@comark/angular`. If you only render to those, omit `jsonRender()` from `plugins` and `json-render` blocks stay plain code blocks.
+
+When one parsed `MarkdownDocument` feeds both a web renderer and `@comark/html` or `@comark/ansi`, register a `JsonRender` handler in `components` (the `json-render` key works too). The handler receives the raw node, so it reads the spec from `attrs[':spec']`:
+
+::code-group
+
+```ts [HTML]
+import type { NodeHandler } from 'comark/render'
+import { escapeHtml } from 'comark/utils'
+import { renderHtmlFromDocument } from '@comark/html'
+
+const JsonRender: NodeHandler = ([, attrs]) => {
+  const source = String(attrs[':spec'] ?? '')
+  let body = source
+  try {
+    body = JSON.stringify(JSON.parse(source), null, 2)
+  } catch {}
+  return `<pre><code class="language-json-render">${escapeHtml(body)}</code></pre>`
+}
+
+const html = await renderHtmlFromDocument(doc, { components: { JsonRender } })
+```
+
+```ts [ANSI]
+import type { NodeHandler } from 'comark/render'
+import { renderAnsiFromDocument } from '@comark/ansi'
+
+const JsonRender: NodeHandler = ([, attrs], state) => {
+  const source = String(attrs[':spec'] ?? '')
+  let body = source
+  try {
+    body = JSON.stringify(JSON.parse(source), null, 2)
+  } catch {}
+  // Render through the ANSI `pre` handler to print a styled code block.
+  return state.render(['pre', { language: 'json-render' }, ['code', {}, body]])
+}
+
+const output = await renderAnsiFromDocument(doc, { components: { JsonRender } })
+```
+
 ::
+
+Without a handler, `@comark/html` writes the node as a raw `<json-render>` element and `@comark/ansi` prints it as a `::json-render{:spec='...'}` component. To render the spec to HTML instead of a code block, call your framework's server renderer from the handler, for example `renderSpec()` from `@json-render/vue/server` with Vue's `renderToString`.
+
+For `@comark/angular`, omit `jsonRender()` to keep code blocks, or register your own Angular component as `JsonRender` in `components`. It receives `spec` as an object input, like the components in [Usage](#usage).
 
 ---
 
