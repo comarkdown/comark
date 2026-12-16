@@ -61,6 +61,7 @@
     "comark": "workspace:*"
   },
   "devDependencies": {
+    "@comark/plugin-json-render": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
     "@nuxt/kit": "catalog:",
     "@nuxt/schema": "catalog:",

@@ -27,6 +27,7 @@ catalog:
 
   # Misc
   "@json-render/core": ^0.24.0
+  "@json-render/vue": ^0.24.0
   "@monaco-editor/loader": ^1.7.0
   modern-screenshot: ^4.7.0
   "@nuxt/devtools-kit": 4.3.0

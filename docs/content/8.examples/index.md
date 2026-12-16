@@ -66,7 +66,7 @@ Each example wires Comark into a framework or build setup, with its full source 
   Highlight code blocks in light and dark themes with Shiki in Vue and Vite.
   :::
   :::card{icon="i-lucide-braces" title="JSON Render" to="/examples/plugins/vue-vite-json-render"}
-  Render UI component trees from JSON Render and YAML specs in Vue and Vite.
+  Render JSON Render specs with json-render's Vue renderer, including state and actions.
   :::
   :::card{icon="i-lucide-calculator" title="Math formulas" to="/examples/plugins/vue-vite-math"}
   Render inline and display LaTeX math formulas in Vue and Vite with KaTeX.

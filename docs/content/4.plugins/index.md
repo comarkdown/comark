@@ -111,10 +111,6 @@ Register optional plugins through the `plugins` option.
   Extract the page title and description from document content
   ::
 
-  ::card{icon="i-lucide-braces" title="JSON Render" to="/plugins/built-in/json-render"}
-  Render JSON Render specs as UI components from `json-render` or `yaml-render` code blocks
-  ::
-
   ::card{icon="i-lucide-quote" title="Punctuation" to="/plugins/built-in/punctuation"}
   Convert plain-text quotes, dashes, and symbols into typographic Unicode characters
   ::
@@ -156,6 +152,10 @@ Official plugins live in their own `@comark/plugin-*` package, which declares th
 
   ::card{icon="i-lucide-cpu" title="Pierre" to="/plugins/official/pierre-highlights"}
   Highlight code with @pierre/highlights in WebAssembly (152 languages, Shiki-compatible output)
+  ::
+
+  ::card{icon="i-lucide-braces" title="JSON Render" to="/plugins/official/json-render"}
+  Render `json-render` code blocks with json-render's own Vue, React, and Svelte renderers
   ::
 ::
 

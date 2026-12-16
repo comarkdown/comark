@@ -234,6 +234,9 @@ catalogs:
     '@json-render/core':
       specifier: ^0.24.0
       version: 0.24.0
+    '@json-render/vue':
+      specifier: ^0.24.0
+      version: 0.24.0
     '@monaco-editor/loader':
       specifier: ^1.7.0
       version: 1.7.0
@@ -605,6 +608,9 @@ importers:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
         version: link:../packages/comark-plugin-beautiful-mermaid
+      '@comark/plugin-json-render':
+        specifier: workspace:*
+        version: link:../packages/comark-plugin-json-render
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../packages/comark-plugin-katex
@@ -620,6 +626,12 @@ importers:
       '@comark/vue':
         specifier: workspace:*
         version: link:../packages/comark-vue
+      '@json-render/core':
+        specifier: 'catalog:'
+        version: 0.24.0(zod@4.6.7)
+      '@json-render/vue':
+        specifier: 'catalog:'
+        version: 0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)
       '@monaco-editor/loader':
         specifier: 'catalog:'
         version: 1.7.0
@@ -1370,12 +1382,21 @@ importers:
 
   examples/3.plugins/vue-vite-json-render:
     dependencies:
+      '@comark/plugin-json-render':
+        specifier: workspace:*
+        version: link:../../../packages/comark-plugin-json-render
       '@comark/plugin-shiki':
         specifier: workspace:*
         version: link:../../../packages/comark-plugin-shiki
       '@comark/vue':
         specifier: workspace:*
         version: link:../../../packages/comark-vue
+      '@json-render/core':
+        specifier: 'catalog:'
+        version: 0.24.0(zod@4.6.7)
+      '@json-render/vue':
+        specifier: 'catalog:'
+        version: 0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)
       '@nuxt/ui':
         specifier: 'catalog:'
         version: 4.13.2(c78f53a58b6d3e3bd135eeb3451d3dac)
@@ -1394,6 +1415,9 @@ importers:
       vue:
         specifier: 'catalog:'
         version: 3.5.47(typescript@6.0.3)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
@@ -1608,9 +1632,6 @@ importers:
         specifier: 'catalog:'
         version: 2.1.3
     devDependencies:
-      '@json-render/core':
-        specifier: 'catalog:'
-        version: 0.24.0(zod@4.6.7)
       '@shikijs/twoslash':
         specifier: 'catalog:'
         version: 4.6.1(supports-color@10.2.2)(typescript@6.0.3)
@@ -1801,6 +1822,19 @@ importers:
         specifier: 'catalog:'
         version: 3.5.47(typescript@6.0.3)
 
+  packages/comark-plugin-json-render:
+    dependencies:
+      comark:
+        specifier: workspace:*
+        version: link:../comark
+    devDependencies:
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   packages/comark-plugin-katex:
     dependencies:
       comark:
@@ -1895,6 +1929,9 @@ importers:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
         version: link:../comark-plugin-beautiful-mermaid
+      '@comark/plugin-json-render':
+        specifier: workspace:*
+        version: link:../comark-plugin-json-render
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../comark-plugin-katex
@@ -1932,6 +1969,9 @@ importers:
       '@comark/plugin-beautiful-mermaid':
         specifier: workspace:*
         version: link:../comark-plugin-beautiful-mermaid
+      '@comark/plugin-json-render':
+        specifier: workspace:*
+        version: link:../comark-plugin-json-render
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../comark-plugin-katex
@@ -1966,6 +2006,9 @@ importers:
         specifier: workspace:*
         version: link:../comark
     devDependencies:
+      '@comark/plugin-json-render':
+        specifier: workspace:*
+        version: link:../comark-plugin-json-render
       '@comark/plugin-katex':
         specifier: workspace:*
         version: link:../comark-plugin-katex
@@ -3916,6 +3959,12 @@ packages:
   '@json-render/core@0.24.0':
     resolution: {integrity: sha512-RoKG8fNTXJ2ovwT1tvb3f6xyjDrzqZo9LTelZZoYnssuMA50oxTlWyBgjWJNy4TP+C/iFNNaI/Qcv/JPS7Te1w==}
     peerDependencies:
+      zod: ^4.0.0
+
+  '@json-render/vue@0.24.0':
+    resolution: {integrity: sha512-Vr3qq56TzZEngNq3PUhgwolv4KwjopLF1HY7GSH1ldgtD8liY7qwOTxvX7/2D341ztPZke2pH1LZsHkWQpBEiQ==}
+    peerDependencies:
+      vue: ^3.5.0
       zod: ^4.0.0
 
   '@jsonjoy.com/base64@1.1.2':
@@ -15083,6 +15132,12 @@ snapshots:
 
   '@json-render/core@0.24.0(zod@4.6.7)':
     dependencies:
+      zod: 4.6.7
+
+  '@json-render/vue@0.24.0(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)':
+    dependencies:
+      '@json-render/core': 0.24.0(zod@4.6.7)
+      vue: 3.5.47(typescript@6.0.3)
       zod: 4.6.7
 
   '@jsonjoy.com/base64@1.1.2(tslib@2.9.1)':

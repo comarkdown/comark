@@ -62,7 +62,7 @@ function resolveParserOptions<const TPlugins extends readonly ComarkPlugin<any, 
   ]
 
   // `security` must run last among post hooks so it sees every node another plugin adds
-  // (e.g. json-render expands a fence in its own `post`). `dedupePlugins` keeps a user-supplied
+  // (e.g. heading-links adds anchors in its own `post`). `dedupePlugins` keeps a user-supplied
   // `security()` at its original list position, so move it (or the default one) to the very end.
   const plugins = dedupePlugins(defaultPlugins, registerDefaults ? [...userPlugins, security()] : userPlugins)
   const securityIndex = plugins.findIndex((plugin) => plugin.name === 'security')

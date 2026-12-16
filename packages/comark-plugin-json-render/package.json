@@ -1,0 +1,51 @@
+{
+  "name": "@comark/plugin-json-render",
+  "version": "0.10.1",
+  "description": "JSON Render plugin for Comark. Turns json-render code blocks into nodes that json-render's own Vue, React and Svelte renderers display.",
+  "keywords": [
+    "comark",
+    "generative-ui",
+    "json-render",
+    "markdown",
+    "markdown-plugin",
+    "plugin"
+  ],
+  "homepage": "https://comark.dev/plugins/official/json-render",
+  "bugs": {
+    "url": "https://github.com/comarkdown/comark/issues"
+  },
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comarkdown/comark.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "stub": "node ../../scripts/stub.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "comark": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

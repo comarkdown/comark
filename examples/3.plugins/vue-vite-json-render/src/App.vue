@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { content } from './content'
 import { Markdown } from '@comark/vue'
-import jsonRender from '@comark/vue/plugins/json-render'
+import jsonRender from '@comark/plugin-json-render'
 import shiki from '@comark/plugin-shiki'
 import githubLight from '@shikijs/themes/github-light'
 import githubDark from '@shikijs/themes/github-dark'
 import { useColorMode } from '@vueuse/core'
+import JsonRender from './JsonRender.vue'
 
 const colorMode = useColorMode()
+const components = { JsonRender }
 
 const plugins = [
   jsonRender(),
@@ -51,6 +53,7 @@ const plugins = [
           <Markdown
             class="prose"
             :plugins="plugins"
+            :components="components"
           >
             {{ content }}
           </Markdown>

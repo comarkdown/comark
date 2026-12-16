@@ -187,26 +187,6 @@ console.log(tree.nodes)
 | Vue       | ✅      |
 | React     | ✅      |
 
-### JSON Render
-
-\`\`\`json-render
-{
-  "root": "card-1",
-  "elements": {
-    "card-1": {
-      "type": "Card",
-      "props": { "title": "Welcome" },
-      "children": ["text-1"]
-    },
-    "text-1": {
-      "type": "Text",
-      "props": { "content": "This is Json Render inside Comark" },
-      "children": []
-    }
-  }
-}
-\`\`\`
-
 ### Footnotes
 
 Comark supports footnotes[^1] with automatic numbering and back-references[^2].
@@ -459,6 +439,84 @@ Fixes across Shiki, auto-close and \`renderMarkdown\`.
 ::
 `
 
+export const jsonRenderMarkdown = `---
+title: JSON Render
+---
+
+# JSON Render
+
+The \`json-render\` plugin hands each \`json-render\` block to [json-render](https://json-render.dev)'s own renderer, so specs keep their state, bindings, and actions.
+
+## State and bindings
+
+Type in the input: it writes to \`/name\` with \`$bindState\`, and the alert reads it back with \`$template\`.
+
+\`\`\`json-render
+{
+  "root": "card",
+  "state": { "name": "Ada" },
+  "elements": {
+    "card": {
+      "type": "Card",
+      "props": {},
+      "children": ["input", "greeting"]
+    },
+    "input": {
+      "type": "Input",
+      "props": { "modelValue": { "$bindState": "/name" }, "placeholder": "Your name", "class": "w-full" },
+      "children": []
+    },
+    "greeting": {
+      "type": "Alert",
+      "props": { "title": { "$template": "Hello, \${/name}!" }, "icon": "i-lucide-hand", "class": "mt-4" },
+      "children": []
+    }
+  }
+}
+\`\`\`
+
+## Actions and visibility
+
+The button runs json-render's built-in \`setState\` action, and \`visible\` shows the badge once \`/liked\` is true.
+
+\`\`\`json-render
+{
+  "root": "row",
+  "state": { "liked": false },
+  "elements": {
+    "row": {
+      "type": "Card",
+      "props": {},
+      "children": ["button", "badge"]
+    },
+    "button": {
+      "type": "Button",
+      "props": { "label": "Like Comark", "icon": "i-lucide-heart" },
+      "on": { "press": { "action": "setState", "params": { "statePath": "/liked", "value": true } } },
+      "children": []
+    },
+    "badge": {
+      "type": "Badge",
+      "props": { "label": "Thanks!", "variant": "subtle", "class": "ms-3" },
+      "visible": { "$state": "/liked", "eq": true },
+      "children": []
+    }
+  }
+}
+\`\`\`
+
+## Your own components
+
+Spec types resolve to the same components as Comark's component syntax, such as \`HostInfo\`:
+
+\`\`\`json-render
+{
+  "type": "HostInfo",
+  "props": { "name": "Thomas", "badge": "Superhost", "duration": "5 years hosting" }
+}
+\`\`\`
+`
+
 export type AiMode = 'showcase' | 'nuxt-ui'
 
 export type PlaygroundExample = {
@@ -497,6 +555,11 @@ export const playgroundExamples: PlaygroundExample[] = [
     content: nuxtUiMarkdown,
     mode: 'nuxt-ui',
     prompt: 'Landing page for a mountain bike rental in the Alps.',
+  },
+  {
+    label: 'JSON Render',
+    value: 'json-render',
+    content: jsonRenderMarkdown,
   },
   {
     label: 'Release image',

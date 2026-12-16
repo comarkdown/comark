@@ -2,7 +2,7 @@
  * Serializer hard floor (#2).
  *
  * A node whose tag is not a valid element name must never be emitted as markup.
- * The security plugin and json-render drop such nodes before rendering, but the
+ * The security plugin drops such nodes before rendering, but the
  * serializer is the last line of defense against any other source of an invalid
  * tag string.
  */

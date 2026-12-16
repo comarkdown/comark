@@ -28,6 +28,7 @@ Comark (`comark`) parses CommonMark and GitHub Flavored Markdown (GFM) into a co
 │   ├── comark-plugin-shiki/ # Official Shiki highlighting plugin (@comark/plugin-shiki: core and language-comark entries)
 │   ├── comark-plugin-pierre-highlights/ # Official Pierre Highlights plugin (@comark/plugin-pierre-highlights)
 │   ├── comark-plugin-rangi/ # Official Rangi highlighting plugin (@comark/plugin-rangi: language-comark entry)
+│   ├── comark-plugin-json-render/ # Official JSON Render plugin (@comark/plugin-json-render)
 │   └── comark-nuxt/      # Deprecated @comark/nuxt wrapper around @comark/vue/nuxt
 ├── examples/
 │   ├── 1.frameworks/     # Nuxt, Next.js, Astro, SvelteKit, VitePress
@@ -76,7 +77,6 @@ packages/comark/
 │   │   ├── heading-links.ts  # Wraps or appends anchor links on headings
 │   │   ├── headings.ts       # Deprecated alias for title-description (remove next major)
 │   │   ├── html.ts           # Raw HTML block/inline parsing (default via registerDefaultPlugins)
-│   │   ├── json-render.ts    # Expands `json-render` code fences into component nodes
 │   │   ├── linkify.ts        # Autolinks via linkify-it 6 (default via registerDefaultPlugins; fuzzyLink opt-in)
 │   │   ├── punctuation.ts    # Smart quotes, dashes, and ellipses
 │   │   ├── security.ts       # URL, tag, and attribute sanitization (default, always the last post hook)
@@ -201,6 +201,15 @@ Official Rangi highlighting plugin: the `rangi()` plugin, which tokenizes with `
 - Renderer agnostic, built with `tsc -p tsconfig.build.json`, like `@comark/plugin-shiki`.
 - `GRAMMAR_CONTEXTS` and `inlineCodeLanguage` are defined locally in `src/index.ts`, mirroring the copies in `@comark/plugin-shiki` and `@comark/plugin-pierre-highlights`; keep all three in sync.
 
+### `@comark/plugin-json-render` (`packages/comark-plugin-json-render/`)
+
+Official JSON Render plugin: the `jsonRender()` plugin turns each `json-render` fence into one `json-render` node whose `:spec` prop holds the spec as JSON. The app renders it with a `JsonRender` component built on json-render's own `<Renderer>` (`@json-render/vue`, `/react`, `/svelte`).
+
+- Entry point: `.` (plugin, `parseJsonRenderSpec`, `stringifyJsonRender`, `JsonRenderSpec`). No dependency on json-render.
+- Renderer agnostic, built with `tsc -p tsconfig.build.json`. Rewrites fence tokens in a markdown-it core rule, like `@comark/plugin-beautiful-mermaid`, so it needs no streaming bookkeeping.
+- Only parses the JSON and wraps the single-element shorthand (`{ type }`) in a full spec, adding `props: {}` when the element has none; an explicit `props` value, such as `null`, is kept. Validating the spec is left to json-render and the app's `JsonRender`.
+- `comark` has no `json-render` stringify handler: `stringifyJsonRender` writes the fence back when passed as `renderMarkdown(doc, { components: { 'json-render': stringifyJsonRender } })`.
+
 ## Package exports reference
 
 ```typescript
@@ -240,7 +249,6 @@ import titleDescription from 'comark/plugins/title-description'
 import externalLinks from 'comark/plugins/external-links'
 import headingLinks from 'comark/plugins/heading-links'
 import punctuation from 'comark/plugins/punctuation'
-import jsonRender from 'comark/plugins/json-render'
 import linkify from 'comark/plugins/linkify'
 import security from 'comark/plugins/security'
 import summary from 'comark/plugins/summary'
@@ -263,6 +271,7 @@ import shikiComarkLanguages from '@comark/plugin-shiki/language-comark'
 import rangi, { comarkLanguage, comarkLanguages, tokenizeCode } from '@comark/plugin-rangi'
 import rangiComarkLanguage from '@comark/plugin-rangi/language-comark'
 import pierreHighlights from '@comark/plugin-pierre-highlights' // `comark` fences use the plain mdc lexer
+import jsonRender, { parseJsonRenderSpec } from '@comark/plugin-json-render'
 
 // Renderers and framework plugin wrappers (plugin function + UI component)
 import { createHtmlRenderer, renderHtml, renderHtmlFromDocument } from '@comark/html'
