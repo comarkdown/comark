@@ -49,7 +49,8 @@ export default defineNuxtConfig({
 
   nitro: {
     externals: {
-      inline: ['comark'],
+      // The plugin packages import `comark`, which is inlined, so they can't stay external.
+      inline: ['comark', '@comark/plugin-beautiful-mermaid', '@comark/plugin-rangi'],
     },
   },
 
