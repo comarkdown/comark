@@ -363,11 +363,24 @@ function processChildren(
       if (node !== undefined) pushNode(children, node)
       i = result.nextIndex
     } else {
+      const plugin = pluginBlockNode(token)
+      const node = plugin && (nestHtml || state.htmlStack.length > depth ? deliverInline(state, plugin) : plugin)
+      if (node !== undefined) pushNode(children, node)
       i += 1
     }
   }
 
   return { children, nextIndex: i }
+}
+
+/**
+ * A self-closing block token a plugin pushed with its own tag and no processor
+ * (the json-render plugin's `json-render` token), kept inside containers the way
+ * the top level keeps it.
+ */
+function pluginBlockNode(token: Token): ElementNode | undefined {
+  if (token.nesting !== 0 || token.block !== true || !token.tag) return undefined
+  return [token.tag, processAttributes(token.attrs, { handleJSON: false })] as ElementNode
 }
 
 function processPossibleAttributesSyntax(
@@ -464,6 +477,8 @@ function processBlockChildrenWithSlots(
       }
       i = result.nextIndex
     } else {
+      const node = pluginBlockNode(token)
+      if (node) pushChild(deliverBlock(state, node))
       i += 1
     }
   }

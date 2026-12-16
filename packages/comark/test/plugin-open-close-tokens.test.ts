@@ -161,4 +161,30 @@ describe('markdown-it plugin open/close tokens', () => {
     expect(nodes).toHaveLength(count + 1)
     expect(nodes.at(-1)).toEqual(['p', {}, 'After'])
   })
+
+  it('keeps a self-closing plugin block token inside containers', async () => {
+    // Turns a `widget` fence into one `widget` token, the way the json-render plugin does.
+    const widgetPlugin = (md: any) => {
+      md.core.ruler.after('block', 'widget', (state: any) => {
+        for (const token of state.tokens) {
+          if (token.type !== 'fence' || token.info !== 'widget') continue
+          token.type = 'widget'
+          token.tag = 'widget'
+          token.attrs = [[':data', token.content.trim()]]
+        }
+      })
+    }
+    const plugins = [{ name: 'test-widget', markdownItPlugins: [widgetPlugin] }]
+    const widget = ['widget', { ':data': '{"a":1}' }]
+
+    expect((await parseMarkdown('> ```widget\n> {"a":1}\n> ```', { plugins })).nodes).toEqual([
+      ['blockquote', {}, widget],
+    ])
+    expect((await parseMarkdown('- item\n\n  ```widget\n  {"a":1}\n  ```', { plugins })).nodes).toEqual([
+      ['ul', {}, ['li', {}, ['p', {}, 'item'], widget]],
+    ])
+    expect((await parseMarkdown('::card\n```widget\n{"a":1}\n```\n::', { plugins })).nodes).toEqual([
+      ['card', {}, widget],
+    ])
+  })
 })
