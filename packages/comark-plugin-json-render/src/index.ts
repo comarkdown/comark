@@ -40,6 +40,10 @@ const PATCH_OPS = new Set(['add', 'replace', 'remove', 'move', 'copy', 'test'])
 // Pointer segments that would reach `Object.prototype` (or a constructor) instead of data.
 const UNSAFE_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 const ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/
+// Values `copy` may create in one fence: copying a value into itself doubles it, so a few lines
+// could otherwise allocate millions of nodes. Far above what any real spec copies.
+const MAX_COPIED_VALUES = 50_000
+const MAX_COPY_DEPTH = 256
 const JSON_LITERAL_RE = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)$/
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -181,8 +185,9 @@ function compileSpecStream(source: string, streaming: boolean): JsonRenderSpec |
   if (patches.length === 0) return null
 
   let doc: Record<string, unknown> = { root: '', elements: {} }
+  const budget: CopyBudget = { values: MAX_COPIED_VALUES }
   for (const patch of patches) {
-    const result = applyPatch(doc, patch)
+    const result = applyPatch(doc, patch, budget)
     if (result === undefined) return null
     doc = result
   }
@@ -227,6 +232,44 @@ function getAt(doc: unknown, segments: string[]): unknown {
   return current
 }
 
+/** A container `parentOf()` would create for the segment after it, before it exists. */
+const NEW_ARRAY = Symbol('new array')
+const NEW_OBJECT = Symbol('new object')
+
+/**
+ * Whether `addAt()` would write the value, checked without changing the document, so a patch
+ * that cannot apply leaves no parents behind.
+ */
+function canAddAt(doc: Record<string, unknown>, segments: string[], replace: boolean): boolean {
+  let current: unknown = doc
+  for (let i = 0; i < segments.length - 1; i++) {
+    const segment = segments[i]!
+    const next = segments[i + 1]!
+    const created = next === '-' || ARRAY_INDEX_RE.test(next) ? NEW_ARRAY : NEW_OBJECT
+    if (current === NEW_OBJECT) {
+      current = created
+      continue
+    }
+    let child: unknown
+    if (current === NEW_ARRAY || Array.isArray(current)) {
+      const length = current === NEW_ARRAY ? 0 : (current as unknown[]).length
+      if (!ARRAY_INDEX_RE.test(segment) || Number(segment) > length) return false
+      child = current === NEW_ARRAY ? undefined : (current as unknown[])[Number(segment)]
+    } else if (isPlainObject(current)) {
+      child = Object.hasOwn(current, segment) ? current[segment] : undefined
+    } else {
+      return false
+    }
+    current = typeof child === 'object' && child !== null ? child : created
+  }
+  const last = segments[segments.length - 1]!
+  if (current === NEW_OBJECT || isPlainObject(current)) return true
+  if (current !== NEW_ARRAY && !Array.isArray(current)) return false
+  const length = current === NEW_ARRAY ? 0 : (current as unknown[]).length
+  if (last === '-') return !replace
+  return ARRAY_INDEX_RE.test(last) && (replace ? Number(last) < length : Number(last) <= length)
+}
+
 /** The container holding the last segment, creating missing (or `null`) parents on the way. */
 function parentOf(doc: Record<string, unknown>, segments: string[]): unknown {
   let current: unknown = doc
@@ -235,35 +278,32 @@ function parentOf(doc: Record<string, unknown>, segments: string[]): unknown {
     const next = segments[i + 1]!
     const empty = () => (next === '-' || ARRAY_INDEX_RE.test(next) ? [] : {})
     if (Array.isArray(current)) {
-      if (!ARRAY_INDEX_RE.test(segment) || Number(segment) > current.length) return undefined
       const index = Number(segment)
       if (typeof current[index] !== 'object' || current[index] === null) current[index] = empty()
       current = current[index]
-    } else if (isPlainObject(current)) {
-      if (!Object.hasOwn(current, segment) || typeof current[segment] !== 'object' || current[segment] === null) {
-        defineEntry(current, segment, empty())
-      }
-      current = current[segment]
     } else {
-      return undefined
+      const parent = current as Record<string, unknown>
+      if (!Object.hasOwn(parent, segment) || typeof parent[segment] !== 'object' || parent[segment] === null) {
+        defineEntry(parent, segment, empty())
+      }
+      current = parent[segment]
     }
   }
   return current
 }
 
-function addAt(doc: Record<string, unknown>, segments: string[], value: unknown, replace: boolean) {
+/** Writes the value; `false`, with the document unchanged, when the path cannot hold it. */
+function addAt(doc: Record<string, unknown>, segments: string[], value: unknown, replace: boolean): boolean {
+  if (!canAddAt(doc, segments, replace)) return false
   const parent = parentOf(doc, segments)
   const last = segments[segments.length - 1]!
   if (Array.isArray(parent)) {
-    if (last === '-') {
-      if (!replace) parent.push(value)
-    } else if (ARRAY_INDEX_RE.test(last)) {
-      const index = Number(last)
-      if (replace ? index < parent.length : index <= parent.length) parent.splice(index, replace ? 1 : 0, value)
-    }
-  } else if (isPlainObject(parent)) {
-    defineEntry(parent, last, value)
+    if (last === '-') parent.push(value)
+    else parent.splice(Number(last), replace ? 1 : 0, value)
+  } else {
+    defineEntry(parent as Record<string, unknown>, last, value)
   }
+  return true
 }
 
 function removeAt(doc: Record<string, unknown>, segments: string[]) {
@@ -286,14 +326,50 @@ function deepEqual(a: unknown, b: unknown): boolean {
   )
 }
 
-const clone = (value: unknown): unknown => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
+/** Values `copy` may still create while one SpecStream compiles. */
+interface CopyBudget {
+  values: number
+}
+
+const OVER_BUDGET = Symbol('over budget')
+
+/** Deep copy that stops, before allocating more, once the budget or the depth limit runs out. */
+function cloneWithin(value: unknown, budget: CopyBudget, depth = 0): unknown {
+  if (--budget.values < 0 || depth > MAX_COPY_DEPTH) return OVER_BUDGET
+  if (Array.isArray(value)) {
+    const copy: unknown[] = []
+    for (const item of value) {
+      const itemCopy = cloneWithin(item, budget, depth + 1)
+      if (itemCopy === OVER_BUDGET) return OVER_BUDGET
+      copy.push(itemCopy)
+    }
+    return copy
+  }
+  if (isPlainObject(value)) {
+    const copy: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value)) {
+      const itemCopy = cloneWithin(item, budget, depth + 1)
+      if (itemCopy === OVER_BUDGET) return OVER_BUDGET
+      defineEntry(copy, key, itemCopy)
+    }
+    return copy
+  }
+  return value
+}
+
+const samePointer = (a: string[], b: string[]) => a.length === b.length && a.every((segment, i) => segment === b[i])
 
 /**
  * Applies one patch in place, as `@json-render/core` does: missing parents are created and a
- * patch on a path that cannot exist is skipped. Returns the document (replaced by a patch on
- * the root path), or `undefined` when a `test` fails.
+ * patch on a path that cannot exist is skipped, leaving the document unchanged. Returns the
+ * document (replaced by a patch on the root path), or `undefined` when a `test` fails or
+ * `copy` runs out of budget.
  */
-function applyPatch(doc: Record<string, unknown>, patch: SpecStreamPatch): Record<string, unknown> | undefined {
+function applyPatch(
+  doc: Record<string, unknown>,
+  patch: SpecStreamPatch,
+  budget: CopyBudget
+): Record<string, unknown> | undefined {
   const segments = parsePointer(patch.path)
   if (!segments) return doc
   if (patch.op === 'test') return deepEqual(getAt(doc, segments), patch.value) ? doc : undefined
@@ -305,12 +381,13 @@ function applyPatch(doc: Record<string, unknown>, patch: SpecStreamPatch): Recor
     value = getAt(doc, from)
     if (value === undefined) return doc
     if (patch.op === 'copy') {
-      value = clone(value)
+      value = cloneWithin(value, budget)
+      if (value === OVER_BUDGET) return undefined
     } else {
-      // A value cannot move into itself.
+      // Moving a value onto itself changes nothing, and a value cannot move into itself.
+      if (from.length === 0 || samePointer(from, segments)) return doc
       if (from.length < segments.length && from.every((segment, i) => segment === segments[i])) return doc
-      if (from.length === 0) return doc
-      removeAt(doc, from)
+      return moveAt(doc, from, segments, value)
     }
   }
 
@@ -323,6 +400,29 @@ function applyPatch(doc: Record<string, unknown>, patch: SpecStreamPatch): Recor
   return doc
 }
 
+/**
+ * Removes the value at `from` and adds it at `to`, where `to` is read after the removal as RFC 6902
+ * says. A destination that cannot hold the value leaves the source where it was.
+ */
+function moveAt(doc: Record<string, unknown>, from: string[], to: string[], value: unknown): Record<string, unknown> {
+  // The value replaces the whole document, so where it came from no longer matters.
+  if (to.length === 0) return isPlainObject(value) ? value : doc
+  const parent = getAt(doc, from.slice(0, -1))
+  if (Array.isArray(parent)) {
+    // Removing from an array can shift the destination, so check after removing and put it back.
+    const index = Number(from[from.length - 1])
+    parent.splice(index, 1)
+    if (addAt(doc, to, value, false)) return doc
+    parent.splice(index, 0, value)
+    return doc
+  }
+  // Removing an object key cannot change a destination outside it, so check before removing.
+  if (!canAddAt(doc, to, false)) return doc
+  removeAt(doc, from)
+  addAt(doc, to, value, false)
+  return doc
+}
+
 // #endregion
 
 // #region Partial JSON
@@ -332,6 +432,19 @@ function applyPatch(doc: Record<string, unknown>, patch: SpecStreamPatch): Recor
  * without a value, a dangling `,` or `:` and a cut-off literal (`tru`, `-`, `1e+`), then closes
  * open arrays and objects. `undefined` when the brackets do not match.
  */
+/** `[A-Za-z0-9_.+-]`: a character of a bare JSON literal or number. */
+function isLiteralChar(c: number): boolean {
+  return (
+    (c >= 48 && c <= 57) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    c === 95 /* _ */ ||
+    c === 46 /* . */ ||
+    c === 43 /* + */ ||
+    c === 45 /* - */
+  )
+}
+
 function healPartialJson(source: string): string | undefined {
   const stack: string[] = []
   let inString = false
@@ -375,8 +488,12 @@ function healPartialJson(source: string): string | undefined {
   out = out.trimEnd()
 
   // A cut-off literal or number: `tru`, `nul`, `-`, `12.`, `1e+`.
-  const literal = /[\w.+-]+$/.exec(out)
-  if (literal && !JSON_LITERAL_RE.test(literal[0])) out = out.slice(0, literal.index).trimEnd()
+  // Scanned backwards once: a regex anchored at the end retries from every offset of a long word.
+  let literalStart = out.length
+  while (literalStart > 0 && isLiteralChar(out.charCodeAt(literalStart - 1))) literalStart--
+  if (literalStart < out.length && !JSON_LITERAL_RE.test(out.slice(literalStart))) {
+    out = out.slice(0, literalStart).trimEnd()
+  }
   // A key whose value has not started yet, with or without its `:`.
   if (out.endsWith(':')) out = out.slice(0, -1).trimEnd()
   if (stringIsKey && out.endsWith('"')) out = out.slice(0, stringStart).trimEnd()

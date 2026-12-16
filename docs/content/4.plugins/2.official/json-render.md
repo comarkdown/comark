@@ -258,7 +258,7 @@ A block can also hold a SpecStream, the format json-render streams specs in: one
 {"op":"add","path":"/elements/button","value":{"type":"Button","props":{"label":"Submit"},"children":[]}}
 ```
 
-A path that reaches `__proto__`, `constructor`, or `prototype` is skipped, and a failed `test` leaves the block as a code block.
+A path that reaches `__proto__`, `constructor`, or `prototype` is skipped, and so is an operation whose path cannot hold the value, such as a `move` to an index past the end of an array. A failed `test`, or `copy` operations that create more than 50,000 values in one block, leave the block as a code block.
 
 ### State
 

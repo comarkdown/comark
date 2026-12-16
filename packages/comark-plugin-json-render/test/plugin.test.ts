@@ -127,6 +127,74 @@ describe('json-render plugin', () => {
       expect(spec!.elements.a).not.toBe(spec!.elements.b)
     })
 
+    it('rejects a stream whose copies keep doubling a value', async () => {
+      const bomb = specStream(
+        { op: 'add', path: '/root', value: 'a' },
+        { op: 'add', path: '/state', value: [] },
+        ...Array.from({ length: 26 }, () => ({ op: 'copy', from: '/state', path: '/state/-' }))
+      )
+      const start = performance.now()
+      expect(parseJsonRenderSpec(bomb)).toBe(undefined)
+      expect(parseJsonRenderSpec(bomb, { streaming: true })).toBe(undefined)
+      expectInert((await parse(fence(bomb))).nodes[0])
+      expectInert((await parseStreaming('```spec\n' + bomb + '\n')).nodes[0])
+      expect(performance.now() - start).toBeLessThan(1_000)
+
+      // A few doublings stay well within the budget.
+      const small = specStream(
+        { op: 'add', path: '/root', value: 'a' },
+        { op: 'add', path: '/state', value: [] },
+        ...Array.from({ length: 4 }, () => ({ op: 'copy', from: '/state', path: '/state/-' }))
+      )
+      expect(JSON.stringify(parseJsonRenderSpec(small)!.state)).toBe('[[],[[]],[[],[[]]],[[],[[]],[[],[[]]]]]')
+    })
+
+    it('skips a move whose destination cannot hold the value', () => {
+      const base = [
+        { op: 'add', path: '/root', value: 'list' },
+        { op: 'add', path: '/elements/list', value: { type: 'Stack', props: {}, children: ['a', 'b'] } },
+      ]
+      const children = (...patches: unknown[]) =>
+        parseJsonRenderSpec(specStream(...base, ...patches))!.elements.list.children
+      for (const path of ['/elements/list/children/9', '/elements/list/children/x', '/elements/list/children/-/x']) {
+        expect(children({ op: 'move', from: '/elements/list/children/0', path })).toEqual(['a', 'b'])
+      }
+      // An object key stays where it was, in its place among the other keys.
+      const spec = parseJsonRenderSpec(
+        specStream(...base, { op: 'move', from: '/elements/list', path: '/elements/list2/children/3/x' })
+      )
+      expect(Object.keys(spec!.elements)).toEqual(['list'])
+      expect(spec!.elements.list.children).toEqual(['a', 'b'])
+      const keys = parseJsonRenderSpec(
+        specStream(
+          ...base,
+          { op: 'add', path: '/elements/z', value: { type: 'Text' } },
+          { op: 'move', from: '/elements/list', path: '/elements/z/items/5' }
+        )
+      )
+      expect(Object.keys(keys!.elements)).toEqual(['list', 'z'])
+
+      // Valid moves still apply: to the end, within one array, and onto itself.
+      expect(children({ op: 'move', from: '/elements/list/children/0', path: '/elements/list/children/-' })).toEqual([
+        'b',
+        'a',
+      ])
+      expect(children({ op: 'move', from: '/elements/list/children/0', path: '/elements/list/children/1' })).toEqual([
+        'b',
+        'a',
+      ])
+      expect(children({ op: 'move', from: '/elements/list/children/1', path: '/elements/list/children/1' })).toEqual([
+        'a',
+        'b',
+      ])
+    })
+
+    it('leaves no parents behind for a patch that cannot apply', () => {
+      expect(
+        parseJsonRenderSpec(`${cardStream}\n${specStream({ op: 'add', path: '/state/items/5/x', value: 1 })}`)
+      ).toEqual(card)
+    })
+
     it('rejects the stream when a test operation fails', () => {
       expect(parseJsonRenderSpec(`${cardStream}\n${specStream({ op: 'test', path: '/root', value: 'x' })}`)).toBe(
         undefined
@@ -310,6 +378,14 @@ describe('json-render plugin', () => {
       expect(partial('{"type":"Text","props":{"list":[1,2,')).toEqual({ type: 'Text', props: { list: [1, 2] } })
       expect(partial('{"type":"Text","props":null')).toEqual({ type: 'Text', props: {} })
       expect(partial('{"ty')).toBe(undefined)
+    })
+
+    it('closes a long unfinished string in linear time', () => {
+      const source = '{"type":"Text","props":{"text":"' + 'a'.repeat(32_000)
+      const start = performance.now()
+      const spec = parseJsonRenderSpec(source, { streaming: true })
+      expect(performance.now() - start).toBeLessThan(100)
+      expect(spec!.elements.root!.props).toEqual({ text: 'a'.repeat(32_000) })
     })
 
     it('keeps only elements that have a type, with safe children and slots', () => {
