@@ -509,7 +509,6 @@ overrides:
   comark: workspace:*
   '@comark/nuxt': workspace:*
   '@comark/vue': workspace:*
-  comark-content: https://pkg.pr.new/comark-content@a11353c
 
 importers:
 
@@ -657,8 +656,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/comark
       comark-docs:
-        specifier: github:comarkdown/comark-docs#9a92f4cceda42fb87f62c790ecaa6fbd464b9762
-        version: https://codeload.github.com/comarkdown/comark-docs/tar.gz/9a92f4cceda42fb87f62c790ecaa6fbd464b9762(f36256e75ab530ca769e76859257a651)
+        specifier: github:comarkdown/comark-docs#e1cf1dcc3ad1f11bfa84ab32d4ebb59553a526e1
+        version: https://codeload.github.com/comarkdown/comark-docs/tar.gz/e1cf1dcc3ad1f11bfa84ab32d4ebb59553a526e1(b7171baa725f30c9b0b391e11d79ea64)
       modern-screenshot:
         specifier: 'catalog:'
         version: 4.7.0
@@ -3181,6 +3180,26 @@ packages:
     resolution: {integrity: sha512-RikRlLV2j5QR6Jj5NrJn/CxqZzuWgfya/OuDLng7ZG/ZYQ73drvDGjE0ad8oNk/02/E3W8kQv0hL5LjIK2H0/g==}
     engines: {node: '>=18'}
 
+  '@comark/plugin-beautiful-mermaid@0.10.1':
+    resolution: {integrity: sha512-H4aoFF+HAq6RrW5QPlhLMwCR2oo8xyxTS5y7nJbug3XY9uXSuhaNEqtEukJbCR28M9nN7j/ph8XuzPsxUt+88g==}
+    peerDependencies:
+      '@angular/core': '>=21.0.0 <23.0.0'
+      react: ^19.3.0
+      svelte: ^5.57.1
+      vue: ^3.5.43
+    peerDependenciesMeta:
+      '@angular/core':
+        optional: true
+      react:
+        optional: true
+      svelte:
+        optional: true
+      vue:
+        optional: true
+
+  '@comark/plugin-rangi@0.10.1':
+    resolution: {integrity: sha512-tfZ2A5/i8jkwjVf8JwaxVAxsw1WkQ8NEPkVp7a9JUQ2MktuF8C4kV9H1lbW/HXGbjxrTgF7amucME5OUgj4lgg==}
+
   '@csstools/css-tokenizer@4.0.3':
     resolution: {integrity: sha512-gdkFe/Z4KU1q8Y5S3GYScXGcOnO56dgWwIs5+97Ij1VIKISItOIUlCXUq4VLbdnRclF+SSQ49sLsn3KeV111AA==}
     engines: {node: '>=20.19.0'}
@@ -4769,10 +4788,6 @@ packages:
   '@octokit/webhooks-methods@6.0.0':
     resolution: {integrity: sha512-MFlzzoDJVw/GcbfzVC1RLR36QqkTLUf79vLVO3D+xn7r0QgxnFoLZgtrzxiQErAjFUOdH6fas2KeQJ1yr/qaXQ==}
     engines: {node: '>= 20'}
-
-  '@opentelemetry/api-logs@0.223.0':
-    resolution: {integrity: sha512-Oepm6etVPFCn0VWB1t833iOTgz1eYBDUPxcrOR/XvwzD1+Ag9VzSPSrrKAFNJ/haatj+8CXbG47pZXvdNQKDJw==}
-    engines: {node: '>=8.0.0'}
 
   '@opentelemetry/api-logs@0.223.2':
     resolution: {integrity: sha512-pKr/0bxkzNPhWKTqqSP2KtPVxqmC2oQrWjUjr4EDHrJCCiRkGIN52m2c7ILhCnQkYKmlTQBiESIEeyg0hlmotQ==}
@@ -8292,9 +8307,9 @@ packages:
   colortranslator@5.0.0:
     resolution: {integrity: sha512-Z3UPUKasUVDFCDYAjP2fmlVRf1jFHJv1izAmPjiOa0OCIw1W7iC8PZ2GsoDa8uZv+mKyWopxxStT9q05+27h7w==}
 
-  comark-content@https://pkg.pr.new/comark-content@a11353c:
-    resolution: {integrity: sha512-APrrTiR4mjPgnXmJ6mbpgNsLCBYAWA3tnK0H3Ix0VBM9NbSRWO23E67e/iReNWcKmDEroKe2wKvjx/0yGnv3nw==, tarball: https://pkg.pr.new/comark-content@a11353c}
-    version: 0.6.5
+  comark-content@0.8.0:
+    resolution: {integrity: sha512-sB9Ac+GZrY6Hb7X34b+MbgmzmoGrKZB4eVF1IBNjztX5fIHVWwiIjMdmgwRBKzjRHo1RyYYTJzMpNGxeBNHHng==}
+    engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
       forges: ^0.3.0
@@ -8305,8 +8320,8 @@ packages:
       unstorage:
         optional: true
 
-  comark-docs@https://codeload.github.com/comarkdown/comark-docs/tar.gz/9a92f4cceda42fb87f62c790ecaa6fbd464b9762:
-    resolution: {gitHosted: true, integrity: sha512-Wss51rfLU+7QvD2gaq9pKMaBgLKJjgSS3XYD2pjemmMGYqdljybGSBIcQNWlp3M0kaiQ1k9mr6vZ9DF7JuIHRA==, tarball: https://codeload.github.com/comarkdown/comark-docs/tar.gz/9a92f4cceda42fb87f62c790ecaa6fbd464b9762}
+  comark-docs@https://codeload.github.com/comarkdown/comark-docs/tar.gz/e1cf1dcc3ad1f11bfa84ab32d4ebb59553a526e1:
+    resolution: {gitHosted: true, integrity: sha512-7O4qtYlqoyCBNczLrm62blVcGQ+EryWxZWYzHfRT+v3KlfWhplDrflPzYMHaWjgeHEVStwWuR2+nKp2Y7KBBLw==, tarball: https://codeload.github.com/comarkdown/comark-docs/tar.gz/e1cf1dcc3ad1f11bfa84ab32d4ebb59553a526e1}
     version: 0.0.1
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}
     peerDependencies:
@@ -14481,6 +14496,21 @@ snapshots:
 
   '@colordx/core@7.5.0': {}
 
+  '@comark/plugin-beautiful-mermaid@0.10.1(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(react@19.3.1)(svelte@5.61.0)(vue@3.5.47(typescript@6.0.3))':
+    dependencies:
+      beautiful-mermaid: 1.1.3
+      comark: link:packages/comark
+    optionalDependencies:
+      '@angular/core': 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4)
+      react: 19.3.1
+      svelte: 5.61.0
+      vue: 3.5.47(typescript@6.0.3)
+
+  '@comark/plugin-rangi@0.10.1':
+    dependencies:
+      comark: link:packages/comark
+      rangi: 2.2.0
+
   '@csstools/css-tokenizer@4.0.3': {}
 
   '@devframes/hub-ui-onboard@1.4.0':
@@ -17029,10 +17059,6 @@ snapshots:
 
   '@octokit/webhooks-methods@6.0.0': {}
 
-  '@opentelemetry/api-logs@0.223.0':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-
   '@opentelemetry/api-logs@0.223.2':
     dependencies:
       '@opentelemetry/api': 1.10.0
@@ -19036,10 +19062,10 @@ snapshots:
       '@vercel/cli-config': 0.5.0
       '@vercel/cli-exec': 1.1.0
 
-  '@vercel/otel@2.3.0(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.2(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.2(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))':
+  '@vercel/otel@2.3.0(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.2(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.2(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))':
     dependencies:
       '@opentelemetry/api': 1.10.0
-      '@opentelemetry/api-logs': 0.223.0
+      '@opentelemetry/api-logs': 0.223.2
       '@opentelemetry/instrumentation': 0.223.2(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
       '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-logs': 0.223.2(@opentelemetry/api@1.10.0)
@@ -20071,10 +20097,11 @@ snapshots:
 
   colortranslator@5.0.0: {}
 
-  comark-content@https://pkg.pr.new/comark-content@a11353c(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4)):
+  comark-content@0.8.0(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4)):
     dependencies:
       comark: link:packages/comark
       hookable: 6.1.2
+      nostics: 1.4.0
       pathe: 2.0.3
       picomatch: 4.0.7
       ufo: 1.6.4
@@ -20082,10 +20109,12 @@ snapshots:
       forges: 0.3.2
       unstorage: 1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4)
 
-  comark-docs@https://codeload.github.com/comarkdown/comark-docs/tar.gz/9a92f4cceda42fb87f62c790ecaa6fbd464b9762(f36256e75ab530ca769e76859257a651):
+  comark-docs@https://codeload.github.com/comarkdown/comark-docs/tar.gz/e1cf1dcc3ad1f11bfa84ab32d4ebb59553a526e1(b7171baa725f30c9b0b391e11d79ea64):
     dependencies:
       '@ai-sdk/gateway': 4.0.167(zod@4.6.7)
       '@ai-sdk/vue': 4.0.195(vue@3.5.47(typescript@6.0.3))(zod@4.6.7)
+      '@comark/plugin-beautiful-mermaid': 0.10.1(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(react@19.3.1)(svelte@5.61.0)(vue@3.5.47(typescript@6.0.3))
+      '@comark/plugin-rangi': 0.10.1
       '@comark/vue': link:packages/comark-vue
       '@iconify-json/logos': 1.2.21
       '@iconify-json/lucide': 1.2.165
@@ -20105,13 +20134,13 @@ snapshots:
       '@vercel/analytics': 2.0.1(next@16.5.1(@babel/core@7.29.17(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nuxt@4.7.1(1ac2dfcbdef99b0d1319d57b8ceb2f47))(react@19.3.1)(svelte@5.61.0)(vue@3.5.47(typescript@6.0.3))
       '@vercel/functions': 3.12.2(ws@8.23.1)
       '@vercel/global-config': 1.5.1(@opentelemetry/api@1.10.0)(next@16.5.1(@babel/core@7.29.17(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))
-      '@vercel/otel': 2.3.0(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.2(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.2(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))
+      '@vercel/otel': 2.3.0(@opentelemetry/api-logs@0.223.2)(@opentelemetry/api@1.10.0)(@opentelemetry/instrumentation@0.223.2(@opentelemetry/api@1.10.0)(supports-color@10.2.2))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@0.223.2(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.1(@opentelemetry/api@1.10.0))
       '@vercel/speed-insights': 2.1.1(next@16.5.1(@babel/core@7.29.17(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nuxt@4.7.1(1ac2dfcbdef99b0d1319d57b8ceb2f47))(react@19.3.1)(svelte@5.61.0)(vue@3.5.47(typescript@6.0.3))
       '@vueuse/core': 15.1.0(vue@3.5.47(typescript@6.0.3))
       ai: 7.1.5(zod@4.6.7)
       beautiful-mermaid: 1.1.3
       comark: link:packages/comark
-      comark-content: https://pkg.pr.new/comark-content@a11353c(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4))
+      comark-content: 0.8.0(forges@0.3.2)(unstorage@1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4))
       defu: 6.1.7
       exsolve: 1.2.0
       forges: 0.3.2
@@ -20133,6 +20162,7 @@ snapshots:
       unstorage: 1.17.6(@vercel/functions@3.12.2(ws@8.23.1))(db0@0.3.4)
       zod: 4.6.7
     transitivePeerDependencies:
+      - '@angular/core'
       - '@aws-sdk/credential-provider-web-identity'
       - '@azure/app-configuration'
       - '@azure/cosmos'
