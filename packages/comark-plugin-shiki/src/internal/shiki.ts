@@ -160,6 +160,7 @@ export async function getHighlighter(
           markdown: 'mdc',
           comark: 'mdc',
           'json-render': 'json',
+          spec: 'json',
           'yaml-render': 'yaml',
         },
         engine: createJavaScriptRegexEngine({ forgiving: true }),
