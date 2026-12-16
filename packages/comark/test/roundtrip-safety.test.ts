@@ -263,6 +263,23 @@ describe('link and image serialization', () => {
     }
   })
 
+  it('reads back the alt text it writes', async () => {
+    for (const alt of ['a]b', 'x\\', 'a\\]b', 'a[b]', 'plain alt', '\\[', 'a\\\\b', 'a\\*b', 'my_file']) {
+      const tree = doc(['img', { src: 'i.png', alt }])
+      expect((await parseMarkdown(await renderMarkdown(tree))).nodes).toEqual(tree.nodes)
+    }
+  })
+
+  it.each([
+    ['![a\\]b](i.png)', 'a]b'],
+    ['![x\\\\](i.png)', 'x\\'],
+    ['![\\[a\\]](i.png)', '[a]'],
+    ['![my\\_file \\*c\\*](i.png)', 'my_file *c*'],
+    ['![a\\b](i.png)', 'a\\b'],
+  ])('drops the backslash escapes in the alt of %s', async (md, alt) => {
+    expect(((await parseMarkdown(md)).nodes[0] as any)[2][1].alt).toBe(alt)
+  })
+
   it('does not let alt text or a title break out of the image', async () => {
     const rendered = await renderMarkdown(
       doc(['img', { src: '/a.png', alt: 'a](https://evil.com/x) [', title: 'say "hi" \\ <iframe>' }])

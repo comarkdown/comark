@@ -1,11 +1,10 @@
 const SPECIAL_SCHEME = /^(?:https?|wss?|ftp|file):$/
 
-/** Whether every `open` has a matching `close`; a backslash escapes when `escapes`. */
-function isBalanced(value: string, open: string, close: string, escapes: boolean): boolean {
+/** Whether every `open` has a matching `close`. */
+function isBalanced(value: string, open: string, close: string): boolean {
   let depth = 0
   for (let i = 0; i < value.length; i++) {
-    if (escapes && value[i] === '\\') i++
-    else if (value[i] === open) depth++
+    if (value[i] === open) depth++
     else if (value[i] === close && --depth < 0) return false
   }
   return depth === 0
@@ -33,7 +32,7 @@ export function linkDestination(url: unknown): string {
     }
   }
 
-  const escapeParens = !isBalanced(value, '(', ')', false)
+  const escapeParens = !isBalanced(value, '(', ')')
   let result = ''
   for (let i = 0; i < value.length; i++) {
     const char = value[i]
@@ -61,13 +60,14 @@ export function linkTitle(title: unknown): string {
 }
 
 /**
- * Image alt text. The parser keeps it as markdown source (`a\](b)`), so it is
- * written as-is; only unbalanced brackets, which the parser cannot produce,
- * are escaped so they cannot close the alt and start a new link.
+ * Image alt text. The parser keeps it as markdown source but drops backslash
+ * escapes, so `\` is always escaped, and brackets are escaped when unbalanced
+ * so they cannot close the alt and start a new link.
  */
 export function imageAlt(alt: unknown): string {
   const value = String(alt)
-  return isBalanced(value, '[', ']', true) ? value : value.replace(/(?<!\\)[[\]]/g, '\\$&')
+  const escaped = value.replace(/\\/g, '\\\\')
+  return isBalanced(value, '[', ']') ? escaped : escaped.replace(/[[\]]/g, '\\$&')
 }
 
 /** Whether `url` can be written as an autolink `<url>`. */

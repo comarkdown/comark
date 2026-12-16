@@ -739,7 +739,8 @@ const processors: Record<string, Processor> = {
   image(tokens, start) {
     const token = tokens[start]
     const attrs = processAttributes(token.attrs, { handleJSON: false, filterEmpty: true })
-    attrs.alt = token.content
+    // Keeps the alt as markdown source without its backslash escapes, as CommonMark reads an image description
+    attrs.alt = token.content.replace(/\\([!-/:-@[-`{-~])/g, '$1')
     return processPossibleAttributesSyntax(tokens, { node: ['img', attrs] as Node, nextIndex: start + 1 })
   },
 
