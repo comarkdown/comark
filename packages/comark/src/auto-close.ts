@@ -184,7 +184,7 @@ interface DocState {
   comps: Component[]
   /** EOF is inside a fence, raw block, front matter, or math; its content is never a marker. */
   openShield: boolean
-  /** EOF is inside a fence or raw block, which runs to the end of its container. */
+  /** EOF is inside a fence or raw block in component content, which runs to the end of its container. */
   codeOpen: boolean
 }
 
@@ -224,6 +224,8 @@ function scanBlocks(src: string, o: Opts): DocState {
   let mathOpen = false
   let table = false
   let shielded = -1 // last line that structurally shields what precedes it.
+  // The open fence or raw block started in a component's YAML props, where it is scalar content.
+  let codeInYaml = false
 
   for (let i = 0; i < n; i++) {
     const ls = starts[i]
@@ -248,7 +250,10 @@ function scanBlocks(src: string, o: Opts): DocState {
       const m = RAW_TEXT_OPEN_RE.exec(src.slice(st, en))
       if (m !== null) {
         const tag = m[1].toLowerCase() as RawTag
-        if (!RAW_TEXT_CLOSE_RE[tag].test(src.slice(ls, le))) raw = tag
+        if (!RAW_TEXT_CLOSE_RE[tag].test(src.slice(ls, le))) {
+          raw = tag
+          codeInYaml = comps.length > 0 && comps[comps.length - 1].yaml
+        }
         continue
       }
     }
@@ -268,6 +273,7 @@ function scanBlocks(src: string, o: Opts): DocState {
           if (!(c0 === 96 && isIncompleteInlineFence(src, st, en)) && column - container < 4) {
             fenceLen = run
             fenceCh = c0
+            codeInYaml = comps.length > 0 && comps[comps.length - 1].yaml
             // An outdented fence measures its closer from itself.
             fenceIndent = Math.min(container, column)
             const listColumn = lists.depth > 0 ? lists.columns[lists.depth - 1] : -1
@@ -357,7 +363,7 @@ function scanBlocks(src: string, o: Opts): DocState {
 
   // Nothing is healed while a shielded region is still open at EOF.
   const openShield = fenceLen !== 0 || raw !== null || fmOpen || mathOpen
-  const codeOpen = fenceLen !== 0 || raw !== null
+  const codeOpen = (fenceLen !== 0 || raw !== null) && !codeInYaml
   const doc: DocState = { start: -1, end: -1, docEnd, fmOpen, fmContent, mathOpen, table, comps, openShield, codeOpen }
   if (openShield) return doc
 

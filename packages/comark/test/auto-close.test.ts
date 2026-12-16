@@ -247,6 +247,16 @@ describe('autoCloseMarkdown - Comark Components', () => {
     expect(autoCloseMarkdown('::card\n<pre>\n{a')).toBe('::card\n<pre>\n{a')
   })
 
+  it('reads backticks and tags in component YAML props as scalar content', async () => {
+    expect(autoCloseMarkdown('::card\n---\ntext: |\n  ```spec')).toBe('::card\n---\ntext: |\n  ```spec\n---\n::')
+    expect(autoCloseMarkdown('::card\n---\ntext: |\n  <pre>')).toBe('::card\n---\ntext: |\n  <pre>\n---\n::')
+    expect(((await parseMarkdown('::card\n---\ntext: |\n  ```spec')).nodes[0] as any)[1].text).toBe('```spec\n')
+    // After the props, a fence in the component content is still code.
+    expect(autoCloseMarkdown('::card\n---\ntext: a\n---\n```json\n{"a": 1')).toBe(
+      '::card\n---\ntext: a\n---\n```json\n{"a": 1'
+    )
+  })
+
   it('reads a <script> line inside a code fence as code', () => {
     const closed = '::note\n```diff\n <script setup>\n```\n::\n'
     expect(autoCloseMarkdown(closed)).toBe(closed)
