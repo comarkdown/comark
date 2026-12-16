@@ -62,7 +62,17 @@ export async function one(
     if (parent?.[1].$?.html === 1 && parent[1].$?.block === 1) {
       return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]), beforeSibling)
     }
-    return escapeTextNode(node, atLineStart, beforeSibling)
+    // Handlers trim only the start of the first child and the end of the last
+    // one; without a parent the position is unknown, so both edges count. Strings
+    // compare by value, so an equal later sibling counts as first, which only
+    // writes a reference where a raw space would also have worked.
+    const leading = !parent || parent[2] === node
+    const trailing = !parent || last
+    // A space-only first child touches its next sibling, and a reference before
+    // an inline component (`&nbsp;:badge`) hides the boundary the component needs.
+    const next = leading && !last ? parent?.[3] : undefined
+    const keepLast = Array.isArray(next) && isInlineComponentNode(next as ElementNode, state)
+    return escapeTextNode(node, atLineStart, beforeSibling, leading, trailing, keepLast)
   }
 
   if (node[0] === null) {
@@ -352,8 +362,20 @@ function escapeRawHtmlText(text: string, tag: string, beforeSibling: boolean): s
  * line, so their markers are escaped on the first line only when the node
  * begins one (`atLineStart`) and on every line following an embedded newline.
  */
-function escapeTextNode(text: string, atLineStart: boolean, beforeSibling: boolean): string {
-  const escaped = encodeEdgeSpaces(escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1))
+function escapeTextNode(
+  text: string,
+  atLineStart: boolean,
+  beforeSibling: boolean,
+  leading: boolean,
+  trailing: boolean,
+  keepLast: boolean
+): string {
+  const escaped = encodeEdgeSpaces(
+    escapeInline(text, beforeSibling ? trailingTagOpener(text) : -1),
+    leading,
+    trailing,
+    keepLast
+  )
 
   if (!atLineStart && !escaped.includes('\n')) {
     return escaped
@@ -380,25 +402,55 @@ function isEdgeSpaceCode(code: number): boolean {
   )
 }
 
-/** Any character `trim()` removes from an edge: ASCII whitespace or an {@link isEdgeSpaceCode} one. */
-function isTrimmedCode(code: number): boolean {
-  return code === 0x20 || (code >= 0x09 && code <= 0x0d) || isEdgeSpaceCode(code)
+/** ASCII whitespace `trim()` removes, which Markdown trims as well. */
+function isAsciiSpaceCode(code: number): boolean {
+  return code === 0x20 || (code >= 0x09 && code <= 0x0d)
+}
+
+/** Whether `node` renders as a bare inline component (`:name`), which needs a boundary before it. */
+function isInlineComponentNode(node: ElementNode, state: State): boolean {
+  const tag = node[0]
+  return (
+    typeof tag === 'string' &&
+    state.context.format === 'markdown/comark' &&
+    node[1]?.$?.html !== 1 &&
+    !Object.hasOwn(state.handlers, tag)
+  )
 }
 
 /**
- * Write the Unicode spaces at the edges of a text node as character references.
+ * Write the Unicode spaces at the trimmed edges of a text node as character references.
  * Handlers trim their content (paragraphs, emphasis, list items, the document),
  * and `trim()` also strips U+00A0 and the other Unicode spaces, so `&nbsp;x`
  * came back as `x` and a `&nbsp;` spacer paragraph disappeared. The edge is
  * what `trim()` would remove, so a run that mixes ASCII and Unicode spaces
- * (` \u00a0x`) is covered too; the ASCII characters stay as they are.
+ * (` \u00a0x`) is covered too; the ASCII characters stay as they are. Only the
+ * `leading` and `trailing` edges are rewritten, so spaces next to an inline
+ * sibling stay raw. With `keepLast`, the last character of a space-only node
+ * stays raw for the sibling that follows it.
  */
-function encodeEdgeSpaces(text: string): string {
+function encodeEdgeSpaces(text: string, leading: boolean, trailing: boolean, keepLast: boolean): string {
   let start = 0
-  while (start < text.length && isTrimmedCode(text.charCodeAt(start))) start++
+  let unicode = false
+  if (leading) {
+    for (; start < text.length; start++) {
+      const code = text.charCodeAt(start)
+      if (isEdgeSpaceCode(code)) unicode = true
+      else if (!isAsciiSpaceCode(code)) break
+    }
+  }
   let end = text.length
-  while (end > start && isTrimmedCode(text.charCodeAt(end - 1))) end--
-  if (start === 0 && end === text.length) return text
+  if (trailing) {
+    for (; end > start; end--) {
+      const code = text.charCodeAt(end - 1)
+      if (isEdgeSpaceCode(code)) unicode = true
+      else if (!isAsciiSpaceCode(code)) break
+    }
+  }
+  if (!unicode) return text
+  if (keepLast && start === text.length) {
+    return encodeSpaceRun(text.slice(0, -1)) + text.slice(-1)
+  }
   return encodeSpaceRun(text.slice(0, start)) + text.slice(start, end) + encodeSpaceRun(text.slice(end))
 }
 

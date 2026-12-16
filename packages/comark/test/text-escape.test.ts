@@ -271,4 +271,36 @@ describe('Unicode spaces at text edges', () => {
   it('uses references only at the edges', async () => {
     expect((await renderMarkdown(paragraph('\u00a0a\u00a0b\u2003'))).trim()).toBe('&nbsp;a\u00a0b&#x2003;')
   })
+
+  it('leaves spaces next to an inline sibling raw', async () => {
+    const tree = paragraph('«\u00a0', ['strong', {}, 'bonjour'], '\u00a0»')
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('«\u00a0**bonjour**\u00a0»')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  it('encodes a space-only first child before an inline element', async () => {
+    const tree = paragraph('\u00a0', ['strong', {}, 'b'])
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('&nbsp;**b**')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  for (const space of ['\u00a0', '\ufeff']) {
+    it(`keeps an inline component after ${JSON.stringify(space)}`, async () => {
+      const tree = paragraph(`See${space}`, ['badge', {}], ' here.')
+      const md = await renderMarkdown(tree)
+      expect(md.trim()).toBe(`See${space}:badge here.`)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  for (const space of ['\u00a0', '\u00a0\u00a0']) {
+    it(`keeps an inline component after a leading ${JSON.stringify(space)}`, async () => {
+      const tree = await parseMarkdown(`${space}:badge`)
+      expect(tree.nodes).toEqual([['p', {}, space, ['badge', {}]]])
+      const md = await renderMarkdown(tree)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
 })
