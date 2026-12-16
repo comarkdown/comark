@@ -1,95 +1,11 @@
 <script setup lang="ts">
-import {
-  computed,
-  defineAsyncComponent,
-  defineComponent,
-  getCurrentInstance,
-  h,
-  type Component,
-  type PropType,
-} from 'vue'
-import type { RepeatStatePath, Spec } from '@json-render/core'
-import { getByPath, resolveRepeatItemStatePath, resolveRepeatStatePath } from '@json-render/core'
+import { defineAsyncComponent, defineComponent, getCurrentInstance, h, type Component, type PropType } from 'vue'
+import type { Spec } from '@json-render/core'
 import { JSONUIProvider, Renderer, useStateStore } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
-import UAlert from '@nuxt/ui/components/Alert.vue'
 
 defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
-
-// Shared playground links carry their Markdown, so a spec can come from anyone. json-render's
-// Renderer follows `children` and `slots` without a cycle check or a size limit, and renders a
-// `repeat` element's children once per item of the array at its state path, so a cyclic spec
-// never finishes rendering and a small spec can mount a huge tree.
-const MAX_ELEMENTS = 2000
-
-type GuardElement = { children?: unknown; slots?: unknown; repeat?: { statePath?: unknown } }
-
-/**
- * Whether the tree from `spec.root` is acyclic and mounts at most `MAX_ELEMENTS` elements. It walks
- * the tree the way json-render's Renderer does: a `repeat` renders its children once per item of the
- * array at its own state path in `state`, resolving `{ $item }` paths against the enclosing item.
- */
-function isRenderable(spec: Spec, state: unknown): boolean {
-  const elements = (spec as { elements?: unknown }).elements
-  if (typeof elements !== 'object' || elements === null || Array.isArray(elements)) return false
-  const map = elements as Record<string, GuardElement>
-  let count = 0
-  const visit = (key: unknown, basePath: string | undefined, ancestors: Set<string>): boolean => {
-    if (++count > MAX_ELEMENTS) return false
-    if (typeof key !== 'string' || !Object.hasOwn(map, key)) return true
-    if (ancestors.has(key)) return false
-    const element = map[key]
-    const lists = [element?.children, ...Object.values((element?.slots as Record<string, unknown>) ?? {})]
-    const visitLists = (path: string | undefined): boolean => {
-      for (const list of lists) {
-        if (Array.isArray(list) && !list.every((child) => visit(child, path, ancestors))) return false
-      }
-      return true
-    }
-    ancestors.add(key)
-    let ok: boolean
-    const statePath = element?.repeat?.statePath
-    // json-render treats a falsy `repeat` as no repeat and renders the children directly.
-    if (!element?.repeat) {
-      ok = visitLists(basePath)
-    } else {
-      const isPath = typeof statePath === 'string' || typeof (statePath as { $item?: unknown })?.$item === 'string'
-      const path = isPath ? resolveRepeatStatePath(statePath as RepeatStatePath, basePath) : undefined
-      const items = path === undefined ? undefined : getByPath(state as Record<string, unknown>, path)
-      ok = true
-      if (Array.isArray(items)) {
-        for (let index = 0; ok && index < items.length; index++) {
-          ok = visitLists(resolveRepeatItemStatePath(path!, index))
-        }
-      }
-    }
-    ancestors.delete(key)
-    return ok
-  }
-  return visit(spec.root, undefined, new Set())
-}
-
-/** Renders the spec, or a warning when it cannot render; re-checks whenever json-render state changes. */
-const GuardedRenderer = defineComponent({
-  props: {
-    spec: { type: Object as PropType<Spec>, required: true },
-    registry: { type: Object as PropType<Record<string, Component>>, required: true },
-  },
-  setup(guardProps) {
-    const { state } = useStateStore()
-    const renderable = computed(() => isRenderable(guardProps.spec, state.value))
-    return () =>
-      renderable.value
-        ? h(Renderer, { spec: guardProps.spec, registry: guardProps.registry })
-        : h(UAlert, {
-            color: 'warning',
-            variant: 'soft',
-            icon: 'i-lucide-triangle-alert',
-            title: 'This spec is invalid, references itself, or is too large to render.',
-          })
-  },
-})
 
 const appComponents = getCurrentInstance()?.appContext.components ?? {}
 
@@ -169,7 +85,7 @@ const registry = new Proxy({} as Record<string, Component>, {
     :registry="registry"
     :initial-state="spec.state ?? {}"
   >
-    <GuardedRenderer
+    <Renderer
       :spec="spec"
       :registry="registry"
     />
