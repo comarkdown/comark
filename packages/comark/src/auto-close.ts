@@ -156,7 +156,8 @@ export function autoCloseMarkdown(markdown: string, options: AutoCloseOptions = 
 
   if (doc.fmOpen && doc.fmContent) result = closeDelimiterLine(result, '-', 3)
 
-  if (o.syntax) result = closeComponents(result, source, doc.comps, doc.start >= 0)
+  // Inside an open fence or raw block, a props brace or a `::` closer would only become code.
+  if (o.syntax && !doc.codeOpen) result = closeComponents(result, source, doc.comps, doc.start >= 0)
 
   return result
 }
@@ -183,6 +184,8 @@ interface DocState {
   comps: Component[]
   /** EOF is inside a fence, raw block, front matter, or math; its content is never a marker. */
   openShield: boolean
+  /** EOF is inside a fence or raw block, which runs to the end of its container. */
+  codeOpen: boolean
 }
 
 const RAW_TEXT_OPEN_RE = /^<(script|pre|style|textarea)(\s|>|$)/i
@@ -354,7 +357,8 @@ function scanBlocks(src: string, o: Opts): DocState {
 
   // Nothing is healed while a shielded region is still open at EOF.
   const openShield = fenceLen !== 0 || raw !== null || fmOpen || mathOpen
-  const doc: DocState = { start: -1, end: -1, docEnd, fmOpen, fmContent, mathOpen, table, comps, openShield }
+  const codeOpen = fenceLen !== 0 || raw !== null
+  const doc: DocState = { start: -1, end: -1, docEnd, fmOpen, fmContent, mathOpen, table, comps, openShield, codeOpen }
   if (openShield) return doc
 
   const lineEnd = (i: number) => (i + 1 < n ? starts[i + 1] - 1 : docEnd)
