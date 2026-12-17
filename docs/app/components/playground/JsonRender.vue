@@ -5,7 +5,8 @@ import { JSONUIProvider, Renderer, useStateStore } from '@json-render/vue'
 import { pascalCase } from 'scule'
 import resolveManifestComponent from '~/utils/components-manifest'
 
-defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
+// `loading` is set while a streaming parse ends inside the block.
+defineProps<{ spec?: Spec & { state?: Record<string, unknown> }; loading?: boolean }>()
 
 const appComponents = getCurrentInstance()?.appContext.components ?? {}
 
@@ -88,6 +89,7 @@ const registry = new Proxy({} as Record<string, Component>, {
     <Renderer
       :spec="spec"
       :registry="registry"
+      :loading="loading"
     />
   </JSONUIProvider>
 </template>

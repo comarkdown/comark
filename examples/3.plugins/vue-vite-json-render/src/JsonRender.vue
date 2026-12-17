@@ -9,8 +9,9 @@ import UCard from '@nuxt/ui/components/Card.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import { catalog } from './catalog'
 
-// Comark parses the `:spec` prop of each `json-render` node into this object.
-defineProps<{ spec?: Spec & { state?: Record<string, unknown> } }>()
+// Comark parses the `:spec` prop of each `json-render` node into this object, and sets
+// `loading` while a streaming parse ends inside the block.
+defineProps<{ spec?: Spec & { state?: Record<string, unknown> }; loading?: boolean }>()
 
 const toast = useToast()
 
@@ -65,6 +66,7 @@ const Fallback = defineComponent({
     <Renderer
       :spec="spec ?? null"
       :registry="registry"
+      :loading="loading"
       :fallback="Fallback"
     />
   </JSONUIProvider>

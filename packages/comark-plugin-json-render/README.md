@@ -8,12 +8,15 @@
 [![Documentation](https://img.shields.io/badge/Documentation-black?logo=readme&logoColor=white)](https://comark.dev/plugins/official/json-render)
 [![license](https://img.shields.io/github/license/comarkdown/comark?color=black)](https://github.com/comarkdown/comark/blob/main/LICENSE)
 
-[JSON Render](https://json-render.dev) for [Comark](https://comark.dev). Each `json-render` code block becomes one node that your `JsonRender` component renders with json-render's own `<Renderer>`, so specs keep json-render's state, bindings, actions, and visibility.
+[JSON Render](https://json-render.dev) for [Comark](https://comark.dev). Each `spec` code block becomes one node that your `JsonRender` component renders with json-render's own `<Renderer>`, so specs keep json-render's state, bindings, actions, and visibility.
 
 ## Features
 
 - No dependency on json-render: bring `@json-render/vue`, `@json-render/react`, or `@json-render/svelte`
 - One `json-render` node per block, with the spec as a parsed `spec` prop
+- Reads JSON specs, the single-element shorthand, and json-render's SpecStream (one JSON Patch per line)
+- Renders while a block streams, with a `loading` prop until the fence closes
+- Reads `spec` fences, the fence json-render's inline prompt asks for; set `languages` to read others
 - Leaves validation to json-render: the plugin only parses the JSON
 
 ## Installation
@@ -38,7 +41,9 @@ import JsonRender from './JsonRender.vue'
 </template>
 ```
 
-`JsonRender.vue` receives the spec as its `spec` prop and renders it with json-render's `JSONUIProvider` and `Renderer`. See the [documentation](https://comark.dev/plugins/official/json-render) for React and Svelte.
+`JsonRender.vue` receives the spec as its `spec` prop and renders it with json-render's `JSONUIProvider` and `Renderer`. While a streamed block is still open it also receives `loading: true`; pass it on to `<Renderer :loading="loading">`.
+
+Read `json-render` fences too with `jsonRender({ languages: ['spec', 'json-render'] })`. See the [documentation](https://comark.dev/plugins/official/json-render) for React and Svelte.
 
 ## License
 

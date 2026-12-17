@@ -165,7 +165,7 @@ items:
     description: Syntax highlighting for code blocks, with multi-theme support and on-demand language loading.
   - icon: i-lucide-braces
     title: json-render
-    description: Declarative UI specs in json-render code blocks, rendered by json-render with state and actions.
+    description: Declarative UI specs in spec code blocks, rendered by json-render with state and actions.
   - icon: i-simple-icons-mermaid
     title: Mermaid
     description: Flowcharts and diagrams rendered from mermaid code blocks.

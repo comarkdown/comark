@@ -223,8 +223,8 @@ describe('autoCloseMarkdown - Comark Components', () => {
   })
 
   it('measures a closing code fence against its innermost component', () => {
-    // 4+ spaces past the component is code content: `**bold` stays code and only `::box` gets closed.
-    expect(autoCloseMarkdown('::box\n```\n::a\n    ```\n::\n**bold')).toBe('::box\n```\n::a\n    ```\n::\n**bold\n::')
+    // 4+ spaces past the component is code content: `**bold` stays code, and so would a `::` closer.
+    expect(autoCloseMarkdown('::box\n```\n::a\n    ```\n::\n**bold')).toBe('::box\n```\n::a\n    ```\n::\n**bold')
     // The children of `::box` sit at column 0, even when the fence itself is indented.
     const indentedFence = '::box\n  ```md\n    ```js\n    ```\n  ```\n::'
     expect(autoCloseMarkdown(indentedFence)).toBe(indentedFence)
@@ -235,6 +235,25 @@ describe('autoCloseMarkdown - Comark Components', () => {
     // Within 3 spaces of `:::inner` still closes.
     expect(autoCloseMarkdown('::box\n  :::inner\n  ```\n  x\n     ```\n  :::\n::\n**bold')).toBe(
       '::box\n  :::inner\n  ```\n  x\n     ```\n  :::\n::\n**bold**'
+    )
+  })
+
+  it('adds no props brace or component closer inside a fence open at the end', () => {
+    // The fence runs to the end of the component either way, so both would only show up as code.
+    expect(autoCloseMarkdown('::card\n```json\n{"a": 1')).toBe('::card\n```json\n{"a": 1')
+    expect(autoCloseMarkdown('::card\n:::inner\n```js\nconst a = {b', { dropTrailingOpeners: true })).toBe(
+      '::card\n:::inner\n```js\nconst a = {b'
+    )
+    expect(autoCloseMarkdown('::card\n<pre>\n{a')).toBe('::card\n<pre>\n{a')
+  })
+
+  it('reads backticks and tags in component YAML props as scalar content', async () => {
+    expect(autoCloseMarkdown('::card\n---\ntext: |\n  ```spec')).toBe('::card\n---\ntext: |\n  ```spec\n---\n::')
+    expect(autoCloseMarkdown('::card\n---\ntext: |\n  <pre>')).toBe('::card\n---\ntext: |\n  <pre>\n---\n::')
+    expect(((await parseMarkdown('::card\n---\ntext: |\n  ```spec')).nodes[0] as any)[1].text).toBe('```spec\n')
+    // After the props, a fence in the component content is still code.
+    expect(autoCloseMarkdown('::card\n---\ntext: a\n---\n```json\n{"a": 1')).toBe(
+      '::card\n---\ntext: a\n---\n```json\n{"a": 1'
     )
   })
 
