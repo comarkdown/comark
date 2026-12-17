@@ -543,6 +543,15 @@ describe('soft line breaks after inline HTML', () => {
   it('keeps a softbreak after a processing instruction', async () => {
     expect((await parseMarkdown('<?php echo 1; ?>\nafter')).nodes).toEqual([['p', {}, '<?php echo 1; ?>\nafter']])
   })
+
+  it('drops a softbreak after block HTML close or void tags in any case', async () => {
+    expect((await parseMarkdown('before <div>x</Div>\nafter')).nodes).toEqual([
+      ['p', {}, 'before ', ['div', { $: { html: 1, block: 0 } }, 'x'], 'after'],
+    ])
+    expect((await parseMarkdown('before <Br>\nafter')).nodes).toEqual([
+      ['p', {}, 'before ', ['Br', { $: { html: 1, block: 0 } }], 'after'],
+    ])
+  })
 })
 
 describe('stray HTML close tags', () => {

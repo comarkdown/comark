@@ -84,8 +84,9 @@ function precedingHtmlSuppressesSoftbreak(tokens: Token[], start: number): boole
   const previous = tokens[start - 1]
   if (previous.type !== 'html_inline') return false
   const parsed = parseHtmlInline(previous.content || '')
-  if (parsed.kind === 'close') return htmlBlockTags.has(parsed.tag)
-  return parsed.kind === 'open' && parsed.selfClosing && htmlBlockTags.has(parsed.tag)
+  const tag = parsed.kind === 'close' || parsed.kind === 'open' ? parsed.tag.toLowerCase() : ''
+  if (parsed.kind === 'close') return htmlBlockTags.has(tag)
+  return parsed.kind === 'open' && parsed.selfClosing && htmlBlockTags.has(tag)
 }
 
 type ProcessorResult = {
