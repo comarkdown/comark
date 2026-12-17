@@ -574,6 +574,16 @@ function isUnclosedAtEnd(token: Token, sourceLines: number): boolean {
   return end >= sourceLines && countLines(token.content) === end - start - 1
 }
 
+/** The body without a last line that starts the closing fence but is shorter than it. */
+function withoutPartialCloser(content: string, markup: string): string {
+  const lineStart = content.lastIndexOf('\n', content.length - 2) + 1
+  const line = content.slice(lineStart).trim()
+  const marker = markup[0]
+  if (line.length === 0 || line.length >= markup.length || marker === undefined) return content
+  for (let i = 0; i < line.length; i++) if (line[i] !== marker) return content
+  return content.slice(0, lineStart)
+}
+
 function markdownItJsonRender(md: MarkdownExit, languages: readonly string[] = DEFAULT_LANGUAGES) {
   const fenceLanguages = new Set(languages)
   md.core.ruler.after('block', 'json-render', (state) => {
@@ -583,11 +593,18 @@ function markdownItJsonRender(md: MarkdownExit, languages: readonly string[] = D
     for (const token of state.tokens) {
       if (token.type !== 'fence' || !fenceLanguages.has(token.info.trim())) continue
       const loading = streaming && isUnclosedAtEnd(token, sourceLines)
-      const spec = parseJsonRenderSpec(token.content, { streaming: loading })
-      if (!spec) continue
+      let spec = parseJsonRenderSpec(token.content, { streaming: loading })
+      if (!spec && loading) {
+        // The closing fence may be half typed (`` `` ``): read the body without it.
+        const body = withoutPartialCloser(token.content, token.markup)
+        if (body !== token.content) spec = parseJsonRenderSpec(body, { streaming: true })
+      }
+      // A closed fence that is not a spec stays a code block. While it streams, the node
+      // waits for its spec instead, so the block never flashes as code first.
+      if (!spec && !loading) continue
       token.type = 'json-render'
       token.tag = 'json-render'
-      token.attrs = [[':spec', JSON.stringify(spec)]]
+      token.attrs = spec ? [[':spec', JSON.stringify(spec)]] : []
       if (loading) token.attrs.push([':loading', 'true'])
     }
   })

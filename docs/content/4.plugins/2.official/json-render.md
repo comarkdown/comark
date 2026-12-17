@@ -271,10 +271,10 @@ Where you put json-render's provider decides how far state reaches:
 
 When you parse with `{ streaming: true }`, as `<Markdown streaming>` does, a block renders while the model is still writing it:
 
-- A **SpecStream** applies every complete line. The node appears once a line sets `root`, and each element shows up as its line arrives; until then `<Renderer>` renders nothing for the missing element.
+- A **SpecStream** applies every complete line. The spec appears once a line sets `root`, and each element shows up as its line arrives; until then `<Renderer>` renders nothing for the missing element.
 - A **JSON spec** is closed where it stops: an open string is ended, a key without a value and a cut-off literal such as `tru` are dropped, and open arrays and objects are closed. Elements that have no `type` yet are left out, and every element gets `props`.
 
-Until the closing fence arrives, the node carries `loading`, so `JsonRender` receives `loading: true` and can pass it to `<Renderer>`. Once the fence closes, or in a parse without `streaming`, a body that is not a valid spec or SpecStream stays a code block.
+Until the closing fence arrives, the node carries `loading`, so `JsonRender` receives `loading: true` and can pass it to `<Renderer>`. The block never shows as a code block while it streams: from the opening fence until the first spec arrives, `JsonRender` receives `loading: true` and no `spec`, so `<Renderer :spec="spec ?? null">` renders nothing, or you can show a placeholder. A half-typed closing fence does not interrupt the spec either. Once the fence closes, or in a parse without `streaming`, a body that is not a valid spec or SpecStream stays a code block.
 
 ---
 
@@ -295,7 +295,7 @@ jsonRender({ languages: ['spec', 'json-render'] })
 
 **Returns:** `ComarkPlugin`
 
-Each node looks like this, with `:loading` only while a streaming parse ends inside the block:
+Each node looks like this, with `:loading` only while a streaming parse ends inside the block. A streaming block that has no spec yet has only `:loading`:
 
 ```ts
 ['json-render', { ':spec': '{"root":"card","elements":{...}}', ':loading': 'true' }]

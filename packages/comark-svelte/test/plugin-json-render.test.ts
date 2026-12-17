@@ -27,4 +27,14 @@ describe('@comark/svelte plugin-json-render', () => {
     )
     expect(html(await parseMarkdown(markdown, { plugins: [jsonRender()] }))).toContain('data-loading="false"')
   })
+
+  it('passes loading without a spec before the first spec arrives', async () => {
+    const tree = await createMarkdownParser({ plugins: [jsonRender()] })('```spec\n{"ro', { streaming: true })
+
+    const { body } = render(MarkdownDocument, { props: { value: tree, components: { JsonRender } } })
+
+    const text = body.replace(/<!--[^>]*-->/g, '')
+    expect(text).toContain('<div class="json-render" data-loading="true">undefined:</div>')
+    expect(text).not.toContain('<pre')
+  })
 })

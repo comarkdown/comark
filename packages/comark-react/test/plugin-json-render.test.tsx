@@ -48,4 +48,24 @@ describe('@comark/react plugin-json-render', () => {
 
     expect(received).toEqual([true, undefined])
   })
+
+  it('passes loading without a spec before the first spec arrives', async () => {
+    let received: unknown[] = []
+    const JsonRender = (props: { spec?: unknown; loading?: boolean }) => {
+      received = [props.spec, props.loading]
+      return <div className="json-render" />
+    }
+    const tree = await createMarkdownParser({ plugins: [jsonRender()] })('```spec\n{"ro', { streaming: true })
+
+    const html = renderToString(
+      <MarkdownDocument
+        value={tree}
+        components={{ JsonRender }}
+      />
+    )
+
+    expect(html).toContain('<div class="json-render"></div>')
+    expect(html).not.toContain('<pre')
+    expect(received).toEqual([undefined, true])
+  })
 })

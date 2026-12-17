@@ -47,4 +47,24 @@ describe('@comark/vue plugin-json-render', () => {
 
     expect(received).toEqual([true, false])
   })
+
+  it('passes loading without a spec before the first spec arrives', async () => {
+    let received: unknown[] = []
+    const JsonRender = defineComponent({
+      props: { spec: Object, loading: Boolean },
+      setup(props) {
+        received = [props.spec, props.loading]
+        return () => h('div', { class: 'json-render' })
+      },
+    })
+    const tree = await createMarkdownParser({ plugins: [jsonRender()] })('```spec\n{"ro', { streaming: true })
+
+    const html = await renderToString(
+      createSSRApp({ render: () => h(MarkdownDocument, { value: tree, components: { JsonRender } }) })
+    )
+
+    expect(html).toContain('<div class="json-render"></div>')
+    expect(html).not.toContain('<pre')
+    expect(received).toEqual([undefined, true])
+  })
 })

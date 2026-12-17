@@ -137,7 +137,8 @@ describe('json-render plugin', () => {
       expect(parseJsonRenderSpec(bomb)).toBe(undefined)
       expect(parseJsonRenderSpec(bomb, { streaming: true })).toBe(undefined)
       expectInert((await parse(fence(bomb))).nodes[0])
-      expectInert((await parseStreaming('```spec\n' + bomb + '\n')).nodes[0])
+      // While the fence streams, the node waits without a spec instead of showing code.
+      expect((await parseStreaming('```spec\n' + bomb + '\n')).nodes).toEqual([['json-render', { ':loading': 'true' }]])
       expect(performance.now() - start).toBeLessThan(1_000)
 
       // A few doublings stay well within the budget.
@@ -273,8 +274,14 @@ describe('json-render plugin', () => {
     it('waits for a root before emitting a node', async () => {
       const body = specStream({ op: 'add', path: '/elements/a', value: { type: 'Text', props: {} } })
       expectInert((await parse(fence(body))).nodes[0])
+      expect((await parseStreaming('```spec\n' + body)).nodes).toEqual([['json-render', { ':loading': 'true' }]])
       const doc = await parseStreaming('```spec\n' + specStream({ op: 'add', path: '/root', value: 'a' }))
       expect(specOf(doc.nodes[0])).toEqual({ root: 'a', elements: {} })
+    })
+
+    it('leaves a closed fence that is not a spec as a code block', async () => {
+      expectInert((await parse(fence('not json'))).nodes[0])
+      expectInert((await parseStreaming(fence('not json') + '\n\nNext')).nodes[0])
     })
 
     it('leaves a closed fence with a line that is not a patch as a code block', async () => {
@@ -289,13 +296,14 @@ describe('json-render plugin', () => {
       let frames = 0
       for (let i = '```spec\n'.length; i <= source.length; i++) {
         const node = (await parseStreaming(source.slice(0, i))).nodes[0] as any
-        if (node[0] !== 'json-render') {
+        expect(node[0]).toBe('json-render')
+        expect(node[1][':loading']).toBe('true')
+        if (node[1][':spec'] === undefined) {
           // No root yet: the first line has not finished streaming.
           expect(i).toBeLessThanOrEqual('```spec\n'.length + cardStream.indexOf('\n'))
           continue
         }
         frames++
-        expect(node[1][':loading']).toBe('true')
         const spec = specOf(node)
         expect(spec.root).toBe('card')
         expect(Object.keys(spec.elements).every((key) => card.elements[key as keyof typeof card.elements])).toBe(true)
@@ -406,8 +414,9 @@ describe('json-render plugin', () => {
       const source = '```spec\n' + JSON.stringify(card, null, 2)
       for (let i = 8; i <= source.length; i += 3) {
         const node = (await parseStreaming(source.slice(0, i))).nodes[0] as any
-        if (node[0] === 'json-render') {
-          expect(node[1][':loading']).toBe('true')
+        expect(node[0]).toBe('json-render')
+        expect(node[1][':loading']).toBe('true')
+        if (node[1][':spec'] !== undefined) {
           // The root shows up while its name is still streaming.
           expect(card.root.startsWith(specOf(node).root)).toBe(true)
         }
@@ -427,6 +436,45 @@ describe('json-render plugin', () => {
     it('marks a node in a fence a streaming parse ends inside', async () => {
       const doc = await parseStreaming('```spec\n' + JSON.stringify(card))
       expect(doc.nodes).toEqual([['json-render', { ':spec': JSON.stringify(card), ':loading': 'true' }]])
+    })
+
+    it('waits without a spec, instead of showing code, until the first spec arrives', async () => {
+      for (const markdown of [
+        '```spec',
+        '```spec\n',
+        '```spec\n{"op":"add","path":"/root","value":"card',
+        '```spec\n{"ro',
+      ]) {
+        expect((await parseStreaming(markdown)).nodes).toEqual([['json-render', { ':loading': 'true' }]])
+      }
+      // Outside a streaming parse the same text is a code block.
+      expectInert((await parse('```spec\n{"ro')).nodes[0])
+    })
+
+    it('keeps the spec while the closing fence is half typed', async () => {
+      const node = ['json-render', { ':spec': JSON.stringify(card), ':loading': 'true' }]
+      const body = JSON.stringify(card)
+      // Without auto-close, the half-typed closer reaches the fence body.
+      const parseRaw = (markdown: string) =>
+        createMarkdownParser({ plugins: [jsonRender()], autoClose: false })(markdown, { streaming: true })
+      for (const closer of ['`', '``', '`` ']) {
+        expect((await parseRaw(`\`\`\`spec\n${body}\n${closer}`)).nodes).toEqual([node])
+        expect((await parseStreaming(`\`\`\`spec\n${body}\n${closer}`)).nodes).toEqual([node])
+      }
+      for (const closer of ['~', '~~']) {
+        expect((await parseRaw(`~~~spec\n${body}\n${closer}`)).nodes).toEqual([node])
+      }
+      // A run as long as the opener closes the fence.
+      expect((await parseRaw(`\`\`\`spec\n${body}\n\`\`\``)).nodes).toEqual([
+        ['json-render', { ':spec': JSON.stringify(card) }],
+      ])
+      // Backticks inside the JSON are kept.
+      const ticks = { type: 'Text', props: { text: '``' } }
+      expect(
+        specOf((await parseRaw('```spec\n' + JSON.stringify(ticks) + '\n`')).nodes[0]).elements.root.props
+      ).toEqual({
+        text: '``',
+      })
     })
 
     it('drops the mark once the fence closes', async () => {
