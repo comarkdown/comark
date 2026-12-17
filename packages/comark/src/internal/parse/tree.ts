@@ -8,6 +8,86 @@ import { textContent } from 'comark/utils'
 const inlineTags = new Set(['strong', 'em', 'del', 'code', 'a', 'span', 'sub', 'sup', 'kbd'])
 // `::tag` components that should fold into a single same-tagged child.
 const WRAPPER_TAGS = new Set(['ul', 'ol', 'table', 'blockquote', 'pre'])
+// Block-level HTML tags (and `br`, which is already a line break): a softbreak
+// right after one is whitespace between markup, not text content.
+const htmlBlockTags = new Set([
+  'address',
+  'article',
+  'aside',
+  'base',
+  'basefont',
+  'blockquote',
+  'body',
+  'br',
+  'caption',
+  'center',
+  'col',
+  'colgroup',
+  'dd',
+  'details',
+  'dialog',
+  'dir',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'frame',
+  'frameset',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hr',
+  'html',
+  'iframe',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'menu',
+  'menuitem',
+  'nav',
+  'noframes',
+  'ol',
+  'optgroup',
+  'option',
+  'p',
+  'param',
+  'pre',
+  'script',
+  'search',
+  'section',
+  'style',
+  'summary',
+  'table',
+  'tbody',
+  'td',
+  'textarea',
+  'tfoot',
+  'th',
+  'thead',
+  'title',
+  'tr',
+  'track',
+  'ul',
+])
+
+function precedingHtmlSuppressesSoftbreak(tokens: Token[], start: number): boolean {
+  const previous = tokens[start - 1]
+  if (previous.type !== 'html_inline') return false
+  const parsed = parseHtmlInline(previous.content || '')
+  const tag = parsed.kind === 'close' || parsed.kind === 'open' ? parsed.tag.toLowerCase() : ''
+  if (parsed.kind === 'close') return htmlBlockTags.has(tag)
+  return parsed.kind === 'open' && parsed.selfClosing && htmlBlockTags.has(tag)
+}
 
 type ProcessorResult = {
   nextIndex: number
@@ -641,7 +721,7 @@ const processors: Record<string, Processor> = {
   // Softbreaks inside open HTML are paragraph separators, not text content
   softbreak: (tokens, start, state) => ({
     nextIndex: start + 1,
-    node: state.htmlStack.length > 0 || tokens[start - 1].type === 'html_inline' ? undefined : '\n',
+    node: state.htmlStack.length > 0 || precedingHtmlSuppressesSoftbreak(tokens, start) ? undefined : '\n',
   }),
   code_block: codeBlockProcessor,
   fenced_code_block: codeBlockProcessor,
