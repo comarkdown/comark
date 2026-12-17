@@ -46,6 +46,11 @@ const MAX_COPIED_VALUES = 50_000
 const MAX_COPY_DEPTH = 256
 const JSON_LITERAL_RE = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)$/
 
+// `Object.hasOwn` needs ES2022, and apps may type-check this source against ES2020.
+function hasOwn(value: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key)
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -223,7 +228,7 @@ function getAt(doc: unknown, segments: string[]): unknown {
     if (Array.isArray(current)) {
       if (!ARRAY_INDEX_RE.test(segment)) return undefined
       current = current[Number(segment)]
-    } else if (isPlainObject(current) && Object.hasOwn(current, segment)) {
+    } else if (isPlainObject(current) && hasOwn(current, segment)) {
       current = current[segment]
     } else {
       return undefined
@@ -256,7 +261,7 @@ function canAddAt(doc: Record<string, unknown>, segments: string[], replace: boo
       if (!ARRAY_INDEX_RE.test(segment) || Number(segment) > length) return false
       child = current === NEW_ARRAY ? undefined : (current as unknown[])[Number(segment)]
     } else if (isPlainObject(current)) {
-      child = Object.hasOwn(current, segment) ? current[segment] : undefined
+      child = hasOwn(current, segment) ? current[segment] : undefined
     } else {
       return false
     }
@@ -283,7 +288,7 @@ function parentOf(doc: Record<string, unknown>, segments: string[]): unknown {
       current = current[index]
     } else {
       const parent = current as Record<string, unknown>
-      if (!Object.hasOwn(parent, segment) || typeof parent[segment] !== 'object' || parent[segment] === null) {
+      if (!hasOwn(parent, segment) || typeof parent[segment] !== 'object' || parent[segment] === null) {
         defineEntry(parent, segment, empty())
       }
       current = parent[segment]
@@ -321,9 +326,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((item, i) => deepEqual(item, b[i]))
   if (!isPlainObject(a) || !isPlainObject(b)) return false
   const keys = Object.keys(a)
-  return (
-    keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && deepEqual(a[key], b[key]))
-  )
+  return keys.length === Object.keys(b).length && keys.every((key) => hasOwn(b, key) && deepEqual(a[key], b[key]))
 }
 
 /** Values `copy` may still create while one SpecStream compiles. */
