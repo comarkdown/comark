@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseFrontmatter } from '../src/plugins/frontmatter'
+import frontmatter, { parseFrontmatter } from '../src/plugins/frontmatter'
 import { renderFrontmatter } from '../src/render/index'
 import { createMarkdownParser, parseMarkdown } from '../src/index'
 
@@ -477,5 +477,67 @@ describe('frontmatter default plugin', () => {
     const tree = await parseStream('---\ntitle: He', { streaming: true })
     expect(tree.frontmatter).toEqual({})
     expect(JSON.stringify(tree.nodes)).toContain('title: He')
+  })
+})
+
+describe('frontmatter plugin onError', () => {
+  const simple = '---\na: &a [1, 2]\nb: *a\n---\n\nBody'
+  const circular = '---\na: &a\n  self: *a\n---\n\nBody'
+  const excessive = `---\nbig: &a\n${Array.from({ length: 200 }, (_, i) => `  k${i}: 1`).join('\n')}\n${Array.from({ length: 100 }, (_, i) => `r${i}: *a`).join('\n')}\n---\n\nBody`
+
+  describe.each([
+    ['simple', simple],
+    ['circular', circular],
+    ['excessive', excessive],
+  ])('%s alias', (_name, input) => {
+    it('warns and falls back to empty frontmatter by default', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const result = await parseMarkdown(input)
+      expect(result.frontmatter).toEqual({})
+      expect(result.nodes).toEqual([['p', {}, 'Body']])
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn.mock.calls[0][0]).toContain('invalid YAML frontmatter')
+      warn.mockRestore()
+    })
+
+    it("rejects with onError: 'throw'", async () => {
+      await expect(parseMarkdown(input, { plugins: [frontmatter({ onError: 'throw' })] })).rejects.toThrow()
+    })
+
+    it('calls an onError callback and falls back to empty frontmatter without warning', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const onError = vi.fn()
+      const result = await parseMarkdown(input, { plugins: [frontmatter({ onError })] })
+      expect(onError).toHaveBeenCalledOnce()
+      const [error, context] = onError.mock.calls[0]
+      expect(error).toBeInstanceOf(Error)
+      expect(context.frontmatterText).toBe(input.slice('---\n'.length, input.indexOf('\n---\n\nBody')))
+      expect(result.frontmatter).toEqual({})
+      expect(result.nodes).toEqual([['p', {}, 'Body']])
+      expect(warn).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
+  })
+
+  it("explicit onError: 'warn' behaves like the default", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await parseMarkdown('---\nfoo: [1,2\n---\n\nBody', { plugins: [frontmatter({ onError: 'warn' })] })
+    expect(result.frontmatter).toEqual({})
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('propagates an error thrown by the callback', async () => {
+    const onError = () => {
+      throw new Error('boom')
+    }
+    await expect(parseMarkdown(circular, { plugins: [frontmatter({ onError })] })).rejects.toThrow('boom')
+  })
+
+  it('does not call onError for valid frontmatter', async () => {
+    const onError = vi.fn()
+    const result = await parseMarkdown('---\ntitle: Hi\n---\n\nBody', { plugins: [frontmatter({ onError })] })
+    expect(onError).not.toHaveBeenCalled()
+    expect(result.frontmatter).toEqual({ title: 'Hi' })
   })
 })

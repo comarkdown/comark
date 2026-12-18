@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createMarkdownParser, defineComarkPlugin, parseMarkdown } from '../../src/index'
 import security from '../../src/plugins/security'
 import { textContent } from '../../src/utils/index.ts'
@@ -452,10 +452,25 @@ description: "javascript: tips and tricks"
     })
   })
 
-  it('checks an aliased array under its URL key too', async () => {
-    const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
+  it('checks a shared array under its URL key too', async () => {
+    const shared = ['javascript:alert(1)']
+    const setFrontmatter = defineComarkPlugin(() => ({
+      name: 'set-frontmatter',
+      pre(state) {
+        state.frontmatter = { tags: shared, links: shared }
+      },
+    }))
+    const tree = await parseMarkdown('hi', { plugins: [setFrontmatter(), security()] })
 
     expect(tree.frontmatter).toEqual({ tags: [], links: [] })
+  })
+
+  it('rejects aliased YAML frontmatter instead of sharing arrays', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
+    warn.mockRestore()
+
+    expect(tree.frontmatter).toEqual({})
   })
 })
 
