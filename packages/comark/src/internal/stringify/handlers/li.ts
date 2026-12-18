@@ -3,6 +3,7 @@ import type { ElementNode, Node } from 'comark'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, userBlockAttrs } from '../attributes.ts'
 import { inlineTags } from './html.ts'
+import { trimAscii, trimEndAscii } from '../trim.ts'
 
 // Block elements that need explicit indentation in list items.
 // Note: ol/ul are handled by their own handlers, which indent by the `listIndent` this item sets.
@@ -55,8 +56,8 @@ export async function li(node: ElementNode, state: State) {
         // Opening the item, the block's first line follows the marker; the rest still need its indent.
         const indented = indent(await state.one(child, state, node), { width: prefixWidth, ignoreFirstLine: !result })
         result = result
-          ? result.trimEnd() + (loose ? '\n\n' : '\n') + indented.trimEnd() + '\n'
-          : indented.trimEnd() + '\n'
+          ? trimEndAscii(result) + (loose ? '\n\n' : '\n') + trimEndAscii(indented) + '\n'
+          : trimEndAscii(indented) + '\n'
         continue
       }
 
@@ -66,13 +67,13 @@ export async function li(node: ElementNode, state: State) {
         let from = 0
         while (list.charCodeAt(from) === 10) from++
         list = list.slice(from)
-        result = result.trimEnd() + '\n\n' + list
+        result = trimEndAscii(result) + '\n\n' + list
         continue
       }
 
       if (result && (tag === 'p' || (tag === null && !hasInlineContent))) {
         const indented = indent(await state.one(child, state, node), { width: prefixWidth })
-        result = result.trimEnd() + '\n\n' + indented.trimEnd() + '\n'
+        result = trimEndAscii(result) + '\n\n' + trimEndAscii(indented) + '\n'
         continue
       }
 
@@ -81,14 +82,24 @@ export async function li(node: ElementNode, state: State) {
         const indented = indent(await state.one(child, state), { width: prefixWidth, ignoreFirstLine: !result })
         // A tag cannot interrupt a paragraph in CommonMark, so `markdown/html` needs a blank line before it.
         const separator = state.context.format === 'markdown/comark' ? '\n' : '\n\n'
-        result = result ? result.trimEnd() + separator + indented.trimEnd() + '\n' : indented.trimEnd() + '\n'
+        result = result
+          ? trimEndAscii(result) + separator + trimEndAscii(indented) + '\n'
+          : trimEndAscii(indented) + '\n'
         continue
       }
     }
     const lineStart = result === '' || result.endsWith('\n')
-    result += await state.one(child, state, node, lineStart, index === children.length - 1)
+    result += await state.one(
+      child,
+      state,
+      node,
+      lineStart,
+      index === children.length - 1,
+      index === 0,
+      children[index + 1]
+    )
   }
-  result = result.trim()
+  result = trimAscii(result)
 
   state.applyContext(revert)
 

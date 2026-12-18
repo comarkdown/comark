@@ -41,14 +41,18 @@ export function sourceNode(node: ElementNode): ElementNode {
 /**
  * Render a single node. When `atLineStart` is true, leading block markers in
  * text nodes are escaped. Unless `last` says nothing follows, a tag opener a text
- * node ends with is escaped too.
+ * node ends with is escaped too. A loop over a parent's children passes `first`
+ * and the `next` sibling, which place the Unicode spaces a text node writes as
+ * character references (see {@link encodeEdgeSpaces}).
  */
 export async function one(
   node: Node,
   state: State,
   parent?: ElementNode,
   atLineStart = false,
-  last = false
+  last = false,
+  first?: boolean,
+  next?: Node
 ): Promise<string> {
   if (typeof node === 'string') {
     const beforeSibling = !last
@@ -62,16 +66,19 @@ export async function one(
     if (parent?.[1].$?.html === 1 && parent[1].$?.block === 1) {
       return state.context.rawHtmlText === 'verbatim' ? node : escapeRawHtmlText(node, String(parent[0]), beforeSibling)
     }
-    // Handlers trim only the start of the first child and the end of the last
-    // one; without a parent the position is unknown, so both edges count. Strings
-    // compare by value, so an equal later sibling counts as first, which only
-    // writes a reference where a raw space would also have worked.
-    const leading = !parent || parent[2] === node
-    const trailing = !parent || last
-    // A space-only first child touches its next sibling, and a reference before
-    // an inline component (`&nbsp;:badge`) hides the boundary the component needs.
-    const next = leading && !last ? parent?.[3] : undefined
-    const keepLast = Array.isArray(next) && isInlineComponentNode(next as ElementNode, state)
+    let leading = false
+    let trailing = false
+    let keepLast = false
+    if (state.context.unicodeSpaces !== 'raw') {
+      // Handlers trim only the start of the first child and the end of the last
+      // one. Without a parent both edges count; with a parent but no `first`,
+      // the position is unknown and only `last` places an edge.
+      leading = first ?? !parent
+      trailing = !parent || last
+      // A space-only first child touches its next sibling, and a reference before
+      // an inline component (`&nbsp;:badge`) hides the boundary the component needs.
+      keepLast = leading && !last && Array.isArray(next) && isInlineComponentNode(next as ElementNode, state)
+    }
     return escapeTextNode(node, atLineStart, beforeSibling, leading, trailing, keepLast)
   }
 
@@ -163,7 +170,15 @@ export async function flow(
   let result = ''
   for (let i = 0; i < children.length; i++) {
     const lineStart = atLineStart && (result === '' || result.endsWith('\n'))
-    result += await one(children[i], state, parent || node, lineStart, i === children.length - 1)
+    result += await one(
+      children[i],
+      state,
+      parent || node,
+      lineStart,
+      i === children.length - 1,
+      i === 0,
+      children[i + 1]
+    )
   }
   return result
 }
@@ -269,7 +284,7 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
       const nodes = input as Node[]
       for (let i = 0; i < nodes.length; i++) {
         const lineStart = result === '' || result.endsWith('\n')
-        result += await state.one(nodes[i], state, undefined, lineStart, i === nodes.length - 1)
+        result += await state.one(nodes[i], state, undefined, lineStart, i === nodes.length - 1, i === 0, nodes[i + 1])
       }
       return result
     },

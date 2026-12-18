@@ -68,6 +68,8 @@ export async function renderAnsiFromDocument(
     // Terminal text: raw HTML block content is shown as written, not escaped
     // for a markdown reader.
     rawHtmlText: 'verbatim',
+    // Unicode spaces stay as characters; `&nbsp;` is only for a markdown reader.
+    unicodeSpaces: 'raw',
     colors,
     width,
     components: {

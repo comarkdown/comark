@@ -289,4 +289,29 @@ describe('Unicode spaces at text edges', () => {
       expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
     })
   }
+
+  it('keeps an interior space raw before an inline component', async () => {
+    const tree = paragraph('\u00a0', ['strong', {}, 'b'], '\u00a0', ['badge', {}])
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('&nbsp;**b**\u00a0:badge')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  for (const input of ['- \u00a0:badge', '> \u00a0:badge']) {
+    it(`keeps the raw space before an inline component in ${JSON.stringify(input)}`, async () => {
+      const tree = await parseMarkdown(input)
+      const md = await renderMarkdown(tree)
+      expect(md.trim()).toBe(input)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  it('drops a raw space before an inline component inside strong', async () => {
+    // `**\u00a0:badge**` is not strong: the opening `**` is followed by whitespace,
+    // so it is not left-flanking. Keeping the strong and the component wins.
+    expect((await parseMarkdown('**\u00a0:badge**')).nodes).toEqual([['p', {}, '**\u00a0', ['badge', {}], '**']])
+    const md = await renderMarkdown(paragraph(['strong', {}, '\u00a0', ['badge', {}]]))
+    expect(md.trim()).toBe('**:badge**')
+    expect((await parseMarkdown(md)).nodes).toEqual([['p', {}, ['strong', {}, ['badge', {}]]]])
+  })
 })

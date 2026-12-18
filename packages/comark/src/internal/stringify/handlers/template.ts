@@ -2,6 +2,7 @@ import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { comarkAttributes } from '../attributes.ts'
 import { component } from './component.ts'
+import { trimEndAscii } from '../trim.ts'
 
 export async function template(node: ElementNode, state: State, parent?: ElementNode) {
   const [_, attrs] = node
@@ -18,7 +19,9 @@ export async function template(node: ElementNode, state: State, parent?: Element
       (child) => Array.isArray(child) && (child as ElementNode)[0] === 'template'
     ).length
     if (templateCount === 1) {
-      return (await state.flow(node, state, undefined, { atLineStart: true })).trimEnd() + state.context.blockSeparator
+      return (
+        trimEndAscii(await state.flow(node, state, undefined, { atLineStart: true })) + state.context.blockSeparator
+      )
     }
   }
 
@@ -30,7 +33,7 @@ export async function template(node: ElementNode, state: State, parent?: Element
   }
 
   // Slot body is written at the start of a line, so `#` / `-` text must keep its escape.
-  const content = (await state.flow(node, state, undefined, { atLineStart: true })).trimEnd()
+  const content = trimEndAscii(await state.flow(node, state, undefined, { atLineStart: true }))
   const extraAttrs = comarkAttributes(rest)
 
   return `#${attrs.name}${extraAttrs}\n${content}` + state.context.blockSeparator
