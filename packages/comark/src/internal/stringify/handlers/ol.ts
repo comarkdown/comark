@@ -3,6 +3,7 @@ import type { ElementNode, Node } from 'comark'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, userBlockAttrs } from '../attributes.ts'
 import { listMarker } from '../list.ts'
+import { trimAscii } from '../trim.ts'
 
 export async function ol(node: ElementNode, state: State, parent?: ElementNode) {
   const children = node.slice(2) as Node[]
@@ -18,7 +19,7 @@ export async function ol(node: ElementNode, state: State, parent?: ElementNode) 
   for (const child of children) {
     result += await state.one(child, state)
   }
-  result = result.trim()
+  result = trimAscii(result)
 
   state.applyContext(revert)
 

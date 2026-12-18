@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { parseMarkdown } from 'comark'
+import type { MarkdownDocument } from 'comark'
 import shiki from '@comark/plugin-shiki'
 import githubDark from 'shiki/dist/themes/github-dark.mjs'
 import {
@@ -55,6 +56,17 @@ describe('renderAnsiFromDocument', () => {
   })
 
   describe('inline formatting', () => {
+    it('writes Unicode spaces as characters, not references', async () => {
+      for (const nodes of [
+        [['p', {}, '\u00a0x']],
+        [['p', {}, ['strong', {}, '\u00a0x']]],
+      ] as MarkdownDocument['nodes'][]) {
+        const out = await renderAnsiFromDocument({ nodes }, { colors: false })
+        expect(out).toContain('\u00a0x')
+        expect(out).not.toContain('&nbsp;')
+      }
+    })
+
     it('renders bold text', async () => {
       const out = await plain('This is **bold** text')
       expect(out).toContain('bold')

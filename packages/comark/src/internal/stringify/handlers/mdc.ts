@@ -4,6 +4,7 @@ import { isValidTagName } from '../../sanitize.ts'
 import { fallbackChildren } from '../state.ts'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
+import { trimEndAscii } from '../trim.ts'
 
 // HTML elements that always create an inline context for their children
 const INLINE_HTML_ELEMENTS = new Set([
@@ -65,9 +66,9 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
     }
     // Block bodies start on their own line, so `#` / `-` text there keeps its escape.
     const lineStart = !inline && (content === '' || content.endsWith('\n'))
-    content += await state.one(child, childState, node, lineStart, i === children.length - 1)
+    content += await state.one(child, childState, node, lineStart, i === children.length - 1, i === 0, children[i + 1])
   }
-  content = content.trimEnd()
+  content = trimEndAscii(content)
 
   if (revert) {
     state.applyContext(revert)

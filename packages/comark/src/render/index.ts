@@ -4,6 +4,7 @@ import { stringifyYaml } from '../utils/yaml.ts'
 
 import { createState, one } from '../internal/stringify/state.ts'
 import { handlers } from '../internal/stringify/handlers/index.ts'
+import { trimAscii } from '../internal/stringify/trim.ts'
 
 export type {
   NodeHandler,
@@ -28,12 +29,12 @@ export function renderFrontmatter(
   yamlOptions?: DumpOptions
 ): string {
   if (!data || Object.keys(data).length === 0) {
-    return content?.trim() || ''
+    return content ? trimAscii(content) : ''
   }
 
   const fm = stringifyYaml(data, yamlOptions).trim()
   if (content) {
-    return '---\n' + fm + '\n---\n\n' + content.trim()
+    return '---\n' + fm + '\n---\n\n' + trimAscii(content)
   }
 
   return fm
@@ -50,7 +51,7 @@ export async function render(
   for (const child of document.nodes) {
     result += await one(child, state)
   }
-  return result.trim() + '\n'
+  return trimAscii(result) + '\n'
 }
 
 /** Render a Markdown document to Comark markdown, including frontmatter when present. */

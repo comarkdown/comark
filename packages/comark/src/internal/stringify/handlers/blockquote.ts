@@ -1,6 +1,7 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { comarkAttributes, userBlockAttrs } from '../attributes.ts'
+import { trimAscii } from '../trim.ts'
 
 export async function blockquote(node: ElementNode, state: State) {
   const children = node.slice(2) as Node[]
@@ -15,8 +16,7 @@ export async function blockquote(node: ElementNode, state: State) {
   // via `::blockquote{attrs}` so the attrs aren't visually attached to one
   // paragraph and parsers can recover the same AST.
   if (attrs && hasBlockChildren) {
-    const content = childResult
-      .trim()
+    const content = trimAscii(childResult)
       .split('\n')
       .map((line) => (line ? `> ${line}` : '>'))
       .join('\n')
@@ -25,8 +25,7 @@ export async function blockquote(node: ElementNode, state: State) {
 
   if (attrs) childResult = `${childResult.replace(/[ \t]+$/, '')} ${attrs}`
 
-  const content = childResult
-    .trim()
+  const content = trimAscii(childResult)
     .split('\n')
     .map((line) => (line ? `> ${line}` : '>'))
     .join('\n')

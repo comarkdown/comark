@@ -71,7 +71,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
     expect(report).toMatchInlineSnapshot(`
       {
         "@comark/angular": "71.7k (43 files)",
-        "@comark/ansi": "38.5k (89 files)",
+        "@comark/ansi": "38.6k (89 files)",
         "@comark/html": "13.3k (49 files)",
         "@comark/nuxt": "9.4k (49 files)",
         "@comark/plugin-beautiful-mermaid": "41.4k (20 files)",
@@ -83,7 +83,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
         "@comark/react": "40.9k (63 files)",
         "@comark/svelte": "43.7k (71 files)",
         "@comark/vue": "53.5k (67 files)",
-        "comark": "454k (157 files)",
+        "comark": "459k (159 files)",
       }
     `)
   })

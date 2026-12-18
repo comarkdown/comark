@@ -131,6 +131,15 @@ export interface ContextBase {
    */
   rawHtmlText?: 'escape' | 'verbatim'
 
+  /**
+   * How Unicode spaces (U+00A0, U+2003, U+FEFF, ...) at the edges a handler
+   * trims are written in markdown output.
+   * - `'reference'`: as character references (`&nbsp;`), so `trim()` keeps them
+   * - `'raw'`: as the characters themselves, for non-markdown output such as a terminal
+   * @default 'reference'
+   */
+  unicodeSpaces?: 'reference' | 'raw'
+
   [key: string]: unknown
 }
 
@@ -196,9 +205,19 @@ export type State = {
   /**
    * Render one node. `last` marks the last child of a parent whose output is closed by
    * a delimiter: other text nodes escape a trailing tag opener (`a <im`), which could
-   * otherwise join the next sibling's output into a tag.
+   * otherwise join the next sibling's output into a tag. A loop over the parent's
+   * children can pass `first` and the `next` sibling, so the Unicode spaces at the
+   * edges a handler trims are written as character references (`&nbsp;`).
    */
-  one: (node: Node, state: State, parent?: ElementNode, atLineStart?: boolean, last?: boolean) => Promise<string>
+  one: (
+    node: Node,
+    state: State,
+    parent?: ElementNode,
+    atLineStart?: boolean,
+    last?: boolean,
+    first?: boolean,
+    next?: Node
+  ) => Promise<string>
 
   render: (input: Node[] | ElementNode) => Promise<string>
 
