@@ -26,6 +26,17 @@ const LF = '\n'
 const CR = '\r'
 const BOM = '\uFEFF'
 
+export interface FrontmatterOptions {
+  /**
+   * How to handle invalid YAML frontmatter (syntax errors, circular aliases, excessive alias expansion).
+   * - `'warn'` (default): `console.warn` and fall back to empty frontmatter
+   * - `'throw'`: rethrow so `parseMarkdown()` rejects
+   * - function: called with the error and the raw frontmatter text; if it returns,
+   *   frontmatter falls back to empty without a warning
+   */
+  onError?: 'warn' | 'throw' | ((error: Error, context: { frontmatterText: string }) => void)
+}
+
 /**
  * Find the line that closes the frontmatter: `---` alone on its line, with optional trailing spaces or tabs.
  * @returns The index of the line feed before the delimiter, and the index after the delimiter line's content
@@ -94,15 +105,22 @@ export function parseFrontmatter(content: string): {
   }
 }
 
-export default defineComarkPlugin(() => ({
+export default defineComarkPlugin((options: FrontmatterOptions = {}) => ({
   name: 'frontmatter',
   pre(state) {
+    const { onError = 'warn' } = options
     let result: ReturnType<typeof parseFrontmatter>
     try {
       result = parseFrontmatter(state.markdown)
     } catch (error) {
-      console.warn(`[comark/plugins/frontmatter] ignoring invalid YAML frontmatter: ${(error as Error).message}`)
-      result = { ...splitFrontmatter(state.markdown), data: {} }
+      if (onError === 'throw') throw error
+      const split = splitFrontmatter(state.markdown)
+      if (typeof onError === 'function') {
+        onError(error as Error, { frontmatterText: split.frontmatterText })
+      } else {
+        console.warn(`[comark/plugins/frontmatter] ignoring invalid YAML frontmatter: ${(error as Error).message}`)
+      }
+      result = { ...split, data: {} }
     }
     const { content, data, frontmatterText } = result
     state.markdown = content

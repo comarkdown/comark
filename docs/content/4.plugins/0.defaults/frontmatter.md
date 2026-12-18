@@ -64,6 +64,35 @@ const result = await parseMarkdown(content, {
 })
 ```
 
+### Handle invalid frontmatter
+
+By default, invalid YAML frontmatter (syntax errors, circular aliases, or YAML aliases that expand to more than 10,000 values) is ignored: the plugin logs a warning with `console.warn` and leaves `frontmatter` empty. Use the `onError` option to change that:
+
+```typescript
+import { parseMarkdown } from 'comark'
+import frontmatter from 'comark/plugins/frontmatter'
+
+// Reject `parseMarkdown()` instead of dropping the frontmatter
+await parseMarkdown(content, { plugins: [frontmatter({ onError: 'throw' })] })
+
+// Or handle the error yourself; frontmatter falls back to {} and no warning is logged
+await parseMarkdown(content, {
+  plugins: [
+    frontmatter({
+      onError(error, { frontmatterText }) {
+        reportError(error, frontmatterText)
+      },
+    }),
+  ],
+})
+```
+
+| Option    | Type                                                                              | Default  | Description                                                                                                    |
+| --------- | --------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `onError` | `'warn' \| 'throw' \| ((error: Error, context: { frontmatterText: string }) => void)` | `'warn'` | `'warn'` logs and falls back to `{}`, `'throw'` rethrows, a function is called and then falls back to `{}`. |
+
+Passing `frontmatter()` in `plugins` replaces the default frontmatter plugin, so the options apply even when default plugins are enabled.
+
 ### Disable frontmatter parsing
 
 Turn off all defaults (including frontmatter) so the `---` block is treated as regular Markdown:

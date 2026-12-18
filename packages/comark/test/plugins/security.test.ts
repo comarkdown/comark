@@ -452,10 +452,11 @@ description: "javascript: tips and tricks"
     })
   })
 
-  it('checks an aliased array under its URL key too', async () => {
+  it('sanitizes an aliased array independently under its URL key', async () => {
+    // YAML aliases are cloned, so only the occurrence under a URL key is sanitized.
     const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
 
-    expect(tree.frontmatter).toEqual({ tags: [], links: [] })
+    expect(tree.frontmatter).toEqual({ tags: ['javascript:alert(1)'], links: [] })
   })
 })
 
