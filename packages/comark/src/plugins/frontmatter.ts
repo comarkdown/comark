@@ -28,7 +28,7 @@ const BOM = '\uFEFF'
 
 export interface FrontmatterOptions {
   /**
-   * How to handle invalid YAML frontmatter (syntax errors, circular aliases, excessive alias expansion).
+   * How to handle invalid YAML frontmatter (syntax errors, YAML aliases).
    * - `'warn'` (default): `console.warn` and fall back to empty frontmatter
    * - `'throw'`: rethrow so `parseMarkdown()` rejects
    * - function: called with the error and the raw frontmatter text; if it returns,

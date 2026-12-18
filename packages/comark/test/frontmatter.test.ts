@@ -481,13 +481,15 @@ describe('frontmatter default plugin', () => {
 })
 
 describe('frontmatter plugin onError', () => {
+  const simple = '---\na: &a [1, 2]\nb: *a\n---\n\nBody'
   const circular = '---\na: &a\n  self: *a\n---\n\nBody'
   const excessive = `---\nbig: &a\n${Array.from({ length: 200 }, (_, i) => `  k${i}: 1`).join('\n')}\n${Array.from({ length: 100 }, (_, i) => `r${i}: *a`).join('\n')}\n---\n\nBody`
 
   describe.each([
+    ['simple', simple],
     ['circular', circular],
     ['excessive', excessive],
-  ])('%s aliases', (_name, input) => {
+  ])('%s alias', (_name, input) => {
     it('warns and falls back to empty frontmatter by default', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const result = await parseMarkdown(input)
@@ -537,11 +539,5 @@ describe('frontmatter plugin onError', () => {
     const result = await parseMarkdown('---\ntitle: Hi\n---\n\nBody', { plugins: [frontmatter({ onError })] })
     expect(onError).not.toHaveBeenCalled()
     expect(result.frontmatter).toEqual({ title: 'Hi' })
-  })
-
-  it('parses legitimate small aliases into independent frontmatter values', async () => {
-    const result = await parseMarkdown('---\na: &a [1, 2]\nb: *a\n---\n\nBody')
-    expect(result.frontmatter).toEqual({ a: [1, 2], b: [1, 2] })
-    expect(result.frontmatter.a).not.toBe(result.frontmatter.b)
   })
 })
