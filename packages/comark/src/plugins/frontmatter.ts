@@ -26,6 +26,17 @@ const LF = '\n'
 const CR = '\r'
 const BOM = '\uFEFF'
 
+export interface FrontmatterOptions {
+  /**
+   * How to handle invalid YAML frontmatter (syntax errors, YAML aliases).
+   * - `'warn'` (default): `console.warn` and fall back to empty frontmatter
+   * - `'throw'`: rethrow so `parseMarkdown()` rejects
+   * - function: called with the error and the raw frontmatter text; if it returns,
+   *   frontmatter falls back to empty without a warning
+   */
+  onError?: 'warn' | 'throw' | ((error: Error, context: { frontmatterText: string }) => void)
+}
+
 /**
  * Find the line that closes the frontmatter: `---` alone on its line, with optional trailing spaces or tabs.
  * @returns The index of the line feed before the delimiter, and the index after the delimiter line's content
@@ -42,16 +53,30 @@ function findClosingDelimiter(content: string, from: number): { idx: number; end
   return undefined
 }
 
+/**
+ * Find the end of the opening line: `---` alone on its line, with optional trailing spaces or tabs.
+ * Longer runs (`----`) and trailing text (`---x`) are thematic breaks or paragraphs, not frontmatter.
+ * @returns The index of the line feed that ends the opening line
+ */
+function findOpeningLineEnd(content: string, start: number): number | undefined {
+  if (!content.startsWith(FRONTMATTER_DELIMITER_DEFAULT, start)) return undefined
+  let end = start + FRONTMATTER_DELIMITER_DEFAULT.length
+  while (content[end] === ' ' || content[end] === '\t') end++
+  if (content[end] === CR) end++
+  return content[end] === LF ? end : undefined
+}
+
 /** Split leading frontmatter (`---`) from markdown content without parsing its YAML. */
 function splitFrontmatter(content: string): { content: string; frontmatterText: string } {
   let frontmatter = ''
   const start = content.startsWith(BOM) ? BOM.length : 0
-  if (content.startsWith(FRONTMATTER_DELIMITER_DEFAULT, start)) {
-    const close = findClosingDelimiter(content, start)
+  const openEnd = findOpeningLineEnd(content, start)
+  if (openEnd !== undefined) {
+    const close = findClosingDelimiter(content, openEnd)
     if (close) {
       const { idx, end } = close
       const hasCarriageReturn = content[idx - 1] === CR
-      frontmatter = content.slice(start + 4, idx - (hasCarriageReturn ? 1 : 0))
+      frontmatter = content.slice(openEnd + 1, idx - (hasCarriageReturn ? 1 : 0))
       if (frontmatter) {
         content = content.slice(end)
       }
@@ -80,15 +105,22 @@ export function parseFrontmatter(content: string): {
   }
 }
 
-export default defineComarkPlugin(() => ({
+export default defineComarkPlugin((options: FrontmatterOptions = {}) => ({
   name: 'frontmatter',
   pre(state) {
+    const { onError = 'warn' } = options
     let result: ReturnType<typeof parseFrontmatter>
     try {
       result = parseFrontmatter(state.markdown)
     } catch (error) {
-      console.warn(`[comark/plugins/frontmatter] ignoring invalid YAML frontmatter: ${(error as Error).message}`)
-      result = { ...splitFrontmatter(state.markdown), data: {} }
+      if (onError === 'throw') throw error
+      const split = splitFrontmatter(state.markdown)
+      if (typeof onError === 'function') {
+        onError(error as Error, { frontmatterText: split.frontmatterText })
+      } else {
+        console.warn(`[comark/plugins/frontmatter] ignoring invalid YAML frontmatter: ${(error as Error).message}`)
+      }
+      result = { ...split, data: {} }
     }
     const { content, data, frontmatterText } = result
     state.markdown = content

@@ -1,24 +1,9 @@
-import { fileURLToPath } from 'node:url'
-
 export default defineNuxtConfig({
   compatibilityDate: '2026-08-10',
 
   // Develop against a local checkout of the layer:
   // COMARK_DOCS_LAYER=../../comark-docs pnpm dev
   extends: [process.env.COMARK_DOCS_LAYER || 'comark-docs'],
-
-  // The pinned comark-docs layer still imports the Mermaid and Rangi plugins from
-  // the removed `comark/plugins/*` and `@comark/vue/plugins/mermaid` entries.
-  // Point them at the plugin packages until the layer imports them directly.
-  alias: {
-    'comark/plugins/mermaid': fileURLToPath(
-      new URL('../packages/comark-plugin-beautiful-mermaid/src/index.ts', import.meta.url)
-    ),
-    'comark/plugins/rangi': fileURLToPath(new URL('../packages/comark-plugin-rangi/src/index.ts', import.meta.url)),
-    '@comark/vue/plugins/mermaid': fileURLToPath(
-      new URL('../packages/comark-plugin-beautiful-mermaid/src/vue.ts', import.meta.url)
-    ),
-  },
 
   modules: ['@vercel/analytics', '@vercel/speed-insights'],
 
@@ -64,7 +49,8 @@ export default defineNuxtConfig({
 
   nitro: {
     externals: {
-      inline: ['comark'],
+      // The plugin packages import `comark`, which is inlined, so they can't stay external.
+      inline: ['comark', '@comark/plugin-beautiful-mermaid', '@comark/plugin-rangi'],
     },
   },
 
@@ -83,6 +69,7 @@ export default defineNuxtConfig({
     // The math plugin is an official plugin in its own package
     '/plugins/built-in/math': { redirect: '/plugins/official/katex' },
     '/plugins/built-in/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },
+    '/plugins/built-in/json-render': { redirect: '/plugins/official/json-render' },
     // The official plugin pages are named after their packages
     '/plugins/official/math': { redirect: '/plugins/official/katex' },
     '/plugins/official/mermaid': { redirect: '/plugins/official/beautiful-mermaid' },

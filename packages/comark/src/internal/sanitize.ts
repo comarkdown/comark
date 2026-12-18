@@ -55,10 +55,11 @@ export const unsafeAttributes = [
 
 export const unsafeProtocols = ['javascript:', 'vbscript:']
 
-// Raster image MIME types that are safe as `data:` URLs. SVG is excluded: an SVG
-// document runs script when a browser loads it as a document, and it is never a
-// plain raster image. Covers markdown-exit's validateLink set (gif, png, jpeg,
-// webp) and adds the other raster formats browsers decode inline.
+// Raster image MIME types that are safe as `data:` URLs by default; the
+// `dataImageTypes` option replaces the list. SVG is excluded: an SVG document runs
+// script when a browser loads it as a document, and it is never a plain raster
+// image. Covers markdown-exit's validateLink set (gif, png, jpeg, webp) and adds
+// the other raster formats browsers decode inline.
 const DATA_IMAGE_MIMES = [
   'image/png',
   'image/jpeg',
@@ -75,21 +76,23 @@ function isAsciiSpaceCode(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 12 || code === 13
 }
 
+function toLowerAsciiCode(code: number): number {
+  return code >= 65 && code <= 90 ? code + 32 : code
+}
+
 /**
- * Whether the MIME type at `body[start..end]` is a raster image type. Compared
+ * Whether the MIME type at `body[start..end]` is one of `mimes`. Compared
  * case-insensitively and trimmed without slicing, for the sanitizer hot path.
  */
-function isAllowedDataImageMime(body: string, start: number, end: number): boolean {
+function isAllowedDataImageMime(body: string, start: number, end: number, mimes: readonly string[]): boolean {
   while (start < end && isAsciiSpaceCode(body.charCodeAt(start))) start++
   while (end > start && isAsciiSpaceCode(body.charCodeAt(end - 1))) end--
-  for (let m = 0; m < DATA_IMAGE_MIMES.length; m++) {
-    const mime = DATA_IMAGE_MIMES[m]
+  for (let m = 0; m < mimes.length; m++) {
+    const mime = mimes[m]
     if (end - start !== mime.length) continue
     let match = true
     for (let i = 0; i < mime.length; i++) {
-      let code = body.charCodeAt(start + i)
-      if (code >= 65 && code <= 90) code += 32
-      if (code !== mime.charCodeAt(i)) {
+      if (toLowerAsciiCode(body.charCodeAt(start + i)) !== toLowerAsciiCode(mime.charCodeAt(i))) {
         match = false
         break
       }
@@ -100,9 +103,14 @@ function isAllowedDataImageMime(body: string, start: number, end: number): boole
 }
 
 /**
- * Whether `url` is a known-unsafe protocol.
+ * Whether `url` is a known-unsafe protocol. A `data:` URL passes only with
+ * `allowDataImage` and a MIME type in `dataImageTypes`.
  */
-function isUnsafeProtocol(url: URL, allowDataImage: boolean): boolean {
+function isUnsafeProtocol(
+  url: URL,
+  allowDataImage: boolean,
+  dataImageTypes: readonly string[] = DATA_IMAGE_MIMES
+): boolean {
   if (unsafeProtocols.includes(url.protocol)) return true
   if (url.protocol !== 'data:') return false
   if (!allowDataImage) return true
@@ -110,7 +118,7 @@ function isUnsafeProtocol(url: URL, allowDataImage: boolean): boolean {
   const body = url.href.slice('data:'.length)
   let end = 0
   while (end < body.length && body[end] !== ',' && body[end] !== ';') end++
-  return !isAllowedDataImageMime(body, 0, end)
+  return !isAllowedDataImageMime(body, 0, end, dataImageTypes)
 }
 
 export interface PropsValidationOptions {
@@ -119,6 +127,11 @@ export interface PropsValidationOptions {
   allowedProtocols?: string[]
   defaultOrigin?: string
   allowDataImages?: boolean
+  /**
+   * MIME types a `data:` URL may have where the element loads it as an image.
+   * Replaces the default raster list, so list the raster types to keep too.
+   */
+  dataImageTypes?: string[]
 }
 
 function rewriteToDefaultOrigin(urlStr: string, defaultOrigin: string): string {
@@ -221,7 +234,7 @@ function checkUrl(
     url = resolved
   }
 
-  if (isUnsafeProtocol(url, allowDataImage)) return 'reject'
+  if (isUnsafeProtocol(url, allowDataImage, options.dataImageTypes)) return 'reject'
 
   if (!allowedProtocols.includes('*') && !allowedProtocols.includes(url.protocol.replace(':', ''))) {
     return 'reject'

@@ -1,15 +1,35 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { renderMarkdown } from '../src/render'
 import security from '../src/plugins/security'
 import { resolveAttributes } from '../src/internal/stringify/html-attributes'
 
 describe('denial-of-service hardening', () => {
-  it('sanitizes frontmatter that aliases one large object under many keys in linear time', async () => {
+  it('rejects frontmatter that aliases one large object under many keys without expanding it', async () => {
     const big = Array.from({ length: 3000 }, (_, i) => `  k${i}: {x: 1}`).join('\n')
     const refs = Array.from({ length: 3000 }, (_, i) => `r${i}: *a`).join('\n')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const start = performance.now()
     const doc = await parseMarkdown(`---\nbig: &a\n${big}\n${refs}\n---\nhi`, { plugins: [security()] })
+    expect(performance.now() - start).toBeLessThan(500)
+    expect(doc.frontmatter).toEqual({})
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('sanitizes a programmatic frontmatter that shares one large object under many keys in linear time', async () => {
+    const big: Record<string, unknown> = {}
+    for (let i = 0; i < 3000; i++) big[`k${i}`] = { x: 1 }
+    const shared: Record<string, unknown> = { big }
+    for (let i = 0; i < 3000; i++) shared[`r${i}`] = big
+    const setFrontmatter = {
+      name: 'set-frontmatter',
+      pre(state: any) {
+        state.frontmatter = shared
+      },
+    }
+    const start = performance.now()
+    const doc = await parseMarkdown('hi', { plugins: [setFrontmatter, security()] })
     expect(performance.now() - start).toBeLessThan(500)
     expect(Object.keys(doc.frontmatter)).toHaveLength(3001)
   })
@@ -134,14 +154,40 @@ describe('denial-of-service hardening', () => {
     expect(result.to).toBe(node)
   })
 
-  it('bounds a 16-level YAML alias DAG on a bound route object at parse time', async () => {
+  it('rejects a 16-level YAML alias DAG at parse time', async () => {
     let yaml = 'l0: &l0 { p: x }\n'
     for (let i = 1; i <= 15; i++) {
       const refs = Array.from({ length: 9 }, (_, j) => `a${j + 1}: *l${i - 1}`).join(', ')
       yaml += `l${i}: &l${i} { ${refs} }\n`
     }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const start = performance.now()
     const doc = await parseMarkdown(`---\n${yaml}---\n\n:a{:to="frontmatter.l15"}[x]`, { plugins: [security()] })
+    expect(performance.now() - start).toBeLessThan(100)
+    expect(doc.frontmatter).toEqual({})
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+    const attrs = (doc.nodes[0] as [string, Record<string, unknown>])[1]
+    expect(
+      resolveAttributes(attrs, { frontmatter: doc.frontmatter, meta: {}, data: {}, props: {} }, { parseJson: true })
+    ).toEqual({})
+  })
+
+  it('bounds a programmatic wide fan-out DAG on a bound route object', async () => {
+    let node: Record<string, unknown> = { p: 'x' }
+    for (let i = 0; i < 16; i++) {
+      const level: Record<string, unknown> = {}
+      for (let j = 0; j < 9; j++) level[`a${j}`] = node
+      node = level
+    }
+    const setFrontmatter = {
+      name: 'set-frontmatter',
+      pre(state: any) {
+        state.frontmatter = { l15: node }
+      },
+    }
+    const start = performance.now()
+    const doc = await parseMarkdown(':a{:to="frontmatter.l15"}[x]', { plugins: [setFrontmatter, security()] })
     const attrs = (doc.nodes[0] as [string, Record<string, unknown>])[1]
     const result = resolveAttributes(
       attrs,

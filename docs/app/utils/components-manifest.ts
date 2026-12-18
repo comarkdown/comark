@@ -15,6 +15,8 @@ const components: Record<string, () => Promise<unknown>> = {
   Collapsible: () => import('@nuxt/ui/components/Collapsible.vue'),
   FieldGroup: () => import('@nuxt/ui/components/FieldGroup.vue'),
   Icon: () => import('@nuxt/ui/components/Icon.vue'),
+  // The JSON Render example binds an input to json-render state.
+  Input: () => import('@nuxt/ui/components/Input.vue'),
   Kbd: () => import('@nuxt/ui/components/Kbd.vue'),
   Progress: () => import('@nuxt/ui/components/Progress.vue'),
   Separator: () => import('@nuxt/ui/components/Separator.vue'),
@@ -54,6 +56,8 @@ const components: Record<string, () => Promise<unknown>> = {
   TwoColumn: () => import('@/components/playground/TwoColumn.vue'),
   BookingCard: () => import('@/components/playground/BookingCard.vue'),
   Ingredients: () => import('@/components/playground/Ingredients.vue'),
+  // Renders the `json-render` nodes the json-render plugin emits.
+  JsonRender: () => import('@/components/playground/JsonRender.vue'),
   ReleaseImage: () => import('@/components/prose/ReleaseImage.vue'),
 }
 

@@ -38,7 +38,7 @@ export function comment(node: ElementNode, state: State, parent?: ElementNode) {
           index > 1 && (typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string)))
       ) ??
         false)
-    // A comment's body is a string; anything else (a json-render child) is dropped.
+    // A comment's body is a string; anything else (a plugin-added child) is dropped.
     const body = typeof node[2] === 'string' ? node[2] : ''
     return `<!--${escapeCommentBody(body)}-->` + (inline ? '' : state.context.blockSeparator)
   }

@@ -92,6 +92,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowedProtocols,
     defaultOrigin,
     allowDataImages,
+    dataImageTypes,
   } = options
 
   const dropSet = new Set(blockedTags.map((t) => t.toLowerCase()))
@@ -103,6 +104,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     allowedProtocols,
     defaultOrigin,
     allowDataImages,
+    dataImageTypes,
   }
 
   // Built once: frontmatter sanitization used to allocate this per parse.
@@ -270,7 +272,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     // renderers fall back to it when no component matches the `as` value.
     const rawTag = element[0] as unknown
     // A tag that is not a string or not a valid element name would let a plugin
-    // (e.g. json-render) inject arbitrary markup: drop it whatever the filters.
+    // inject arbitrary markup: drop it whatever the filters.
     if (typeof rawTag !== 'string' || !isValidTagName(rawTag)) return null
     // An element sanitized before may lack a binding its value rejected then: re-check its
     // source bindings first, on a copy, so the walk sees the props a fresh parse would.
@@ -375,7 +377,7 @@ export default defineComarkPlugin((options: SecurityOptions = {}) => {
     return result
   }
 
-  // A comment is `[null, {}, body]`. json-render can push element children after the
+  // A comment is `[null, {}, body]`. A plugin can push element children after the
   // body; drop anything but a string so the serializer renders no child as comment text.
   const sanitizeComment = (node: Exclude<Node, string>): void => {
     if (typeof node[2] !== 'string') node[2] = ''

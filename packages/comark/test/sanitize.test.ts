@@ -904,6 +904,51 @@ describe('data: URLs', () => {
   })
 })
 
+describe('dataImageTypes', () => {
+  const svg = 'data:image/svg+xml;base64,PHN2Zy8+'
+  const withSvg = { dataImageTypes: ['image/png', 'image/svg+xml'] }
+
+  it('allows a listed MIME type where the element loads an image', () => {
+    expect(validateProps('img', { src: svg }, withSvg)).toHaveProperty('src', svg)
+    expect(validateProps('source', { srcset: `${svg} 1x, /a.png 2x` }, withSvg)).toHaveProperty('srcset')
+    expect(validateProp('style', `background-image: url(${svg})`, withSvg)).not.toBe(REJECTED_PROP)
+  })
+
+  it('rejects SVG without the option', () => {
+    expect(validateProps('img', { src: svg })).not.toHaveProperty('src')
+    expect(validateProps('source', { srcset: `${svg} 1x` })).not.toHaveProperty('srcset')
+  })
+
+  it('keeps rejecting data: URLs in links and on document or media elements', () => {
+    expect(validateProps('a', { href: svg }, withSvg)).not.toHaveProperty('href')
+    for (const tag of ['iframe', 'embed', 'frame', 'script', 'video']) {
+      expect(validateProps(tag, { src: svg }, withSvg), tag).not.toHaveProperty('src')
+    }
+  })
+
+  it('replaces the default list', () => {
+    expect(validateProp('src', 'data:image/jpeg;base64,abc', withSvg)).toBe(REJECTED_PROP)
+    expect(validateProp('src', 'data:image/png;base64,abc', { dataImageTypes: ['image/png'] })).not.toBe(REJECTED_PROP)
+    expect(validateProp('src', svg, { dataImageTypes: ['image/png'] })).toBe(REJECTED_PROP)
+  })
+
+  it('rejects every data: image with an empty list', () => {
+    expect(validateProp('src', 'data:image/png;base64,abc', { dataImageTypes: [] })).toBe(REJECTED_PROP)
+  })
+
+  it('matches MIME types case-insensitively on both sides and ignores surrounding spaces', () => {
+    expect(validateProp('src', 'data:IMAGE/SVG+XML,<svg/>', withSvg)).not.toBe(REJECTED_PROP)
+    expect(validateProp('src', 'data: image/svg+xml ;base64,abc', withSvg)).not.toBe(REJECTED_PROP)
+    expect(validateProp('src', 'data:image/svg+xml,<svg/>', { dataImageTypes: ['Image/SVG+XML'] })).not.toBe(
+      REJECTED_PROP
+    )
+  })
+
+  it('is ignored when allowDataImages is false', () => {
+    expect(validateProp('src', svg, { ...withSvg, allowDataImages: false })).toBe(REJECTED_PROP)
+  })
+})
+
 describe('sanitizeData', () => {
   it('drops event handler and markup keys at any depth, whatever their case or prefix', () => {
     const data = {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createMarkdownParser, defineComarkPlugin, parseMarkdown } from '../../src/index'
 import security from '../../src/plugins/security'
 import { textContent } from '../../src/utils/index.ts'
@@ -452,10 +452,25 @@ description: "javascript: tips and tricks"
     })
   })
 
-  it('checks an aliased array under its URL key too', async () => {
-    const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
+  it('checks a shared array under its URL key too', async () => {
+    const shared = ['javascript:alert(1)']
+    const setFrontmatter = defineComarkPlugin(() => ({
+      name: 'set-frontmatter',
+      pre(state) {
+        state.frontmatter = { tags: shared, links: shared }
+      },
+    }))
+    const tree = await parseMarkdown('hi', { plugins: [setFrontmatter(), security()] })
 
     expect(tree.frontmatter).toEqual({ tags: [], links: [] })
+  })
+
+  it('rejects aliased YAML frontmatter instead of sharing arrays', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const tree = await parseWithSecurity(`---\ntags: &x\n  - "javascript:alert(1)"\nlinks: *x\n---\n`)
+    warn.mockRestore()
+
+    expect(tree.frontmatter).toEqual({})
   })
 })
 
@@ -936,7 +951,7 @@ describe('security plugin — prop sanitization', () => {
   })
 
   it('drops a comment node whose body is not a string', async () => {
-    // json-render can produce `[null, {}, ...children]`; the serializer must find a string.
+    // A plugin can produce `[null, {}, ...children]`; the serializer must find a string.
     const commentNode = [null, {}, ['img', { src: 'x', onerror: 'alert(1)' }]] as unknown as Node
     const tree = makeTree([commentNode])
     await runPlugin(tree)
@@ -1097,6 +1112,24 @@ describe('security plugin — allowDataImages', () => {
     )
     const anchor = collectElements(tree.nodes).find((node) => node[0] === 'a')!
     expect(anchor[1]).not.toHaveProperty(':href')
+  })
+
+  it('keeps an SVG data image with dataImageTypes, still strips it from a link', async () => {
+    const svg = 'data:image/svg+xml;base64,PHN2Zy8+'
+    const markdown = `<img src="${svg}">\n\n<img srcset="${svg} 1x">\n\n<a href="${svg}">chart</a>`
+    const dataImageTypes = ['image/png', 'image/svg+xml']
+
+    const tree = await parseWithSecurity(markdown, { dataImageTypes })
+    const elements = collectElements(tree.nodes)
+    expect(elements.filter((node) => node[0] === 'img').map((node) => node[1])).toEqual([
+      expect.objectContaining({ src: svg }),
+      expect.objectContaining({ srcset: `${svg} 1x` }),
+    ])
+    expect(elements.find((node) => node[0] === 'a')![1]).not.toHaveProperty('href')
+
+    const strict = collectElements((await parseWithSecurity(markdown)).nodes).filter((node) => node[0] === 'img')
+    expect(strict[0][1]).not.toHaveProperty('src')
+    expect(strict[1][1]).not.toHaveProperty('srcset')
   })
 })
 

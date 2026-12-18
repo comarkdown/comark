@@ -50,6 +50,30 @@ describe('comark/core', () => {
     ])
   })
 
+  it('tells markdown-it rules whether the parse is streaming', async () => {
+    const seen: unknown[] = []
+    const parse = createMarkdownParser({
+      plugins: [
+        {
+          name: 'env-spy',
+          markdownItPlugins: [
+            (md: any) => {
+              md.core.ruler.push('env-spy', (state: any) => {
+                seen.push(state.env.streaming)
+              })
+            },
+          ],
+        },
+      ],
+    })
+
+    await parse('a')
+    await parse('b', { streaming: true })
+    await parse('c', { streaming: false })
+
+    expect(seen).toEqual([false, true, false])
+  })
+
   it('matches the root parser when given the same plugins', async () => {
     const source = '# Title\n\n::alert\n**hi**\n::'
     const core = await parseMarkdown(source, { plugins: [components()] })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseFrontmatter } from '../src/plugins/frontmatter'
+import frontmatter, { parseFrontmatter } from '../src/plugins/frontmatter'
 import { renderFrontmatter } from '../src/render/index'
 import { createMarkdownParser, parseMarkdown } from '../src/index'
 
@@ -180,6 +180,30 @@ Content`
     const result = parseFrontmatter(input)
     expect(result.data).toEqual({ title: 'Windows' })
     expect(result.content.trim()).toBe('Content')
+  })
+
+  it.each(['----', '-----', '---x', '--- x', '---\\'])('does not open frontmatter on a %j line', (opener) => {
+    const input = `${opener}\ntitle: a\n---\n\nBody`
+    const result = parseFrontmatter(input)
+    expect(result.data).toEqual({})
+    expect(result.frontmatterText).toBe('')
+    expect(result.content).toBe(input)
+  })
+
+  it('opens frontmatter on `---` followed by trailing spaces, tabs or CRLF', () => {
+    for (const opener of ['--- ', '---\t', '---  \t ', '---\r']) {
+      const result = parseFrontmatter(`${opener}\ntitle: a\n---\n\nBody`)
+      expect(result.data).toEqual({ title: 'a' })
+      expect(result.content.trim()).toBe('Body')
+    }
+    const crlf = parseFrontmatter('--- \r\ntitle: a\r\n---\r\n\r\nBody')
+    expect(crlf.data).toEqual({ title: 'a' })
+    expect(crlf.content.trim()).toBe('Body')
+  })
+
+  it('keeps the BOM-prefixed opener rule exact', () => {
+    expect(parseFrontmatter('\uFEFF---\ntitle: a\n---\nBody').data).toEqual({ title: 'a' })
+    expect(parseFrontmatter('\uFEFF----\ntitle: a\n---\nBody').data).toEqual({})
   })
 
   it('should handle frontmatter with numbers', () => {
@@ -427,6 +451,17 @@ describe('frontmatter default plugin', () => {
     expect(tree.nodes).toEqual([['h1', { id: 'hi' }, 'Hi']])
   })
 
+  it('keeps the paragraph after a `----` thematic break instead of reading it as frontmatter', async () => {
+    const tree = await parseMarkdown('----\n\nIntro paragraph.\n\n---\n\nBody\n', { autoClose: false })
+    expect(tree.frontmatter).toEqual({})
+    expect(tree.nodes).toEqual([
+      ['hr', {}],
+      ['p', {}, 'Intro paragraph.'],
+      ['hr', {}],
+      ['p', {}, 'Body'],
+    ])
+  })
+
   it('treats --- as markdown when registerDefaultPlugins is false', async () => {
     const tree = await parseMarkdown('---\ntitle: Hello\n---\n\n# Hi', { registerDefaultPlugins: false })
     expect(tree.frontmatter).toEqual({})
@@ -442,5 +477,67 @@ describe('frontmatter default plugin', () => {
     const tree = await parseStream('---\ntitle: He', { streaming: true })
     expect(tree.frontmatter).toEqual({})
     expect(JSON.stringify(tree.nodes)).toContain('title: He')
+  })
+})
+
+describe('frontmatter plugin onError', () => {
+  const simple = '---\na: &a [1, 2]\nb: *a\n---\n\nBody'
+  const circular = '---\na: &a\n  self: *a\n---\n\nBody'
+  const excessive = `---\nbig: &a\n${Array.from({ length: 200 }, (_, i) => `  k${i}: 1`).join('\n')}\n${Array.from({ length: 100 }, (_, i) => `r${i}: *a`).join('\n')}\n---\n\nBody`
+
+  describe.each([
+    ['simple', simple],
+    ['circular', circular],
+    ['excessive', excessive],
+  ])('%s alias', (_name, input) => {
+    it('warns and falls back to empty frontmatter by default', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const result = await parseMarkdown(input)
+      expect(result.frontmatter).toEqual({})
+      expect(result.nodes).toEqual([['p', {}, 'Body']])
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn.mock.calls[0][0]).toContain('invalid YAML frontmatter')
+      warn.mockRestore()
+    })
+
+    it("rejects with onError: 'throw'", async () => {
+      await expect(parseMarkdown(input, { plugins: [frontmatter({ onError: 'throw' })] })).rejects.toThrow()
+    })
+
+    it('calls an onError callback and falls back to empty frontmatter without warning', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const onError = vi.fn()
+      const result = await parseMarkdown(input, { plugins: [frontmatter({ onError })] })
+      expect(onError).toHaveBeenCalledOnce()
+      const [error, context] = onError.mock.calls[0]
+      expect(error).toBeInstanceOf(Error)
+      expect(context.frontmatterText).toBe(input.slice('---\n'.length, input.indexOf('\n---\n\nBody')))
+      expect(result.frontmatter).toEqual({})
+      expect(result.nodes).toEqual([['p', {}, 'Body']])
+      expect(warn).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
+  })
+
+  it("explicit onError: 'warn' behaves like the default", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await parseMarkdown('---\nfoo: [1,2\n---\n\nBody', { plugins: [frontmatter({ onError: 'warn' })] })
+    expect(result.frontmatter).toEqual({})
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('propagates an error thrown by the callback', async () => {
+    const onError = () => {
+      throw new Error('boom')
+    }
+    await expect(parseMarkdown(circular, { plugins: [frontmatter({ onError })] })).rejects.toThrow('boom')
+  })
+
+  it('does not call onError for valid frontmatter', async () => {
+    const onError = vi.fn()
+    const result = await parseMarkdown('---\ntitle: Hi\n---\n\nBody', { plugins: [frontmatter({ onError })] })
+    expect(onError).not.toHaveBeenCalled()
+    expect(result.frontmatter).toEqual({ title: 'Hi' })
   })
 })

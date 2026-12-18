@@ -165,7 +165,7 @@ items:
     description: Syntax highlighting for code blocks, with multi-theme support and on-demand language loading.
   - icon: i-lucide-braces
     title: json-render
-    description: Declarative UI specs in json-render code blocks, turned into real components.
+    description: Declarative UI specs in spec code blocks, rendered by json-render with state and actions.
   - icon: i-simple-icons-mermaid
     title: Mermaid
     description: Flowcharts and diagrams rendered from mermaid code blocks.
@@ -199,11 +199,12 @@ Official plugins add syntax highlighting, math, diagrams, table of contents, and
 #code-1
   ```tsx [Dashboard.tsx]
   import { Markdown } from '@comark/react'
-  import jsonRender from '@comark/react/plugins/json-render'
+  import jsonRender from '@comark/plugin-json-render'
+  import { JsonRender } from './JsonRender'
 
   export function Dashboard({ content }: { content: string }) {
     return (
-      <Markdown plugins={[jsonRender()]}>
+      <Markdown plugins={[jsonRender()]} components={{ JsonRender }}>
         {content}
       </Markdown>
     )

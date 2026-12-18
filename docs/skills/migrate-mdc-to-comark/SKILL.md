@@ -80,7 +80,7 @@ The `unified`/`remark`/`rehype` pipeline is replaced by Comark's own lighter plu
 | Excerpt / summary | `result.excerpt` (built-in) | `summary()` plugin (`document.meta.summary`) |
 | Emoji | `remark-emoji` (enabled by default) | `emoji()` plugin (opt-in) |
 
-Available core plugins include `toc`, `emoji`, `task-list`, `summary`, `security`, `alert`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`. Math, Mermaid and the syntax highlighters moved to their own packages: `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-shiki`, `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights`.
+Available core plugins include `toc`, `emoji`, `task-list`, `summary`, `security`, `alert`, `punctuation`, and `binding`. Prefer framework paths in apps (`@comark/vue/plugins/*`), and use `comark/plugins/*` only with bare `parseMarkdown()`. Math, Mermaid, JSON Render and the syntax highlighters moved to their own packages: `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-json-render`, `@comark/plugin-shiki`, `@comark/plugin-rangi` and `@comark/plugin-pierre-highlights`.
 
 ## Nuxt module
 

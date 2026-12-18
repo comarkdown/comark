@@ -263,6 +263,23 @@ describe('link and image serialization', () => {
     }
   })
 
+  it('reads back the alt text it writes', async () => {
+    for (const alt of ['a]b', 'x\\', 'a\\]b', 'a[b]', 'plain alt', '\\[', 'a\\\\b', 'a\\*b', 'my_file']) {
+      const tree = doc(['img', { src: 'i.png', alt }])
+      expect((await parseMarkdown(await renderMarkdown(tree))).nodes).toEqual(tree.nodes)
+    }
+  })
+
+  it.each([
+    ['![a\\]b](i.png)', 'a]b'],
+    ['![x\\\\](i.png)', 'x\\'],
+    ['![\\[a\\]](i.png)', '[a]'],
+    ['![my\\_file \\*c\\*](i.png)', 'my_file *c*'],
+    ['![a\\b](i.png)', 'a\\b'],
+  ])('drops the backslash escapes in the alt of %s', async (md, alt) => {
+    expect(((await parseMarkdown(md)).nodes[0] as any)[2][1].alt).toBe(alt)
+  })
+
   it('does not let alt text or a title break out of the image', async () => {
     const rendered = await renderMarkdown(
       doc(['img', { src: '/a.png', alt: 'a](https://evil.com/x) [', title: 'say "hi" \\ <iframe>' }])
@@ -271,6 +288,24 @@ describe('link and image serialization', () => {
     expect(img[1].src).toBe('/a.png')
     expect(img[1].title).toBe('say "hi" \\ <iframe>')
     expect((await parseMarkdown(rendered)).nodes[0]).toHaveLength(3)
+  })
+
+  it('keeps a link title with both quote kinds exactly as it was', async () => {
+    const title = `it's "quoted" \\ <b>`
+    const rendered = await renderMarkdown(doc(['a', { href: '/a', title }, 'link']))
+    const link = ((await parseMarkdown(rendered)).nodes[0] as any)[2]
+    expect(link).toEqual(['a', { href: '/a', title }, 'link'])
+    for (const md of [
+      `[link](/a "it's \\"q\\"")`,
+      `[link](/a 'say "hi"')`,
+      '<https://a.com>',
+      '[link](/a){title=""}',
+      '[link](/a "[1,2]")',
+      '[link](/a "42")',
+    ]) {
+      const { t1, t2 } = await roundTrip(md)
+      expect(t2.nodes).toEqual(t1.nodes)
+    }
   })
 
   it('writes a missing or empty destination as <>, so a title is not read as the URL', async () => {
@@ -317,5 +352,43 @@ describe('table cell text escaping', () => {
     const { t1, t2, rendered } = await roundTrip('| h |\n| - |\n| \\*a\\* \\| \\`b\\` a\\\\\\|b |\n')
     expect(rendered).toContain('\\*a\\*')
     expect(t2.nodes).toEqual(t1.nodes)
+  })
+})
+
+describe('thematic break', () => {
+  it('keeps the content of a document that starts with a thematic break', async () => {
+    const { t1, t2, rendered } = await roundTrip('***\n\n## Intro\n\nSome text.\n\n***\n\nMore.\n')
+    expect(rendered.startsWith('***\n')).toBe(true)
+    expect(t2.frontmatter).toEqual({})
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it('keeps writing `---` for a thematic break that is not first', async () => {
+    const rendered = await renderMarkdown((await parseMarkdown('a\n\n***\n\nb\n')) as MarkdownDocument)
+    expect(rendered).toBe('a\n\n---\n\nb')
+  })
+
+  it('keeps writing `---` first when the document has frontmatter', async () => {
+    const { t1, t2, rendered } = await roundTrip('---\ntitle: x\n---\n\n***\n\nb\n')
+    expect(rendered).toBe('---\ntitle: x\n---\n\n---\n\nb')
+    expect(t2.frontmatter).toEqual({ title: 'x' })
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it('keeps `---` in a list item that takes the `*` bullet next to another list', async () => {
+    const { t1, t2, rendered } = await roundTrip('- a\n\n* - - -\n')
+    expect(rendered).toBe('- a\n\n* ---')
+    expect(t2.nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['bullet', '- Foo\n- * * *\n'],
+    ['bullet written as `-` from a `*` source', '* Foo\n* - - -\n'],
+    ['only item', '- ***\n- b\n'],
+    ['nested in a blockquote', '> - ***\n'],
+    ['ordered item', '1. Foo\n2. ***\n'],
+  ])('keeps a thematic break in a list item (%s)', async (_, md) => {
+    const { t1, t2, rendered } = await roundTrip(md)
+    expect(t2.nodes, rendered).toEqual(t1.nodes)
   })
 })

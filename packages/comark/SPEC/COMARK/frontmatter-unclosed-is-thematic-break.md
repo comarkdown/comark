@@ -37,7 +37,7 @@
 ## Markdown
 
 ```md
----
+***
 
 # Heading
 ```
