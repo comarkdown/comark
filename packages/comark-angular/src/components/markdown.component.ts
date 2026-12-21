@@ -124,31 +124,33 @@ export class Markdown {
   /** Incremented on each parse so stale async results can be discarded. */
   private parseId = 0
 
-  private readonly parseMarkdownEffect = effect(() => {
-    const value = this.value()
-    const id = ++this.parseId
-    if (value === undefined || value === null) {
-      this.document = null
-      return
-    }
+  constructor() {
+    effect(() => {
+      const value = this.value()
+      const id = ++this.parseId
+      if (value === undefined || value === null) {
+        this.document = null
+        return
+      }
 
-    if (isMarkdownDocument(value)) {
-      this.document = value
-      this.cdr.markForCheck()
-      return
-    }
+      if (isMarkdownDocument(value)) {
+        this.document = value
+        this.cdr.markForCheck()
+        return
+      }
 
-    let source = value
-    if (this.summary()) {
-      source = source.split('<!-- more -->')[0] || ''
-    }
-    source = source.trim()
+      let source = value
+      if (this.summary()) {
+        source = source.split('<!-- more -->')[0] || ''
+      }
+      source = source.trim()
 
-    const parse = this.serializedParse()
-    parse(source, { streaming: this.streaming() }).then((result) => {
-      if (id !== this.parseId) return
-      this.document = result
-      this.cdr.markForCheck()
+      const parse = this.serializedParse()
+      parse(source, { streaming: this.streaming() }).then((result) => {
+        if (id !== this.parseId) return
+        this.document = result
+        this.cdr.markForCheck()
+      })
     })
-  })
+  }
 }
