@@ -162,6 +162,15 @@ describe('binding plugin — exported Binding markdown handler', () => {
     expect(md.trim()).toBe('score {{ a || b }} ok')
   })
 
+  it('keeps quotes and edge whitespace of a default across a round trip', async () => {
+    for (const source of [`{{ a || '"hi"' }}`, `{{ a || "'hi'" }}`, `{{ a || "  hi " }}`]) {
+      const document = await parseWithBinding(source)
+      const md = await renderMarkdown(document, { components: { binding: Binding } })
+      const again = await parseWithBinding(md)
+      expect(again.nodes).toEqual(document.nodes)
+    }
+  })
+
   it('returns an empty string when the binding has no path (defensive)', () => {
     expect(Binding(['binding', {}] as any, {} as any)).toBe('')
   })
