@@ -256,3 +256,49 @@ describe('list item content that is not an inline component', () => {
     expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
   })
 })
+
+describe('component in a tight list item that cannot be written inline', () => {
+  const list = (...items: unknown[]): MarkdownDocument =>
+    ({ frontmatter: {}, meta: {}, nodes: [['ul', {}, ...items.map((item) => ['li', {}, item])]] }) as MarkdownDocument
+
+  it('keeps a component holding a raw HTML block span in block form', async () => {
+    const t = list(['badge', {}, ['span', { $: { html: 1, block: 1 } }, 'x']], 'b')
+    const rendered = await renderMarkdown(t)
+
+    expect(rendered).toBe('- ::badge\n  <span>x</span>\n  ::\n- b')
+    const [ul] = (await parseMarkdown(rendered)).nodes as unknown[][]
+    expect(ul.length).toBe(4)
+  })
+
+  it('keeps a component holding an inline span inline', async () => {
+    const md = '- :badge[<span>x</span>]\n- b'
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['a `:template` component', '- :template[x]\n- b'],
+    ['a component with content before a bare one', '- :foo[a]:bar\n- b'],
+    ['a component with attributes before a bare one', '- :foo{x="1"}:bar\n- b'],
+  ])('keeps %s inline', async (_, md) => {
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it.each([
+    ['a component with a named slot', '- ::card\n  #title\n  Hi\n  ::\n- b'],
+    ['a bare component followed by another component', '- ::foo\n  ::\n  ::bar\n  ::'],
+  ])('keeps %s in block form', async (_, md) => {
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+})

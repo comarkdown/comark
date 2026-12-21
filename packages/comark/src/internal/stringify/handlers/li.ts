@@ -123,6 +123,7 @@ export async function li(node: ElementNode, state: State) {
 function isInlineListItem(children: Node[], state: State): boolean {
   return (
     children.some((child) => !isList(child)) &&
+    !hasAdjacentBareComponents(children) &&
     children.every((child) => isList(child) || isInlineListItemContent(child, state))
   )
 }
@@ -137,13 +138,39 @@ function isInlineListItemContent(node: Node, state: State): boolean {
   const tag = node[0]
   // A comment (`null` tag) keeps its own line handling.
   if (typeof tag !== 'string') return false
-  if (tag === 'input' || inlineTags.has(tag)) return true
-  // A raw HTML block renders on several lines and must stay indented under the marker.
+  // A raw HTML block renders on several lines and must stay indented under the marker, whatever its tag.
   if (node[1]?.$?.block === 1) return false
-  if (Object.hasOwn(state.handlers, tag)) return false
+  if (tag === 'input' || inlineTags.has(tag)) return true
+  // A `template` without `name` is a `:template` component; a named one is a slot.
+  if (Object.hasOwn(state.handlers, tag) && !(tag === 'template' && typeof node[1]?.name !== 'string')) return false
   const props = Object.entries(node[1] ?? {}).filter(([key]) => key !== '$')
   if (props.some(([, value]) => typeof value === 'object')) return false
-  return (node.slice(2) as Node[]).every((child) => isInlineListItemContent(child, state))
+  const children = node.slice(2) as Node[]
+  return !hasAdjacentBareComponents(children) && children.every((child) => isInlineListItemContent(child, state))
+}
+
+/** A component other than `span` (written `[...]`): inline it is written `:name`. */
+function isComponent(node: Node): node is ElementNode {
+  return Array.isArray(node) && typeof node[0] === 'string' && node[0] !== 'span' && !inlineTags.has(node[0])
+}
+
+/**
+ * Whether a component with neither content nor attributes is followed by another component: inline,
+ * `:foo:bar` would read `:bar` as text, since a name character is no component boundary.
+ */
+function hasAdjacentBareComponents(children: Node[]): boolean {
+  for (let i = 0; i < children.length - 1; i++) {
+    const child = children[i]
+    if (
+      isComponent(child) &&
+      child.length === 2 &&
+      Object.keys(child[1] ?? {}).every((key) => key === '$') &&
+      isComponent(children[i + 1])
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 function isList(node: Node): boolean {
