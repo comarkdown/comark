@@ -343,7 +343,7 @@ function scanBlocks(src: string, o: Opts): DocState {
         break
       }
       if (colons >= 2) {
-        if (!bare && isNameStart(src.charCodeAt(st + colons))) {
+        if (!bare && isBlockName(src, st + colons, en)) {
           // Inside a component, an indented-code line opens no nested one, as in the parser.
           // A top-level indented component is still closed.
           const column = st === ls ? 0 : columnsOf(src, ls, st)
@@ -526,7 +526,21 @@ function isEmptyListItem(src: string, ls: number, le: number): boolean {
 }
 
 function isNameStart(c: number): boolean {
-  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c === 36 /* $ */
+  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+}
+
+/** Whether `src[st..en)` opens with a block name ending at whitespace, `[`, `{` or EOL, as in the parser. */
+function isBlockName(src: string, st: number, en: number): boolean {
+  if (!isNameStart(src.charCodeAt(st))) return false
+  let i = st + 1
+  while (i < en) {
+    const c = src.charCodeAt(i)
+    if (!(isNameStart(c) || (c >= 48 && c <= 57) || c === 95 /* _ */ || c === 45 /* - */ || c === 46 /* . */)) break
+    i++
+  }
+  if (i === en) return true
+  const c = src.charCodeAt(i)
+  return c === 32 || c === 9 || c === 13 || c === 91 /* [ */ || c === 123 /* { */
 }
 
 const F_STAR = 1
@@ -677,10 +691,9 @@ function healRegion(text: string, o: Opts): string {
       } else {
         const after = i + n < len ? text.charCodeAt(i + n) : -1
         if (n === 1) {
-          // `$50` is currency and `::$name` is a component name, not math.
+          // `$50` is currency, not math.
           const attached = after > 13 && after !== 32
-          if (o.inlineMath && attached && !(after >= 48 && after <= 57) && text.charCodeAt(i - 1) !== 58)
-            frames.push({ k: F_MATH, len: 1, pos: i })
+          if (o.inlineMath && attached && !(after >= 48 && after <= 57)) frames.push({ k: F_MATH, len: 1, pos: i })
         } else if (n === 2 && o.blockMath) {
           // `$$` may be padded (`$$ x + y $$`); only EOL/EOF means "not an opener".
           if (after !== -1 && after !== 10 && after !== 13) frames.push({ k: F_MATH, len: 2, pos: i })
@@ -1140,7 +1153,7 @@ function closeDelimiterLine(text: string, ch: string, width: number): string {
 /** Closes an open props brace and every open component fence, innermost first. */
 function closeComponents(result: string, source: string, comps: Component[], healShorthand: boolean): string {
   const lineStart = result.lastIndexOf('\n') + 1
-  const shorthand = healShorthand && /^:[a-z$][\w$-]*\{/i.test(result.slice(lineStart).trimStart())
+  const shorthand = healShorthand && /^:[a-z][\w-]*\{/i.test(result.slice(lineStart).trimStart())
   if (!source.includes('::') && !shorthand) return result
 
   // `::alert{type="info` -> close the quote and the brace.

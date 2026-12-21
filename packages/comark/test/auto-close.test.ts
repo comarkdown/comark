@@ -398,10 +398,14 @@ describe('edge Cases', () => {
     expect(autoCloseMarkdown(input)).toBe(expected)
   })
 
-  it('should handle component names starting with $', () => {
+  it('should not treat names starting with $ as components', () => {
     const input = '::$special\ncontent'
-    const expected = '::$special\ncontent\n::'
-    expect(autoCloseMarkdown(input)).toBe(expected)
+    expect(autoCloseMarkdown(input)).toBe(input)
+  })
+
+  it('should not treat names containing $ as components', () => {
+    const input = '::foo$bar\ncontent'
+    expect(autoCloseMarkdown(input)).toBe(input)
   })
 
   it('should not close inline syntax that appears closed in same line', () => {

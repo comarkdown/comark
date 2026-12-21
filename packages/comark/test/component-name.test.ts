@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 
-// Component names must start with a letter or `$`; sequences like `:8100`,
-// `::8100`, and `:30` stay plain text instead of producing invalid tag names
+// Component names must start with a letter and never contain `$`; sequences
+// like `:8100`, `::8100`, `:30` and `:$foo` stay plain text instead of producing invalid tag names
 // or throwing in `parseBlockParams`.
 describe('component name validation', () => {
   describe('inline components', () => {
@@ -40,6 +40,21 @@ describe('component name validation', () => {
       const tree = await parseMarkdown('see :h2 below')
       expect(tree.nodes).toEqual([['p', {}, 'see ', ['h2', {}], ' below']])
     })
+
+    it('keeps `:$foo` as plain text', async () => {
+      const tree = await parseMarkdown('see :$foo here')
+      expect(tree.nodes).toEqual([['p', {}, 'see :$foo here']])
+    })
+
+    it('keeps `:$100` after bold text as plain text', async () => {
+      const tree = await parseMarkdown('**Total**:$100')
+      expect(tree.nodes).toEqual([['p', {}, ['strong', {}, 'Total'], ':$100']])
+    })
+
+    it('does not include `$` in an inline component name', async () => {
+      const tree = await parseMarkdown('see :foo$bar here')
+      expect(tree.nodes).toEqual([['p', {}, 'see ', ['foo', {}], '$bar here']])
+    })
   })
 
   describe('block components', () => {
@@ -56,6 +71,34 @@ describe('component name validation', () => {
     it('does not throw on a numeric `::name` block', async () => {
       const tree = await parseMarkdown('::8100')
       expect(tree.nodes).toEqual([['p', {}, '::8100']])
+    })
+
+    it('keeps a `$`-led `:name` shorthand as plain text', async () => {
+      const tree = await parseMarkdown(':$foo')
+      expect(tree.nodes).toEqual([['p', {}, ':$foo']])
+    })
+
+    it('does not parse a `:name` shorthand containing `$` as a block', async () => {
+      const tree = await parseMarkdown(':foo$bar')
+      expect(tree.nodes).toEqual([['p', {}, ['foo', {}], '$bar']])
+    })
+
+    it('keeps a `$`-led `::name` block as plain text', async () => {
+      const tree = await parseMarkdown('::$foo\nHello')
+      expect(tree.nodes).toEqual([['p', {}, '::$foo\nHello']])
+    })
+
+    it('keeps a `::name` block containing `$` as plain text', async () => {
+      const tree = await parseMarkdown('::foo$bar\nHello')
+      expect(tree.nodes).toEqual([['p', {}, '::foo$bar\nHello']])
+    })
+
+    it('closes the outer block when a nested `::name` contains `$`', async () => {
+      const tree = await parseMarkdown('::box\n::foo$bar\n::\n\nAfter')
+      expect(tree.nodes).toEqual([
+        ['box', {}, '::foo$bar'],
+        ['p', {}, 'After'],
+      ])
     })
 
     it('still parses a valid `::name` block component', async () => {
@@ -83,6 +126,16 @@ describe('component name validation', () => {
     it('does not throw on a malformed slot marker #name!', async () => {
       const tree = await parseMarkdown('::Component\n#slot!\n::')
       expect(tree.nodes).toEqual([['component', {}, '#slot!']])
+    })
+
+    it('does not parse a `$`-led slot marker', async () => {
+      const tree = await parseMarkdown('::component\n#$slot\n::')
+      expect(tree.nodes).toEqual([['component', {}, '#$slot']])
+    })
+
+    it('does not parse a slot marker containing `$`', async () => {
+      const tree = await parseMarkdown('::component\n#slot$name\n::')
+      expect(tree.nodes).toEqual([['component', {}, '#slot$name']])
     })
 
     it('still parses a valid slot marker #name', async () => {

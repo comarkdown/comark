@@ -22,7 +22,7 @@
 import type { ShjLanguageComponent, ShjLanguageDefinition, ShjLanguages, ShjMatcher } from 'rangi'
 
 /** A component name: same grammar as `RE_COMPONENT_NAME` in the parser. */
-const NAME = '[a-z$][\\w$-]*'
+const NAME = '[a-z][\\w-]*'
 
 /** A `{...}` attributes block, quote aware so `{title="a } b"}` stays whole. */
 const ATTRS = '\\{(?:[^{}\'"]|\'[^\']*\'|"[^"]*")*\\}'
@@ -126,11 +126,11 @@ export const comarkLanguage: ShjLanguageDefinition = [
   [/^[ \t]*:{2,}[ \t]*$/gm, 'oper'],
 
   // Named slot: `#header` on its own line (a heading needs a space after `#`)
-  [/^[ \t]*#[\w$-]+[ \t]*$/gm, 'var'],
+  [/^[ \t]*#[\w-]+[ \t]*$/gm, 'var'],
 
   // Inline component: `:name`, `:name{attrs}`, `:name[slot]{attrs}`
   [
-    RegExp(`(?<=^|[\\s*_[(]):${NAME}(?:${ATTRS})?(?:${SLOT})?(?:${ATTRS})?(?![\\w$:-])`, 'gim'),
+    RegExp(`(?<=^|[\\s*_[(]):${NAME}(?:${ATTRS})?(?:${SLOT})?(?:${ATTRS})?(?![\\w:-])`, 'gim'),
     undefined,
     componentRules,
   ],

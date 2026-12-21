@@ -19,10 +19,13 @@ import { pushListItems } from '../internal/list-item.ts'
 import { isInlineComponentBoundary } from '../internal/component-boundary.ts'
 
 /**
- * A component name must start with a letter or `$`, followed by word chars,
- * `$` or `-`. Mirrors the block name grammar (`RE_BLOCK_NAME = /^[a-z$]/i`).
+ * A component name must start with a letter, followed by word chars or `-`.
+ * Mirrors the block name grammar (`RE_BLOCK_NAME = /^[a-z]/i`).
  */
-const RE_COMPONENT_NAME = /^[a-z$][\w$-]*/i
+const RE_COMPONENT_NAME = /^[a-z][\w-]*/i
+
+/** A block name followed by whitespace, `[`, `{` or the end of the line. */
+const RE_BLOCK_NAME_END = /^[a-z][\w.-]*(?:[\s[{]|$)/i
 
 /**
  * Whether `name` begins with a syntactically valid component name.
@@ -131,9 +134,10 @@ const markdownItComarkBlock: PluginSimple = (md) => {
       const markup = state.src.slice(start, pos)
 
       // Bail out (plain text) on an invalid name instead of letting
-      // parseBlockParams throw on e.g. `::8100`.
+      // parseBlockParams throw on e.g. `::8100`, or silently truncating a name
+      // followed by a character outside the name grammar (`::foo$bar`).
       const nameStart = state.skipSpaces(pos)
-      if (nameStart < max && !isValidComponentName(state.src.slice(nameStart, max))) return false
+      if (nameStart < max && !RE_BLOCK_NAME_END.test(state.src.slice(nameStart, max))) return false
 
       const params = parseBlockParams(state.src.slice(pos, max))
 
@@ -222,7 +226,7 @@ const markdownItComarkBlock: PluginSimple = (md) => {
         if (pos < max) {
           // A nested block opens
           // An indented-code line opens no component, as in the child parse.
-          if (count >= min_markers && !isIndentedCode && isValidComponentName(state.src.slice(pos, max))) {
+          if (count >= min_markers && !isIndentedCode && RE_BLOCK_NAME_END.test(state.src.slice(pos, max))) {
             openComponents.push([count, state.sCount[nextLine]])
             openCounts.set(count, (openCounts.get(count) || 0) + 1)
           }
@@ -486,7 +490,7 @@ const markdownItInlineComponent: PluginSimple = (md) => {
         }
         break
       }
-      if (!/[\w$-]/.test(char)) break
+      if (!/[\w-]/.test(char)) break
       index += 1
     }
 
