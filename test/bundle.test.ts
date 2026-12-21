@@ -70,7 +70,7 @@ describe('package bundle size', { timeout: 60_000 }, () => {
 
     expect(report).toMatchInlineSnapshot(`
       {
-        "@comark/angular": "71.7k (43 files)",
+        "@comark/angular": "71.6k (43 files)",
         "@comark/ansi": "38.6k (89 files)",
         "@comark/html": "13.3k (49 files)",
         "@comark/nuxt": "9.4k (49 files)",
