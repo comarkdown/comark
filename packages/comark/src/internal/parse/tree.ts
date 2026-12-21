@@ -8,6 +8,86 @@ import { textContent } from 'comark/utils'
 const inlineTags = new Set(['strong', 'em', 'del', 'code', 'a', 'span', 'sub', 'sup', 'kbd'])
 // `::tag` components that should fold into a single same-tagged child.
 const WRAPPER_TAGS = new Set(['ul', 'ol', 'table', 'blockquote', 'pre'])
+// Block-level HTML tags (and `br`, which is already a line break): a softbreak
+// right after one is whitespace between markup, not text content.
+const htmlBlockTags = new Set([
+  'address',
+  'article',
+  'aside',
+  'base',
+  'basefont',
+  'blockquote',
+  'body',
+  'br',
+  'caption',
+  'center',
+  'col',
+  'colgroup',
+  'dd',
+  'details',
+  'dialog',
+  'dir',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'frame',
+  'frameset',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hr',
+  'html',
+  'iframe',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'menu',
+  'menuitem',
+  'nav',
+  'noframes',
+  'ol',
+  'optgroup',
+  'option',
+  'p',
+  'param',
+  'pre',
+  'script',
+  'search',
+  'section',
+  'style',
+  'summary',
+  'table',
+  'tbody',
+  'td',
+  'textarea',
+  'tfoot',
+  'th',
+  'thead',
+  'title',
+  'tr',
+  'track',
+  'ul',
+])
+
+function precedingHtmlSuppressesSoftbreak(tokens: Token[], start: number): boolean {
+  const previous = tokens[start - 1]
+  if (previous.type !== 'html_inline') return false
+  const parsed = parseHtmlInline(previous.content || '')
+  const tag = parsed.kind === 'close' || parsed.kind === 'open' ? parsed.tag.toLowerCase() : ''
+  if (parsed.kind === 'close') return htmlBlockTags.has(tag)
+  return parsed.kind === 'open' && parsed.selfClosing && htmlBlockTags.has(tag)
+}
 
 type ProcessorResult = {
   nextIndex: number
@@ -363,11 +443,24 @@ function processChildren(
       if (node !== undefined) pushNode(children, node)
       i = result.nextIndex
     } else {
+      const plugin = pluginBlockNode(token)
+      const node = plugin && (nestHtml || state.htmlStack.length > depth ? deliverInline(state, plugin) : plugin)
+      if (node !== undefined) pushNode(children, node)
       i += 1
     }
   }
 
   return { children, nextIndex: i }
+}
+
+/**
+ * A self-closing block token a plugin pushed with its own tag and no processor
+ * (the json-render plugin's `json-render` token), kept inside containers the way
+ * the top level keeps it.
+ */
+function pluginBlockNode(token: Token): ElementNode | undefined {
+  if (token.nesting !== 0 || token.block !== true || !token.tag) return undefined
+  return [token.tag, processAttributes(token.attrs, { handleJSON: false })] as ElementNode
 }
 
 function processPossibleAttributesSyntax(
@@ -464,6 +557,8 @@ function processBlockChildrenWithSlots(
       }
       i = result.nextIndex
     } else {
+      const node = pluginBlockNode(token)
+      if (node) pushChild(deliverBlock(state, node))
       i += 1
     }
   }
@@ -626,7 +721,7 @@ const processors: Record<string, Processor> = {
   // Softbreaks inside open HTML are paragraph separators, not text content
   softbreak: (tokens, start, state) => ({
     nextIndex: start + 1,
-    node: state.htmlStack.length > 0 || tokens[start - 1].type === 'html_inline' ? undefined : '\n',
+    node: state.htmlStack.length > 0 || precedingHtmlSuppressesSoftbreak(tokens, start) ? undefined : '\n',
   }),
   code_block: codeBlockProcessor,
   fenced_code_block: codeBlockProcessor,
@@ -739,7 +834,8 @@ const processors: Record<string, Processor> = {
   image(tokens, start) {
     const token = tokens[start]
     const attrs = processAttributes(token.attrs, { handleJSON: false, filterEmpty: true })
-    attrs.alt = token.content
+    // Keeps the alt as markdown source without its backslash escapes, as CommonMark reads an image description
+    attrs.alt = token.content.replace(/\\([!-/:-@[-`{-~])/g, '$1')
     return processPossibleAttributesSyntax(tokens, { node: ['img', attrs] as Node, nextIndex: start + 1 })
   },
 

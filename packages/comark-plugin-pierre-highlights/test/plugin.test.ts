@@ -43,6 +43,7 @@ describe('resolvePierreHighlightsLanguage', () => {
   it('maps Comark fence names and treats a missing language as plain text', () => {
     expect(resolvePierreHighlightsLanguage('comark')).toBe('mdc')
     expect(resolvePierreHighlightsLanguage('json-render')).toBe('json')
+    expect(resolvePierreHighlightsLanguage('spec')).toBe('json')
     expect(resolvePierreHighlightsLanguage(undefined)).toBe('text')
     expect(resolvePierreHighlightsLanguage(' TypeScript ')).toBe('typescript')
     expect(resolvePierreHighlightsLanguage('not-a-real-lang')).toBeUndefined()

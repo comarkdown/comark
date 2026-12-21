@@ -7,8 +7,10 @@ export async function strong(node: ElementNode, state: State) {
 
   let content = ''
   for (let i = 0; i < children.length; i++) {
-    content += await state.one(children[i], state, node, false, i === children.length - 1)
+    content += await state.one(children[i], state, node, false, i === children.length - 1, i === 0, children[i + 1])
   }
+  // Unlike block handlers, keep `trim()`: a raw Unicode space right inside the
+  // delimiter stops it from opening or closing (CommonMark flanking rules).
   content = content.trim()
 
   const attrsString = Object.keys(attrs).length > 0 ? comarkAttributes(attrs) : ''

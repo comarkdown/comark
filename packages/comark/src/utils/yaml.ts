@@ -1,8 +1,12 @@
 import { dump, JSON_SCHEMA, loadAll, YAMLException, type DumpOptions } from 'js-yaml'
 
-/** Parse a single YAML document, or return `undefined` when empty. */
+/**
+ * Parse a single YAML document, or return `undefined` when empty.
+ * YAML aliases (`*name`) are disabled, so circular and alias-expansion attacks cannot occur.
+ * @throws {YAMLException} On invalid YAML or when the document contains an alias
+ */
 export function parseYaml(content: string): Record<string, unknown> | undefined {
-  const documents = loadAll(content, { schema: JSON_SCHEMA }) as Record<string, unknown>[]
+  const documents = loadAll(content, { schema: JSON_SCHEMA, maxAliases: 0 }) as Record<string, unknown>[]
   // Preserve `load()`'s single-document guard rather than silently taking the first.
   if (documents.length > 1) {
     throw new YAMLException('expected a single document in the stream, but found more')
@@ -15,6 +19,8 @@ export function stringifyYaml(data: Record<string, unknown>, options?: DumpOptio
   const yamlOutput = dump(data, {
     indent: 2,
     lineWidth: -1,
+    // Inline shared references; parseYaml() rejects the `&ref`/`*ref` aliases dump() would emit.
+    noRefs: true,
     ...options,
   })
 

@@ -607,7 +607,7 @@ const jsonb = markdown[0].repository.fenced_code_block_json
 const yamlb = markdown[0].repository.fenced_code_block_yaml
 markdown[0].repository.fenced_code_block_json = {
   ...markdown[0].repository.fenced_code_block_json,
-  begin: String(jsonb.begin).replace('json5??|', 'json5??|json-render|'),
+  begin: String(jsonb.begin).replace('json5??|', 'json5??|json-render|spec|'),
 }
 markdown[0].repository.fenced_code_block_yaml = {
   ...markdown[0].repository.fenced_code_block_yaml,

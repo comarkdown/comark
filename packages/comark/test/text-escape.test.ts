@@ -213,20 +213,6 @@ describe('tag openers that end a text node before a sibling', () => {
     await reparsesClean(doc([node]))
   })
 
-  it('escapes the opener in a json-render spec', async () => {
-    const spec = JSON.stringify({
-      root: 'r',
-      elements: {
-        r: { type: 'p', props: {}, children: ['a', 'br', 'b'] },
-        a: { type: 'Text', props: { content: '<img' } },
-        br: { type: 'br', props: {} },
-        b: { type: 'Text', props: { content: PAYLOAD } },
-      },
-    })
-    const { default: jsonRender } = await import('../src/plugins/json-render')
-    await reparsesClean(await parseMarkdown('```json-render\n' + spec + '\n```', { plugins: [jsonRender()] }))
-  })
-
   it('escapes the opener split by the breaks plugin', async () => {
     const { default: breaks } = await import('../src/plugins/breaks')
     for (const md of [`x \\<img\n${PAYLOAD}`, `**x \\<img\n${PAYLOAD}**`, `- x \\<img\n  ${PAYLOAD}`]) {
@@ -236,5 +222,96 @@ describe('tag openers that end a text node before a sibling', () => {
 
   it('leaves an opener that ends the last text node alone', async () => {
     expect((await renderMarkdown(paragraph('a ', ['strong', {}, 'b'], ' vector<T'))).trim()).toBe('a **b** vector<T')
+  })
+})
+
+describe('Unicode spaces at text edges', () => {
+  // `trim()` strips U+00A0 and the other Unicode spaces, so they are written as
+  // character references where a handler would otherwise drop them.
+  const cases: Record<string, string> = {
+    'leading nbsp': '&nbsp;x',
+    'trailing nbsp': 'x&nbsp;',
+    'nbsp spacer paragraph': '&nbsp;',
+    'spacer between paragraphs': 'p1\n\n&nbsp;\n\np2',
+    'list item': '- &nbsp;item',
+    heading: '# &nbsp;H',
+    strong: '**&nbsp;b**',
+    'em space': '&emsp;indent',
+    'zero-width no-break space': '**&#xFEFF;x**',
+    'line separator': '**&#x2028;x**',
+  }
+
+  for (const [name, input] of Object.entries(cases)) {
+    it(name, async () => {
+      const tree = await parseMarkdown(input)
+      const md = await renderMarkdown(tree)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  it('keeps a Unicode space behind an ASCII space at the edge', async () => {
+    const md = await renderMarkdown(paragraph(['strong', {}, ' \u00a0b\u00a0 ']))
+    expect(md.trim()).toBe('**&nbsp;b&nbsp;**')
+  })
+
+  it('uses references only at the edges', async () => {
+    expect((await renderMarkdown(paragraph('\u00a0a\u00a0b\u2003'))).trim()).toBe('&nbsp;a\u00a0b&#x2003;')
+  })
+
+  it('leaves spaces next to an inline sibling raw', async () => {
+    const tree = paragraph('«\u00a0', ['strong', {}, 'bonjour'], '\u00a0»')
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('«\u00a0**bonjour**\u00a0»')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  it('encodes a space-only first child before an inline element', async () => {
+    const tree = paragraph('\u00a0', ['strong', {}, 'b'])
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('&nbsp;**b**')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  for (const space of ['\u00a0', '\ufeff']) {
+    it(`keeps an inline component after ${JSON.stringify(space)}`, async () => {
+      const tree = paragraph(`See${space}`, ['badge', {}], ' here.')
+      const md = await renderMarkdown(tree)
+      expect(md.trim()).toBe(`See${space}:badge here.`)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  for (const space of ['\u00a0', '\u00a0\u00a0']) {
+    it(`keeps an inline component after a leading ${JSON.stringify(space)}`, async () => {
+      const tree = await parseMarkdown(`${space}:badge`)
+      expect(tree.nodes).toEqual([['p', {}, space, ['badge', {}]]])
+      const md = await renderMarkdown(tree)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  it('keeps an interior space raw before an inline component', async () => {
+    const tree = paragraph('\u00a0', ['strong', {}, 'b'], '\u00a0', ['badge', {}])
+    const md = await renderMarkdown(tree)
+    expect(md.trim()).toBe('&nbsp;**b**\u00a0:badge')
+    expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+  })
+
+  for (const input of ['- \u00a0:badge', '> \u00a0:badge']) {
+    it(`keeps the raw space before an inline component in ${JSON.stringify(input)}`, async () => {
+      const tree = await parseMarkdown(input)
+      const md = await renderMarkdown(tree)
+      expect(md.trim()).toBe(input)
+      expect((await parseMarkdown(md)).nodes).toEqual(tree.nodes)
+    })
+  }
+
+  it('drops a raw space before an inline component inside strong', async () => {
+    // `**\u00a0:badge**` is not strong: the opening `**` is followed by whitespace,
+    // so it is not left-flanking. Keeping the strong and the component wins.
+    expect((await parseMarkdown('**\u00a0:badge**')).nodes).toEqual([['p', {}, '**\u00a0', ['badge', {}], '**']])
+    const md = await renderMarkdown(paragraph(['strong', {}, '\u00a0', ['badge', {}]]))
+    expect(md.trim()).toBe('**:badge**')
+    expect((await parseMarkdown(md)).nodes).toEqual([['p', {}, ['strong', {}, ['badge', {}]]]])
   })
 })

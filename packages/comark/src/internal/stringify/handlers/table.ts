@@ -37,7 +37,16 @@ async function getCellContent(cell: Node, state: State): Promise<string> {
   let content = ''
   // Cell text is inline content, escaped like paragraph text; pipes are escaped after.
   for (let i = 0; i < children.length; i++) {
-    content += await state.one(children[i], state, cell as unknown as ElementNode, false, i === children.length - 1)
+    const last = i === children.length - 1
+    content += await state.one(
+      children[i],
+      state,
+      cell as unknown as ElementNode,
+      false,
+      last,
+      i === 0,
+      children[i + 1]
+    )
   }
 
   // The parser trims U+00A0 from cell edges

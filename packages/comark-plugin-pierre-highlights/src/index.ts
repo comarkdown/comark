@@ -76,6 +76,7 @@ const CLASS = 'shiki pierre-highlights'
 const LANGUAGE_ALIASES: Record<string, string> = {
   comark: 'mdc',
   'json-render': 'json',
+  spec: 'json',
   'yaml-render': 'yaml',
 }
 

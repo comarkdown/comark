@@ -1,43 +1,40 @@
 # JSON Render in Vue and Vite
 
-This example expands `json-render` and `yaml-render` fenced code blocks into Vue component trees using `@comark/vue/plugins/json-render` and Nuxt UI.
+This example renders `spec` fenced code blocks with json-render's own Vue renderer (`@json-render/vue`), using `@comark/plugin-json-render` and Nuxt UI components.
 
 ## Features
 
-- **Spec expansion**: parses `json-render` and `yaml-render` fences into Comark element nodes before rendering.
-- **Root-and-elements format**: resolves named element maps starting from a `root` key and wires `children` arrays by key.
+- **json-render runtime**: state, `$bindState` two-way binding, `$template` strings, and `on` actions work inside Markdown.
+- **App-owned renderer**: `src/JsonRender.vue` maps the catalog in `src/catalog.ts` to Nuxt UI components and renders each spec with `JSONUIProvider` and `Renderer`.
 - **Single-element shorthand**: accepts a single `{ type, props }` object when a full tree map is unnecessary.
-- **YAML syntax**: accepts the same component specs written in YAML inside `yaml-render` fences.
+- **Streaming**: a `spec` block renders while it streams, and `loading` is forwarded to `<Renderer>` until the block closes.
 
 ## Usage
 
-1. Import the `json-render` plugin:
-   ```ts
-   import jsonRender from '@comark/vue/plugins/json-render'
+1. Install the plugin and json-render for Vue:
+   ```bash
+   pnpm add @comark/plugin-json-render @json-render/core @json-render/vue zod
    ```
 
-2. Pass the plugin and your UI components to `<Markdown>`:
+2. Write a `JsonRender.vue` that renders the `spec` prop with json-render's `JSONUIProvider` and `Renderer`, passing its `loading` prop on to `Renderer` (see `src/JsonRender.vue`).
+
+3. Pass the plugin and the component to `<Markdown>`:
    ```vue
    <Markdown
-     :value="content"
      :plugins="[jsonRender()]"
-     :components="components"
-   />
+     :components="{ JsonRender }"
+   >
+     {{ content }}
+   </Markdown>
    ```
 
-3. Write `json-render` or `yaml-render` code blocks in Markdown:
+4. Write `spec` code blocks in Markdown:
    ````markdown
-   ```json-render
+   ```spec
    {
-     "type": "Text",
-     "props": { "content": "Hello" }
+     "type": "Badge",
+     "props": { "label": "Hello" }
    }
-   ```
-
-   ```yaml-render
-   type: Text
-   props:
-     content: Hello
    ```
    ````
 

@@ -31,7 +31,7 @@ Comark extends Markdown with block and inline components, attributes, and plugin
   - Angular 21+ renderer: `@comark/angular`
   - HTML string renderer: `@comark/html`
   - ANSI terminal renderer: `@comark/ansi`
-  - Official plugin packages: `@comark/plugin-shiki`, `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-rangi`, `@comark/plugin-pierre-highlights`
+  - Official plugin packages: `@comark/plugin-shiki`, `@comark/plugin-katex`, `@comark/plugin-beautiful-mermaid`, `@comark/plugin-rangi`, `@comark/plugin-pierre-highlights`, `@comark/plugin-json-render`
 
 ## Quick start
 

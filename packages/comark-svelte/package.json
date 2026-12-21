@@ -73,6 +73,7 @@
   },
   "devDependencies": {
     "@comark/plugin-beautiful-mermaid": "workspace:*",
+    "@comark/plugin-json-render": "workspace:*",
     "@comark/plugin-katex": "workspace:*",
     "@sveltejs/package": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",

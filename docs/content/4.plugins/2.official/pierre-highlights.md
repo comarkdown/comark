@@ -131,7 +131,7 @@ Import each theme from its own path. The `@pierre/highlights/themes` entry bundl
 
 ### Languages
 
-Fence languages and their aliases are passed to Highlights (`ts`, `typescript`, `sh`, `yml`, …). `comark` fences use its `mdc` lexer, which is Markdown without Comark's component syntax, and `json-render` and `yaml-render` fences use JSON and YAML. A fence with an unknown language keeps its text unhighlighted under the `shiki pierre-highlights` class. Custom grammars are not supported.
+Fence languages and their aliases are passed to Highlights (`ts`, `typescript`, `sh`, `yml`, …). `comark` fences use its `mdc` lexer, which is Markdown without Comark's component syntax, and `spec`, `json-render` and `yaml-render` fences use JSON and YAML. A fence with an unknown language keeps its text unhighlighted under the `shiki pierre-highlights` class. Custom grammars are not supported.
 
 ### Inline code
 

@@ -138,9 +138,11 @@ export function createMarkdownParser<const TPlugins extends readonly ComarkPlugi
       }
 
       try {
+        // markdown-it rules read `env.streaming` to tell a streaming parse from a final one.
+        const env = { streaming: opts.streaming === true }
         state.tokens = traceSpans
-          ? withSpan(tracer, 'comark:tokenize', () => md.parse(state.markdown, {}))
-          : md.parse(state.markdown, {})
+          ? withSpan(tracer, 'comark:tokenize', () => md.parse(state.markdown, env))
+          : md.parse(state.markdown, env)
       } catch (e) {
         // Keep the previous tree on a streaming parse failure instead of flashing empty.
         if (opts.streaming && prevOutput) {
