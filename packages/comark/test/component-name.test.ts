@@ -93,6 +93,14 @@ describe('component name validation', () => {
       expect(tree.nodes).toEqual([['p', {}, '::foo$bar\nHello']])
     })
 
+    it('closes the outer block when a nested `::name` contains `$`', async () => {
+      const tree = await parseMarkdown('::box\n::foo$bar\n::\n\nAfter')
+      expect(tree.nodes).toEqual([
+        ['box', {}, '::foo$bar'],
+        ['p', {}, 'After'],
+      ])
+    })
+
     it('still parses a valid `::name` block component', async () => {
       const tree = await parseMarkdown('::alert\nHello\n::')
       expect(tree.nodes).toEqual([['alert', {}, 'Hello']])

@@ -134,11 +134,9 @@ const markdownItComarkBlock: PluginSimple = (md) => {
       const markup = state.src.slice(start, pos)
 
       // Bail out (plain text) on an invalid name instead of letting
-      // parseBlockParams throw on e.g. `::8100`.
+      // parseBlockParams throw on e.g. `::8100`, or silently truncating a name
+      // followed by a character outside the name grammar (`::foo$bar`).
       const nameStart = state.skipSpaces(pos)
-      if (nameStart < max && !isValidComponentName(state.src.slice(nameStart, max))) return false
-      // A name followed by a character outside the name grammar (`::foo$bar`)
-      // is not a component either, instead of silently truncating it.
       if (nameStart < max && !RE_BLOCK_NAME_END.test(state.src.slice(nameStart, max))) return false
 
       const params = parseBlockParams(state.src.slice(pos, max))
@@ -228,7 +226,7 @@ const markdownItComarkBlock: PluginSimple = (md) => {
         if (pos < max) {
           // A nested block opens
           // An indented-code line opens no component, as in the child parse.
-          if (count >= min_markers && !isIndentedCode && isValidComponentName(state.src.slice(pos, max))) {
+          if (count >= min_markers && !isIndentedCode && RE_BLOCK_NAME_END.test(state.src.slice(pos, max))) {
             openComponents.push([count, state.sCount[nextLine]])
             openCounts.set(count, (openCounts.get(count) || 0) + 1)
           }
