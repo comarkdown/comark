@@ -1,6 +1,6 @@
 import type { ComarkParsePostState, ElementNode, Node } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
-import { TREE_WALK_MAX_DEPTH, get } from '../utils/index.ts'
+import { TREE_WALK_MAX_DEPTH, get } from 'comark/utils'
 import { countProcessedPrefix, markProcessedTail } from '../internal/parse/utils.ts'
 import {
   REJECTED_PROP,

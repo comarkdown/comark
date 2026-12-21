@@ -95,4 +95,10 @@ describe('package bundle size', { timeout: 60_000 }, () => {
       expect(entryCount, `${pkg.name} has no published files`).toBeGreaterThan(0)
     }
   })
+
+  it('security plugin imports shared utils through the public package subpath', () => {
+    const security = readFileSync(join(packagesDir, 'comark', 'dist', 'plugins', 'security.js'), 'utf-8')
+    expect(security).toMatch(/from ['"]comark\/utils['"]/)
+    expect(security).not.toMatch(/from ['"]\.\.\/utils\/index\.js['"]/)
+  })
 })
