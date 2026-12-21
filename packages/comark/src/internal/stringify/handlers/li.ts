@@ -3,7 +3,6 @@ import type { ElementNode, Node } from 'comark'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, userBlockAttrs } from '../attributes.ts'
 import { inlineTags } from './html.ts'
-import { isInlineListItem } from './mdc.ts'
 
 // Block elements that need explicit indentation in list items.
 // Note: ol/ul are handled by their own handlers, which indent by the `listIndent` this item sets.
@@ -32,11 +31,13 @@ export async function li(node: ElementNode, state: State) {
     }
   }
 
+  // A tight item holding only inline content, nested lists aside, renders its components inline, as `- :badge[x]` parses.
+  const inlineItem = isInlineListItem(children, state)
+
   // Direct text or formatting children, or inline content only, render sibling components and comments inline.
   const hasInlineContent =
-    children.some(
-      (child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string))
-    ) || isInlineListItem(node, state)
+    inlineItem ||
+    children.some((child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string)))
 
   // A nested list must be indented to this item's content, whose column
   // depends on the marker width (`1. ` vs `10. `).
@@ -88,7 +89,10 @@ export async function li(node: ElementNode, state: State) {
       }
     }
     const lineStart = result === '' || result.endsWith('\n')
+    // Only the item's own content is inline: a nested list keeps its items' block content.
+    const revertInline = inlineItem && !isList(child) ? state.applyContext({ inline: true }) : undefined
     result += await state.one(child, state, node, lineStart, index === children.length - 1)
+    if (revertInline) state.applyContext(revertInline)
   }
   result = result.trim()
 
@@ -102,6 +106,37 @@ export async function li(node: ElementNode, state: State) {
   }
 
   return `${prefix}${result}${suffix}\n`
+}
+
+/** Whether the item's children, nested lists aside, are all inline content (and not only lists). */
+function isInlineListItem(children: Node[], state: State): boolean {
+  return (
+    children.some((child) => !isList(child)) &&
+    children.every((child) => isList(child) || isInlineListItemContent(child, state))
+  )
+}
+
+/**
+ * Whether a list item's child reads as inline content: text, an inline element, the task checkbox,
+ * or a component without object props whose children are all inline content.
+ */
+function isInlineListItemContent(node: Node, state: State): boolean {
+  if (typeof node === 'string') return true
+  if (!Array.isArray(node)) return false
+  const tag = node[0]
+  // A comment (`null` tag) keeps its own line handling.
+  if (typeof tag !== 'string') return false
+  if (tag === 'input' || inlineTags.has(tag)) return true
+  // A raw HTML block renders on several lines and must stay indented under the marker.
+  if (node[1]?.$?.block === 1) return false
+  if (Object.hasOwn(state.handlers, tag)) return false
+  const props = Object.entries(node[1] ?? {}).filter(([key]) => key !== '$')
+  if (props.some(([, value]) => typeof value === 'object')) return false
+  return (node.slice(2) as Node[]).every((child) => isInlineListItemContent(child, state))
+}
+
+function isList(node: Node): boolean {
+  return Array.isArray(node) && (node[0] === 'ul' || node[0] === 'ol')
 }
 
 function isCheckbox(node: Node | undefined): node is ElementNode {

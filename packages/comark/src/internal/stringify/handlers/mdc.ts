@@ -4,7 +4,6 @@ import { isValidTagName } from '../../sanitize.ts'
 import { fallbackChildren } from '../state.ts'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
-import { inlineTags } from './html.ts'
 
 // HTML elements that always create an inline context for their children
 const INLINE_HTML_ELEMENTS = new Set([
@@ -23,49 +22,6 @@ const INLINE_HTML_ELEMENTS = new Set([
   'th',
   'td',
 ])
-
-/**
- * Whether a list item's child reads as inline content: text, an inline element, the task checkbox,
- * or a component without object props whose children are all inline content.
- */
-function isInlineListItemContent(node: Node, state: State): boolean {
-  if (typeof node === 'string') return true
-  if (!Array.isArray(node)) return false
-  const tag = String(node[0])
-  if (tag === 'input' || inlineTags.has(tag)) return true
-  if (tag in state.handlers) return false
-  const props = Object.entries(node[1] ?? {}).filter(([key]) => key !== '$')
-  if (props.some(([, value]) => typeof value === 'object')) return false
-  return (node.slice(2) as Node[]).every((child) => isInlineListItemContent(child, state))
-}
-
-/**
- * Whether a tight list item holds only inline content, nested lists aside: a component there is
- * written in its inline form, as `- :badge[x]` parses.
- */
-export function isInlineListItem(item: ElementNode, state: State): boolean {
-  let items = inlineListItems.get(state.handlers)
-  if (!items) {
-    items = new WeakMap()
-    inlineListItems.set(state.handlers, items)
-  }
-  let inline = items.get(item)
-  if (inline === undefined) {
-    const children = item.slice(2) as Node[]
-    inline =
-      children.some((child) => !isList(child)) &&
-      children.every((child) => isList(child) || isInlineListItemContent(child, state))
-    items.set(item, inline)
-  }
-  return inline
-}
-
-// Each component child asks about its item: remember the answer per handler set so a long item stays linear.
-const inlineListItems = new WeakMap<object, WeakMap<ElementNode, boolean>>()
-
-function isList(node: Node): boolean {
-  return Array.isArray(node) && (node[0] === 'ul' || node[0] === 'ol')
-}
 
 /** A named slot (`#name`). A `template` without `name` is a `:template` component. */
 function isSlot(node: Node): boolean {
@@ -87,11 +43,10 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
   const hasObjectAttributes = attributeEntries.some(([, value]) => typeof value === 'object')
 
   // Component is inline if it has text siblings in parent, is inside an inline
-  // HTML element, a heading, a table cell or an inline list item, or has an inline-rendering ancestor
+  // HTML element, a heading or a table cell, or has an inline-rendering ancestor
   const hasTextSiblings = parent?.some((child, index) => index > 1 && typeof child === 'string') ?? false
   const insideInlineElement = parent !== undefined && INLINE_HTML_ELEMENTS.has(String(parent[0]))
-  const insideInlineListItem = parent?.[0] === 'li' && isInlineListItem(parent, state)
-  let inline = hasTextSiblings || insideInlineElement || insideInlineListItem || state.context.inline === true
+  let inline = hasTextSiblings || insideInlineElement || state.context.inline === true
 
   if (hasObjectAttributes) {
     inline = false

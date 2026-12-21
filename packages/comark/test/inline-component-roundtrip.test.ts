@@ -191,3 +191,68 @@ describe('component that opens a tight list item', () => {
     expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
   })
 })
+
+describe('markdown/html output of a component that opens a tight list item', () => {
+  it('keeps the component on one line', async () => {
+    const t = await parseMarkdown('- :badge[x]\n- b')
+    const rendered = await renderMarkdown(t, { format: 'markdown/html' })
+
+    expect(rendered).toBe('- <badge>x</badge>\n- b')
+    expect((await parseMarkdown(rendered)).nodes).toEqual([
+      ['ul', {}, ['li', {}, ['badge', { $: { html: 1, block: 1 } }, 'x']], ['li', {}, 'b']],
+    ])
+  })
+
+  it('keeps block content of a nested list item in block form', async () => {
+    const t = await parseMarkdown('- :badge[x]\n  - ::note\n    One.\n\n    Two.\n    ::')
+    const rendered = await renderMarkdown(t, { format: 'markdown/html' })
+
+    expect(rendered).toBe('- <badge>x</badge>\n  - <note>\n\n    One.\n\n    Two.\n\n    </note>')
+  })
+})
+
+describe('list item content that is not an inline component', () => {
+  it('keeps a raw HTML block indented under the marker', async () => {
+    const md = '- <div>\n  Hello\n  </div>\n- next'
+    const t1 = await parseMarkdown(md)
+
+    for (const format of ['markdown/comark', 'markdown/html'] as const) {
+      const rendered = await renderMarkdown(t1, { format })
+      expect(rendered).toBe(md)
+      expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+    }
+  })
+
+  it('keeps comments in the item', async () => {
+    const md = '- <!-- a -->\n\n  <!-- b -->'
+    const t1 = await parseMarkdown(md)
+
+    for (const format of ['markdown/comark', 'markdown/html'] as const) {
+      const rendered = await renderMarkdown(t1, { format })
+      expect(rendered).toBe(md)
+      expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+    }
+  })
+
+  it('treats a tag named like an Object.prototype key as a component', async () => {
+    const md = '- :constructor[x]\n- b'
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it('follows a node edited in place between renders', async () => {
+    const t = await parseMarkdown('- :badge[x]\n- b')
+    expect(await renderMarkdown(t)).toBe('- :badge[x]\n- b')
+
+    // The badge now holds block content, so the item is no longer inline.
+    const badge = ((t.nodes[0] as unknown[])[2] as unknown[])[2] as unknown[]
+    badge.splice(2, 1, ['p', {}, 'One.'], ['p', {}, 'Two.'])
+    const rendered = await renderMarkdown(t)
+
+    expect(rendered).toContain('::badge')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
+  })
+})
