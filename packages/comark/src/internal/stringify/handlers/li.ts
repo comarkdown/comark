@@ -32,10 +32,13 @@ export async function li(node: ElementNode, state: State) {
     }
   }
 
-  // Direct text or formatting children render sibling components and comments inline.
-  const hasInlineContent = children.some(
-    (child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string))
-  )
+  // A tight item holding only inline content, nested lists aside, renders its components inline, as `- :badge[x]` parses.
+  const inlineItem = isInlineListItem(children, state)
+
+  // Direct text or formatting children, or inline content only, render sibling components and comments inline.
+  const hasInlineContent =
+    inlineItem ||
+    children.some((child) => typeof child === 'string' || (Array.isArray(child) && inlineTags.has(child[0] as string)))
 
   // A nested list must be indented to this item's content, whose column
   // depends on the marker width (`1. ` vs `10. `).
@@ -89,6 +92,8 @@ export async function li(node: ElementNode, state: State) {
       }
     }
     const lineStart = result === '' || result.endsWith('\n')
+    // Only the item's own content is inline: a nested list keeps its items' block content.
+    const revertInline = inlineItem && !isList(child) ? state.applyContext({ inline: true }) : undefined
     result += await state.one(
       child,
       state,
@@ -98,6 +103,7 @@ export async function li(node: ElementNode, state: State) {
       index === 0,
       children[index + 1]
     )
+    if (revertInline) state.applyContext(revertInline)
   }
   result = trimAscii(result)
 
@@ -111,6 +117,75 @@ export async function li(node: ElementNode, state: State) {
   }
 
   return `${prefix}${result}${suffix}\n`
+}
+
+/**
+ * Whether the item's children, nested lists aside, are all inline content (and not only lists).
+ * Nested lists must come last: content after one would continue its last item.
+ */
+function isInlineListItem(children: Node[], state: State): boolean {
+  let afterList = false
+  for (const child of children) {
+    if (isList(child)) {
+      afterList = true
+    } else if (afterList || !isInlineListItemContent(child, state)) {
+      return false
+    }
+  }
+  return children.length > 0 && !isList(children[0]) && !hasAdjacentBareComponents(children, state)
+}
+
+/**
+ * Whether a list item's child reads as inline content: text, an inline element, the task checkbox,
+ * or a component without object props whose children are all inline content.
+ */
+function isInlineListItemContent(node: Node, state: State): boolean {
+  if (typeof node === 'string') return true
+  if (!Array.isArray(node)) return false
+  const tag = node[0]
+  // A comment (`null` tag) keeps its own line handling.
+  if (typeof tag !== 'string') return false
+  // A raw HTML block renders on several lines and must stay indented under the marker, whatever its tag.
+  if (node[1]?.$?.block === 1) return false
+  if (tag === 'input' || inlineTags.has(tag)) return true
+  // A `template` without `name` is a `:template` component; a named one is a slot.
+  if (Object.hasOwn(state.handlers, tag) && !(tag === 'template' && typeof node[1]?.name !== 'string')) return false
+  const props = Object.entries(node[1] ?? {}).filter(([key]) => key !== '$')
+  if (props.some(([, value]) => typeof value === 'object')) return false
+  const children = node.slice(2) as Node[]
+  return !hasAdjacentBareComponents(children, state) && children.every((child) => isInlineListItemContent(child, state))
+}
+
+/** A Comark component other than `span` (written `[...]`): inline it is written `:name`. */
+function isComponent(node: Node, state: State): node is ElementNode {
+  if (!Array.isArray(node) || typeof node[0] !== 'string') return false
+  const tag = node[0]
+  if (tag === 'input' || inlineTags.has(tag) || node[1]?.$?.html === 1) return false
+  return !Object.hasOwn(state.handlers, tag) || (tag === 'template' && typeof node[1]?.name !== 'string')
+}
+
+/** A component written inline as a bare `:name`: its content and attributes serialize to nothing. */
+function isBareComponent(node: Node, state: State): node is ElementNode {
+  return (
+    isComponent(node, state) &&
+    (node.slice(2) as Node[]).every((child) => typeof child === 'string' && trimAscii(child) === '') &&
+    comarkAttributes(node[1] ?? {}) === ''
+  )
+}
+
+/**
+ * Whether a bare `:name` component is followed by another component: inline, `:foo:bar` would read
+ * `:bar` as text, since a name character is no component boundary.
+ */
+function hasAdjacentBareComponents(children: Node[], state: State): boolean {
+  for (let i = 0; i < children.length - 1; i++) {
+    if (isBareComponent(children[i], state) && isComponent(children[i + 1], state)) return true
+  }
+  return false
+}
+
+function isList(node: Node): boolean {
+  return Array.isArray(node) && (node[0] === 'ul' || node[0] === 'ol')
 }
 
 function isCheckbox(node: Node | undefined): node is ElementNode {
