@@ -123,7 +123,7 @@ export async function li(node: ElementNode, state: State) {
 function isInlineListItem(children: Node[], state: State): boolean {
   return (
     children.some((child) => !isList(child)) &&
-    !hasAdjacentBareComponents(children) &&
+    !hasAdjacentBareComponents(children, state) &&
     children.every((child) => isList(child) || isInlineListItemContent(child, state))
   )
 }
@@ -146,26 +146,29 @@ function isInlineListItemContent(node: Node, state: State): boolean {
   const props = Object.entries(node[1] ?? {}).filter(([key]) => key !== '$')
   if (props.some(([, value]) => typeof value === 'object')) return false
   const children = node.slice(2) as Node[]
-  return !hasAdjacentBareComponents(children) && children.every((child) => isInlineListItemContent(child, state))
+  return !hasAdjacentBareComponents(children, state) && children.every((child) => isInlineListItemContent(child, state))
 }
 
-/** A component other than `span` (written `[...]`): inline it is written `:name`. */
-function isComponent(node: Node): node is ElementNode {
-  return Array.isArray(node) && typeof node[0] === 'string' && node[0] !== 'span' && !inlineTags.has(node[0])
+/** A Comark component other than `span` (written `[...]`): inline it is written `:name`. */
+function isComponent(node: Node, state: State): node is ElementNode {
+  if (!Array.isArray(node) || typeof node[0] !== 'string') return false
+  const tag = node[0]
+  if (tag === 'input' || inlineTags.has(tag) || node[1]?.$?.html === 1) return false
+  return !Object.hasOwn(state.handlers, tag) || (tag === 'template' && typeof node[1]?.name !== 'string')
 }
 
 /**
  * Whether a component with neither content nor attributes is followed by another component: inline,
  * `:foo:bar` would read `:bar` as text, since a name character is no component boundary.
  */
-function hasAdjacentBareComponents(children: Node[]): boolean {
+function hasAdjacentBareComponents(children: Node[], state: State): boolean {
   for (let i = 0; i < children.length - 1; i++) {
     const child = children[i]
     if (
-      isComponent(child) &&
+      isComponent(child, state) &&
       child.length === 2 &&
       Object.keys(child[1] ?? {}).every((key) => key === '$') &&
-      isComponent(children[i + 1])
+      isComponent(children[i + 1], state)
     ) {
       return true
     }

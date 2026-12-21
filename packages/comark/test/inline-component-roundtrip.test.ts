@@ -283,6 +283,7 @@ describe('component in a tight list item that cannot be written inline', () => {
     ['a `:template` component', '- :template[x]\n- b'],
     ['a component with content before a bare one', '- :foo[a]:bar\n- b'],
     ['a component with attributes before a bare one', '- :foo{x="1"}:bar\n- b'],
+    ['a bare component followed by a nested list', '- :icon\n  - sub'],
   ])('keeps %s inline', async (_, md) => {
     const t1 = await parseMarkdown(md)
     const rendered = await renderMarkdown(t1)
