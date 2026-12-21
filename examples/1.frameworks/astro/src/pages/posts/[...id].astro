@@ -29,10 +29,18 @@ const document = await parseMarkdown(post.body!, {
 })
 ---
 
-<Layout title={post.data.title} description={post.data.description}>
+<Layout
+  title={post.data.title}
+  description={post.data.description}
+>
   <article>
     <header class="pb-4 mb-8">
-      <a href="/" class="text-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 mb-4 inline-block">&larr; Back to all posts</a>
+      <a
+        href="/"
+        class="text-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 mb-4 inline-block"
+      >
+        &larr; Back to all posts
+      </a>
       <h1 class="text-3xl font-bold mb-2">{post.data.title}</h1>
       <div class="flex items-center gap-3 text-sm text-neutral-500 dark:text-neutral-400">
         <time datetime={post.data.pubDate.toISOString()}>
@@ -45,6 +53,10 @@ const document = await parseMarkdown(post.body!, {
         </div>
       </div>
     </header>
-    <MarkdownDocument value={document} className="prose" components={{ Alert }} />
+    <MarkdownDocument
+      value={document}
+      className="prose"
+      components={{ Alert }}
+    />
   </article>
 </Layout>
