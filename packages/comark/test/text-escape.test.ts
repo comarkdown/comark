@@ -79,7 +79,7 @@ describe('text node escaping', () => {
   it('escapes colons only when they can start inline components', async () => {
     const text = 'See :badge and :$icon. Port :8100. Label : value :'
     const { md, node } = await roundTrip(text)
-    expect(md).toBe('See \\:badge and \\:$icon. Port :8100. Label : value :')
+    expect(md).toBe('See \\:badge and :$icon. Port :8100. Label : value :')
     expect(node).toEqual(['p', {}, text])
   })
 

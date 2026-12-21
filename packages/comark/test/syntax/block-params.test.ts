@@ -9,9 +9,9 @@ describe('parseBlockParams', () => {
 
     expect(parseBlockParams('foo-bar')).toEqual({ name: 'foo-bar' })
 
-    expect(parseBlockParams(' $foo.bar1  {#my-id .my-class}')).toMatchInlineSnapshot(`
+    expect(parseBlockParams(' foo.bar1  {#my-id .my-class}')).toMatchInlineSnapshot(`
       {
-        "name": "$foo-bar1",
+        "name": "foo-bar1",
         "props": [
           [
             "id",
@@ -28,5 +28,6 @@ describe('parseBlockParams', () => {
 
   it('errors', () => {
     expect(() => parseBlockParams('{foo}')).toThrow('Invalid block params: {foo}')
+    expect(() => parseBlockParams('$foo')).toThrow('Invalid block params: $foo')
   })
 })

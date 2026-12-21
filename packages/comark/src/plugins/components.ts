@@ -19,10 +19,13 @@ import { pushListItems } from '../internal/list-item.ts'
 import { isInlineComponentBoundary } from '../internal/component-boundary.ts'
 
 /**
- * A component name must start with a letter or `$`, followed by word chars,
- * `$` or `-`. Mirrors the block name grammar (`RE_BLOCK_NAME = /^[a-z$]/i`).
+ * A component name must start with a letter, followed by word chars or `-`.
+ * Mirrors the block name grammar (`RE_BLOCK_NAME = /^[a-z]/i`).
  */
-const RE_COMPONENT_NAME = /^[a-z$][\w$-]*/i
+const RE_COMPONENT_NAME = /^[a-z][\w-]*/i
+
+/** A block name followed by whitespace, `[`, `{` or the end of the line. */
+const RE_BLOCK_NAME_END = /^[a-z][\w.-]*(?:[\s[{]|$)/i
 
 /**
  * Whether `name` begins with a syntactically valid component name.
@@ -134,6 +137,9 @@ const markdownItComarkBlock: PluginSimple = (md) => {
       // parseBlockParams throw on e.g. `::8100`.
       const nameStart = state.skipSpaces(pos)
       if (nameStart < max && !isValidComponentName(state.src.slice(nameStart, max))) return false
+      // A name followed by a character outside the name grammar (`::foo$bar`)
+      // is not a component either, instead of silently truncating it.
+      if (nameStart < max && !RE_BLOCK_NAME_END.test(state.src.slice(nameStart, max))) return false
 
       const params = parseBlockParams(state.src.slice(pos, max))
 
@@ -486,7 +492,7 @@ const markdownItInlineComponent: PluginSimple = (md) => {
         }
         break
       }
-      if (!/[\w$-]/.test(char)) break
+      if (!/[\w-]/.test(char)) break
       index += 1
     }
 

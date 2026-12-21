@@ -2,7 +2,7 @@ import { kebabCase } from '../../../utils/index.ts'
 import { parseBracketContent } from './brackets.ts'
 import { searchProps } from './props.ts'
 
-const RE_BLOCK_NAME = /^[a-z$][$\w.-]*/i
+const RE_BLOCK_NAME = /^[a-z][\w.-]*/i
 
 /**
  * Parse `component-name [content] {.params}` from the trailing portion of a block fence line.

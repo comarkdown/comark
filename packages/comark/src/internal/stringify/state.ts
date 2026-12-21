@@ -307,10 +307,10 @@ export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: P
 // `\` (escape), `` ` `` (code span), `*`/`_` (emphasis), `<` (raw HTML /
 // autolink), `&` (character reference), `~` (strikethrough), `[`/`]`
 // (link/image), plus the Comark markers `:` (inline component) and `{`
-// (attribute block). The colon lookahead requires a following ASCII letter or `$`.
+// (attribute block). The colon lookahead requires a following ASCII letter.
 // `\` is included so a literal backslash is preserved instead of merging
 // with a following escape.
-const inlineSyntax = /[\\`*_<&~[\]{]|:(?=[a-zA-Z$])/g
+const inlineSyntax = /[\\`*_<&~[\]{]|:(?=[a-zA-Z])/g
 
 // Elements whose content the HTML tokenizer reads as text: only the matching
 // end tag can end it, so nothing else inside is markup. `textarea` (RCDATA)
