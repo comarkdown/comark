@@ -165,7 +165,9 @@ export const Binding: NodeHandler = (node) => {
   const path = attrs[':value']
   if (typeof path !== 'string' || !path) return ''
   const defaultValue = attrs.defaultValue
-  return typeof defaultValue === 'string' && defaultValue.length > 0
-    ? `{{ ${path} || ${defaultValue} }}`
-    : `{{ ${path} }}`
+  if (typeof defaultValue !== 'string' || defaultValue.length === 0) return `{{ ${path} }}`
+  // The parser trims the default and strips one pair of matching quotes, so a
+  // default that would lose its edge whitespace or quotes is written quoted.
+  const needsQuotes = defaultValue !== defaultValue.trim() || /^(["']).*\1$/s.test(defaultValue)
+  return `{{ ${path} || ${needsQuotes ? `'${defaultValue}'` : defaultValue} }}`
 }
