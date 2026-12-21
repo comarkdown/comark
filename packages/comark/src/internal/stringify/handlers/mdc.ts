@@ -84,6 +84,12 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
     return `[${content}]${attrs}` + (inline ? '' : state.context.blockSeparator)
   }
 
+  // A bracket right after a bare `:name` would be read as its content and attributes: `{}` ends it.
+  if (inline && !content && !attrs) {
+    const next = parent?.[parent.indexOf(node) + 1]
+    if (Array.isArray(next) && (next[0] === 'a' || next[0] === 'span') && next[1]?.$?.html !== 1) attrs = '{}'
+  }
+
   const fence = ':'.repeat((state.nodeDepthInTree || 0) + 2)
 
   let result = `:${tag}${content && `[${content}]`}${attrs}` + (!parent ? state.context.blockSeparator : '')

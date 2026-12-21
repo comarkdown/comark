@@ -119,13 +119,20 @@ export async function li(node: ElementNode, state: State) {
   return `${prefix}${result}${suffix}\n`
 }
 
-/** Whether the item's children, nested lists aside, are all inline content (and not only lists). */
+/**
+ * Whether the item's children, nested lists aside, are all inline content (and not only lists).
+ * Nested lists must come last: content after one would continue its last item.
+ */
 function isInlineListItem(children: Node[], state: State): boolean {
-  return (
-    children.some((child) => !isList(child)) &&
-    !hasAdjacentBareComponents(children, state) &&
-    children.every((child) => isList(child) || isInlineListItemContent(child, state))
-  )
+  let afterList = false
+  for (const child of children) {
+    if (isList(child)) {
+      afterList = true
+    } else if (afterList || !isInlineListItemContent(child, state)) {
+      return false
+    }
+  }
+  return children.length > 0 && !isList(children[0]) && !hasAdjacentBareComponents(children, state)
 }
 
 /**
@@ -157,21 +164,22 @@ function isComponent(node: Node, state: State): node is ElementNode {
   return !Object.hasOwn(state.handlers, tag) || (tag === 'template' && typeof node[1]?.name !== 'string')
 }
 
+/** A component written inline as a bare `:name`: its content and attributes serialize to nothing. */
+function isBareComponent(node: Node, state: State): node is ElementNode {
+  return (
+    isComponent(node, state) &&
+    (node.slice(2) as Node[]).every((child) => typeof child === 'string' && child.trim() === '') &&
+    comarkAttributes(node[1] ?? {}) === ''
+  )
+}
+
 /**
- * Whether a component with neither content nor attributes is followed by another component: inline,
- * `:foo:bar` would read `:bar` as text, since a name character is no component boundary.
+ * Whether a bare `:name` component is followed by another component: inline, `:foo:bar` would read
+ * `:bar` as text, since a name character is no component boundary.
  */
 function hasAdjacentBareComponents(children: Node[], state: State): boolean {
   for (let i = 0; i < children.length - 1; i++) {
-    const child = children[i]
-    if (
-      isComponent(child, state) &&
-      child.length === 2 &&
-      Object.keys(child[1] ?? {}).every((key) => key === '$') &&
-      isComponent(children[i + 1], state)
-    ) {
-      return true
-    }
+    if (isBareComponent(children[i], state) && isComponent(children[i + 1], state)) return true
   }
   return false
 }

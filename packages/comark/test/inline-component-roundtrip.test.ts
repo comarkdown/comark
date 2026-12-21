@@ -303,3 +303,37 @@ describe('component in a tight list item that cannot be written inline', () => {
     expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
   })
 })
+
+describe('tight list item content that inline form would merge', () => {
+  const item = (...children: unknown[]): MarkdownDocument =>
+    ({ frontmatter: {}, meta: {}, nodes: [['ul', {}, ['li', {}, ...children], ['li', {}, 'b']]] }) as MarkdownDocument
+
+  it('keeps content after a nested list out of its last item', async () => {
+    const t = item(['badge', {}, 'before'], ['ul', {}, ['li', {}, 'sub']], ['badge', {}, 'after'])
+    const rendered = await renderMarkdown(t)
+
+    expect(rendered).not.toContain('sub:badge')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
+  })
+
+  it.each([
+    ['an empty class', ['foo', { class: '' }]],
+    ['an empty text child', ['foo', {}, '']],
+  ])('keeps a component with %s apart from the next component', async (_, foo) => {
+    const rendered = await renderMarkdown(item(foo, ['bar', {}]))
+
+    expect(rendered).toBe('- ::foo\n  ::\n  ::bar\n  ::\n- b')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(item(['foo', {}], ['bar', {}]).nodes)
+  })
+
+  it.each([
+    ['a link', ['a', { href: '/guide' }, 'guide'], '- :foo{}[guide](/guide)\n- b'],
+    ['a span', ['span', { class: 'x' }, 'a'], '- :foo{}[a]{.x}\n- b'],
+  ])('ends a bare component before %s', async (_, next, md) => {
+    const t = item(['foo', {}], next)
+    const rendered = await renderMarkdown(t)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
+  })
+})
