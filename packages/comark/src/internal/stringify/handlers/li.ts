@@ -168,7 +168,7 @@ function isComponent(node: Node, state: State): node is ElementNode {
 function isBareComponent(node: Node, state: State): node is ElementNode {
   return (
     isComponent(node, state) &&
-    (node.slice(2) as Node[]).every((child) => typeof child === 'string' && child.trim() === '') &&
+    (node.slice(2) as Node[]).every((child) => typeof child === 'string' && trimAscii(child) === '') &&
     comarkAttributes(node[1] ?? {}) === ''
   )
 }

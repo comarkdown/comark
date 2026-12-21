@@ -336,4 +336,21 @@ describe('tight list item content that inline form would merge', () => {
     expect(rendered).toBe(md)
     expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
   })
+
+  it('keeps a component holding a no-break space inline', async () => {
+    const md = '- :foo[&nbsp;]:bar[x]\n- b'
+    const t1 = await parseMarkdown(md)
+    const rendered = await renderMarkdown(t1)
+
+    expect(rendered).toBe(md)
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t1.nodes)
+  })
+
+  it('ends a bare component before a link when a transformNode hook copies it', async () => {
+    const t = item(['foo', {}], ['a', { href: '/guide' }, 'guide'])
+    const rendered = await renderMarkdown(t, { transformNode: ({ props }) => ({ props: { ...props } }) })
+
+    expect(rendered).toBe('- :foo{}[guide](/guide)\n- b')
+    expect((await parseMarkdown(rendered)).nodes).toEqual(t.nodes)
+  })
 })

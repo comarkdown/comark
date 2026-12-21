@@ -1,7 +1,7 @@
 import type { State } from 'comark/render'
 import type { ElementNode, Node } from 'comark'
 import { isValidTagName } from '../../sanitize.ts'
-import { fallbackChildren } from '../state.ts'
+import { fallbackChildren, sourceNode } from '../state.ts'
 import { indent } from '../../../utils/index.ts'
 import { comarkAttributes, comarkYamlAttributes } from '../attributes.ts'
 import { trimEndAscii } from '../trim.ts'
@@ -86,7 +86,9 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
 
   // A bracket right after a bare `:name` would be read as its content and attributes: `{}` ends it.
   if (inline && !content && !attrs) {
-    const next = parent?.[parent.indexOf(node) + 1]
+    // A `transformNode` hook that copies props hands over a copy: find the node the parent holds.
+    const index = parent ? parent.indexOf(sourceNode(node)) : -1
+    const next = index >= 0 ? parent?.[index + 1] : undefined
     if (Array.isArray(next) && (next[0] === 'a' || next[0] === 'span') && next[1]?.$?.html !== 1) attrs = '{}'
   }
 
