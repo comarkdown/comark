@@ -20,8 +20,8 @@ allowBuilds:
 
 catalog:
   # AI
-  "@ai-sdk/gateway": ^4.0.167
-  "@ai-sdk/vue": ^4.0.195
+  "@ai-sdk/gateway": ^4.0.176
+  "@ai-sdk/vue": ^4.0.205
   "@astrojs/react": ^7.1.10
   "@clack/prompts": ^1.9.0
 
@@ -35,8 +35,8 @@ catalog:
   # (dual schema breaks `defineNuxtModule` setup typing + declaration emit).
   "@nuxt/kit": 4.7.1
   "@nuxt/schema": 4.7.1
-  "@nuxt/ui": ^4.13.2
-  "satori": ^0.65.0
+  "@nuxt/ui": ^4.13.3
+  "satori": ^0.67.1
   "@resvg/resvg-js": ^2.6.2
   "@nuxtjs/mcp-toolkit": 0.24.6
   "@nuxtlabs/monarch-mdc": ^0.10.0
@@ -47,7 +47,7 @@ catalog:
   "@shikijs/themes": ^4.6.1
   "@shikijs/twoslash": ^4.6.1
   "@sveltejs/adapter-auto": ^10.0.0
-  "@sveltejs/kit": ^3.5.2
+  "@sveltejs/kit": ^3.5.3
   "@sveltejs/package": ^3.0.3
   "@sveltejs/vite-plugin-svelte": ^7.3.3
   "@tailwindcss/postcss": ^4.3.5
@@ -57,29 +57,29 @@ catalog:
   "@types/json-schema": ^7.0.15
   "@types/markdown-it": ^14.2.0
   "@types/node": ^26.6.12
-  "@types/react": ^19.3.3
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   "@types/splitpanes": ^2.2.6
   "@unhead/vue": ^3.5.5
   "@vercel/analytics": ^2.0.1
   "@vercel/speed-insights": ^2.1.1
   "@vitejs/plugin-react": ^6.3.1
-  "@vitejs/plugin-vue": ^6.1.1
+  "@vitejs/plugin-vue": ^6.1.2
   "@vitest/browser": ^5.1.2
   "@vitest/browser-playwright": ^5.1.2
-  "@vue/compiler-core": 3.5.47
-  "@vue/reactivity": 3.5.47
-  "@vue/runtime-core": 3.5.47
-  "@vue/runtime-dom": 3.5.47
-  "@vue/server-renderer": 3.5.47
-  "@vue/shared": 3.5.47
+  "@vue/compiler-core": 3.5.48
+  "@vue/reactivity": 3.5.48
+  "@vue/runtime-core": 3.5.48
+  "@vue/runtime-dom": 3.5.48
+  "@vue/server-renderer": 3.5.48
+  "@vue/shared": 3.5.48
   "@vueuse/core": ^15.1.0
   "@xterm/addon-fit": ^0.11.0
   "@xterm/xterm": ^6.0.0
-  ai: ^7.1.5
+  ai: ^7.1.15
 
   # Other Frameworks
-  astro: ^7.5.1
+  astro: ^7.5.2
   autoprefixer: ^10.7.1
   beautiful-mermaid: ^1.1.3
   citty: ^0.2.2
@@ -93,25 +93,25 @@ catalog:
 
   github-slugger: ^2.0.0
   hast-util-to-string: ^3.0.1
-  js-yaml: ^5.6.0
+  js-yaml: ^5.6.1
   katex: ^0.19.1
-  linkify-it: ^6.1.0
+  linkify-it: ^6.1.2
   markdown-exit: 2.1.3
-  "markdown-it": ^15.0.3
+  "markdown-it": ^15.1.1
   markdown-it-math: ^6.1.0
   mitata: ^1.0.34
-  next: ^16.5.1
+  next: ^16.5.3
 
   # Nuxt
   nuxt: ^4.7.1
   nuxt-studio: 1.8.2
 
   # Linting
-  comark-linter: ^0.15.3
-  oxfmt: ^0.82.0
-  oxlint: ^1.97.0
+  comark-linter: ^0.18.1
+  oxfmt: ^0.83.0
+  oxlint: ^1.98.0
   parse5: ^8.1.1
-  playwright: ^1.66.0
+  playwright: ^1.66.1
   postcss: ^8.5.35
 
   # React
@@ -132,22 +132,22 @@ catalog:
   splitpanes: ^4.1.2
 
   # Svelte
-  svelte: ^5.61.0
-  svelte-check: ^4.8.0
+  svelte: ^5.62.0
+  svelte-check: ^4.8.1
 
   # Angular
-  "@angular/common": ^22.3.3
-  "@angular/compiler": ^22.3.3
-  "@angular/compiler-cli": ^22.3.3
-  "@angular/core": ^22.3.3
-  "@angular/cli": ^22.3.1
-  "@angular/build": ^22.3.1
-  "@angular/platform-browser": ^22.3.3
+  "@angular/common": ^22.3.4
+  "@angular/compiler": ^22.3.4
+  "@angular/compiler-cli": ^22.3.4
+  "@angular/core": ^22.3.4
+  "@angular/cli": ^22.3.2
+  "@angular/build": ^22.3.2
+  "@angular/platform-browser": ^22.3.4
   "@angular/platform-browser-dynamic": ^22.3.3
-  "@angular/platform-server": ^22.3.3
-  "@angular/router": ^22.3.3
+  "@angular/platform-server": ^22.3.4
+  "@angular/router": ^22.3.4
   "@angular-devkit/build-angular": ^22.3.1
-  "@analogjs/vite-plugin-angular": 3.1.0
+  "@analogjs/vite-plugin-angular": 3.2.0
   ng-packagr: ^22.3.0
   zone.js: ^0.16.4
   rxjs: ^7.8.2
@@ -162,7 +162,7 @@ catalog:
 
   ufo: ^1.6.4
   unified: ^11.0.5
-  vite: ^8.4.2
+  vite: ^8.4.4
   vitepress: ^1.6.4
 
   # Testing
@@ -173,10 +173,10 @@ catalog:
   vitest-browser-svelte: ^3.1.0
 
   # Vue
-  vue: 3.5.47
+  vue: 3.5.48
   vue-json-pretty: ^2.6.0
-  vue-router: ^5.7.1
-  vue-tsc: ^3.4.1
+  vue-router: ^5.7.6
+  vue-tsc: ^3.4.3
   zod: "^4.6.7"
 
 ignoredBuiltDependencies:
