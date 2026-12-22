@@ -284,7 +284,44 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
   })
 
   it.each([
+    { online: true, onboarding: '/start' },
+    { title: 'JavaScript: tips' },
+    { to: { path: '/guide', query: { only: 'all', url: ['a', 'b'] } } },
+    { avatar: { src: 'data:image/png;base64,AA==' } },
+  ])('keeps safe link data: %j', (props) => {
+    const links = [{ to: '/guide', ...props }]
+    const data = makeRenderData({ data: { links } })
+    expect(resolveAttributes({ ':links': 'data.links' }, data, { parseJson: true, tag: 'card' })).toEqual({ links })
+  })
+
+  it('checks shared data again when used as a route query', () => {
+    const shared = { title: 'javascript:alert(1)' }
+    const links = [shared, { to: { path: '/guide', query: shared } }]
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
+  })
+
+  it('keeps image restrictions on document-loading tags', () => {
+    const links = [{ src: 'data:image/png;base64,AA==' }]
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { tag: 'iframe' })).toEqual({})
+  })
+
+  it('bounds link collections including primitive entries', () => {
+    const links = Array(1024).fill('/guide')
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { parseJson: true })).toEqual({ links })
+    links.push('/next')
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
+    const shared = { tags: Array(32).fill('guide') }
+    expect(resolveAttributes({ ':links': Array(32).fill(shared) }, makeRenderData())).toEqual({})
+  })
+
+  it.each([
     { to: 'javascript%3Aalert(1)' },
+    { to: { path: ['/guide'] } },
+    { style: { color: () => 'red' } },
+    { to: { path: '/guide', query: { url: ['a', 'javascript:alert(1)'] } } },
+    { avatar: { src: 'data:image/svg+xml,unsafe' } },
+    { to: 'data:image/png;base64,AA==' },
+    { destination: 'javascript:alert(1)' },
     { href: 'data:text/html,unsafe' },
     { to: { path: 'javascript&#58;alert(1)' } },
     { url: 'vbscript:unsafe' },

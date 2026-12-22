@@ -83,14 +83,14 @@ export function resolveAttributes(
       outValue = value
     }
 
+    // Check the binding's traversal budget before scanning nested renderer keys.
+    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
+
     // Hard floor: a prop must never hand a renderer a value it could treat as a
     // component (`as` / `is` / `tag` never objects, no component options or VNode markers at any depth),
     // or an HTML sink nested in an object prop. Unbound props count too: the parser decodes `as='{...}'`
     // into an object.
     if (options.parseJson && isUnsafeRendererProp(outKey, outValue)) continue
-
-    // Renderer data can resolve a binding to a value the security plugin never saw.
-    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
 
     result[resultKey] = outValue
   }
