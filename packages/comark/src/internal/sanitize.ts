@@ -633,7 +633,7 @@ export function exceedsBoundWalk(root: object, countPrimitives = false): boolean
     for (const value of level) {
       if (countPrimitives && Array.isArray(value) && value.length > MAX_BOUND_URL_NODES - visited) return true
       for (const key in value) {
-        if (!Object.hasOwn(value, key)) continue
+        if (!Object.prototype.hasOwnProperty.call(value, key)) continue
         const item = (value as Record<string, unknown>)[key]
         const nested = item !== null && typeof item === 'object'
         if ((countPrimitives || nested) && ++visited > MAX_BOUND_URL_NODES) return true
@@ -690,7 +690,7 @@ function isUnsafeStyleString(value: string): boolean {
 function hasUnsafeLinkProps(value: object, tag?: string, parent?: string): boolean {
   for (const [key, item] of Object.entries(value)) {
     const name = normalizePropName(key)
-    if (isUnsafePropName(name)) return true
+    if (isUnsafePropName(name) || isComponentSelectorViolation(key, item)) return true
     if ((isUrlProp(name) || name === 'path') && Array.isArray(item)) return true
     // Route queries are data, not props. Check their strings without interpreting their keys.
     if (parent === 'to' && name === 'query' && item !== null && typeof item === 'object') {
