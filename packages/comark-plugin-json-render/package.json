@@ -1,6 +1,6 @@
 {
   "name": "@comark/plugin-json-render",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "JSON Render plugin for Comark. Turns json-render code blocks into nodes that json-render's own Vue, React and Svelte renderers display.",
   "keywords": [
     "comark",
