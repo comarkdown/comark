@@ -89,12 +89,7 @@ export function resolveAttributes(
     // into an object.
     if (options.parseJson && isUnsafeRendererProp(outKey, outValue)) continue
 
-    // Hard floor: a binding must never resolve a URL, `srcset`, or style prop to
-    // a value a renderer could turn into script. Parse-time validation only sees
-    // the literal path and no allowlists are visible here, so a non-string
-    // (an array or object `setAttribute` coerces) is dropped and a string must
-    // clear the protocol floor. The URL props are the ones `validateProp()`
-    // checks: `:link="frontmatter.x"` counts too.
+    // Renderer data can resolve a binding to a value the security plugin never saw.
     if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
 
     result[resultKey] = outValue

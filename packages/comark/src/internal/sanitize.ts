@@ -577,10 +577,7 @@ const MAX_BOUND_URL_NODES = 1024
 
 /**
  * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
- * A top-level array is unsafe because setting it as an attribute joins its
- * contents; arrays nested inside a plain object are walked like objects. Plain
- * objects are kept as route/link objects, but every string they carry (nested
- * included) must clear the protocol floor, so `{ path: 'javascript:...' }` is
+ * Every string in a route object must clear the protocol floor, so `{ path: 'javascript:...' }` is
  * dropped. `tag`, when known, lets a `data:` image pass only on an element that
  * loads one. A function, symbol or bigint anywhere is unsafe too.
  */
@@ -597,6 +594,7 @@ function isUnsafeBoundUrlValue(root: unknown, key?: string, tag?: string): boole
  * visits each object once, and counts as unsafe past the depth or node budget.
  */
 function hasUnsafeBoundString(root: object, isUnsafe: (value: string) => boolean, strict: boolean): boolean {
+  const links = strict && Array.isArray(root)
   const seen = new Set<object>()
   let level: object[] = [root]
   for (let depth = 0; level.length > 0; depth++) {
@@ -606,7 +604,16 @@ function hasUnsafeBoundString(root: object, isUnsafe: (value: string) => boolean
       if (seen.has(value)) continue
       seen.add(value)
       if (seen.size > MAX_BOUND_URL_NODES) return true
-      for (const item of Object.values(value)) {
+      for (const [key, item] of Object.entries(value)) {
+        if (links && value === root && typeof item !== 'string') {
+          if (item === null || typeof item !== 'object' || Array.isArray(item)) return true
+        } else if (links && !Array.isArray(value)) {
+          const name = normalizePropName(key)
+          if (name.startsWith('on') || name.endsWith('html') || unsafeAttributes.includes(name)) return true
+          if ((isUrlProp(name) || name === 'path') && Array.isArray(item)) return true
+          if ((name === 'style' || name.endsWith('srcset')) && isUnsafeBoundValue(name, item)) return true
+          if (key === 'label' && typeof item === 'string') continue
+        }
         if (typeof item === 'string') {
           if (isUnsafe(item)) return true
         } else if (item !== null && typeof item === 'object') {
@@ -703,9 +710,11 @@ export function isUnsafeBoundValue(key: string, value: unknown, tag?: string): b
   if (typeof value === 'number') return false
   if (isStyle) return isUnsafeBoundStyleValue(value)
   if (isSrcset) return typeof value !== 'string' || validateSrcset(value, floorImageUrl) === REJECTED_PROP
-  // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
-  // walks arrays nested inside a route object item by item.
-  if (Array.isArray(value)) return true
+  // `links` carries a collection. Scalar URL attributes would join arrays into a single URL.
+  if (Array.isArray(value)) {
+    const isLinkCollection = name === 'links' && !exceedsBoundWalk(value)
+    if (!isLinkCollection) return true
+  }
   return isUnsafeBoundUrlValue(value, name, tag)
 }
 

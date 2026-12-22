@@ -275,6 +275,55 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps links from JSON and renderer data on a lowercase component', () => {
+    const links = [{ label: 'JavaScript: intro', to: { path: '/guide' } }, { href: 'https://example.org' }, '/docs']
+    const data = makeRenderData({ data: { links } })
+    for (const value of [JSON.stringify(links), 'data.links']) {
+      expect(resolveAttributes({ ':links': value }, data, { parseJson: true, tag: 'card' })).toEqual({ links })
+    }
+  })
+
+  it.each([
+    { to: 'javascript%3Aalert(1)' },
+    { href: 'data:text/html,unsafe' },
+    { to: { path: 'javascript&#58;alert(1)' } },
+    { url: 'vbscript:unsafe' },
+    { to: () => '/guide' },
+    { to: '/guide', onClick: 'alert(1)' },
+    { style: 'background: url(javascript:alert(1))' },
+    { srcset: '/ok 1x, javascript:alert(1) 2x' },
+    { href: ['/guide'] },
+    { children: [{ to: 'javascript:alert(1)' }] },
+    null,
+    'javascript:alert(1)',
+  ])('rejects the whole links binding when a later link is unsafe: %j', (item) => {
+    const data = makeRenderData({ data: { links: [{ to: '/guide' }, item] } })
+    expect(resolveAttributes({ ':links': 'data.links' }, data, { parseJson: true, tag: 'u-page-c-t-a' })).toEqual({})
+  })
+
+  it('rejects cyclic link collections before HTML serialization', () => {
+    const links: unknown[] = []
+    links.push({ children: links })
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { tag: 'u-page-c-t-a' })).toEqual({})
+  })
+
+  it('rejects unsafe scalar links', () => {
+    expect(resolveAttributes({ ':links': 'javascript:alert(1)' }, makeRenderData())).toEqual({})
+  })
+
+  it.each([
+    ['a', 'href'],
+    ['img', 'src'],
+    ['img', 'srcset'],
+    ['form', 'action'],
+    ['u-button', 'to'],
+    ['card', 'link'],
+    ['card', 'url'],
+  ])('rejects arrays on %s :%s', (tag, key) => {
+    const attrs = { [`:${key}`]: [{ to: '/guide' }] }
+    expect(resolveAttributes(attrs, makeRenderData(), { parseJson: true, tag })).toEqual({})
+  })
+
   it('keeps a bound route object with safe string values', () => {
     const result = resolveAttributes(
       { ':to': 'frontmatter.route' },

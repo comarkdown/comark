@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { createApp, h, nextTick, Suspense } from 'vue'
+import { type Component, createApp, h, nextTick, Suspense } from 'vue'
 import { Markdown } from '../src/components/Markdown.ts'
 
-async function mountMarkdown(markdown: string): Promise<HTMLElement> {
+async function mountMarkdown(markdown: string, components?: Record<string, Component>): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   createApp({
-    render: () => h(Suspense, null, { default: () => h(Markdown, { value: markdown }) }),
+    render: () => h(Suspense, null, { default: () => h(Markdown, { value: markdown, components }) }),
   }).mount(container)
   // The async `Markdown` setup resolves through its Suspense boundary.
   await nextTick()
@@ -17,6 +17,24 @@ async function mountMarkdown(markdown: string): Promise<HTMLElement> {
 }
 
 describe('@comark/vue — bound URL sanitization', () => {
+  it('renders links from YAML block props on a page CTA', async () => {
+    const container = await mountMarkdown(
+      `::u-page-c-t-a
+---
+links:
+  - label: Guide
+    to: /guide
+---
+::`,
+      {
+        UPageCTA: ({ links }: { links?: { to: string; label: string }[] }) =>
+          links?.map(({ to, label }) => h('a', { href: to }, label)),
+      }
+    )
+
+    expect(container.querySelector('a')?.outerHTML).toBe('<a href="/guide">Guide</a>')
+  })
+
   it('does not render a javascript: href from a bound frontmatter array', async () => {
     const container = await mountMarkdown(`---
 x: ['javascript:alert(1)']
