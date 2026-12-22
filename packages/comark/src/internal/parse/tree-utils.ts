@@ -76,9 +76,11 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
         } else if (remaining[i] === ']') {
           depth--
           if (depth === 0) {
-            const filename = remaining.slice(1, i)
-            // Unescape backslashes: @[...slug\\\\].ts -> @[...slug].ts
-            result.filename = filename.replace(/\\\\/g, '')
+            // A lone `\[` can be a Windows path separator before a dynamic segment.
+            result.filename = remaining
+              .slice(1, i)
+              .replace(/\\\[([^[\]\\]*)\\{1,2}\]/g, '[$1]')
+              .replaceAll('\\\\]', ']')
             remaining = remaining.slice(i + 1).trim()
             break
           }

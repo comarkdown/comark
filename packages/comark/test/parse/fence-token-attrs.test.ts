@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import type { MarkdownItPlugin } from '../../src/types'
 import { defineComarkPlugin, parseMarkdown } from '../../src/index'
-import { renderMarkdown } from '../../src/render'
+import { render, renderMarkdown } from '../../src/render'
+
+describe('code fence filenames', () => {
+  it('decodes the Nuxt UI route filename before adjacent highlights', async () => {
+    const doc = await parseMarkdown('```vue [pages/\\[...slug\\\\].vue]{29-31}\n<template />\n```')
+    expect(doc.nodes[0][1]).toEqual({ language: 'vue', filename: 'pages/[...slug].vue', highlights: [29, 30, 31] })
+    expect(await render(doc, { format: 'text/html' })).toContain('data-filename="pages/[...slug].vue"')
+  })
+
+  it.each([
+    [String.raw`pages/\[...slug\].vue`, 'pages/[...slug].vue'],
+    [String.raw`C:\pages\[id].vue`, String.raw`C:\pages\[id].vue`],
+    [String.raw`\\server\pages\index.vue`, String.raw`\\server\pages\index.vue`],
+    ['index.vue', 'index.vue'],
+  ])('preserves the filename and fence metadata for %s', async (input, filename) => {
+    const doc = await parseMarkdown('```vue [' + input + '] {1-2} title=demo\none\ntwo\n```')
+    expect(doc.nodes[0][1]).toEqual({ language: 'vue', filename, highlights: [1, 2], meta: 'title=demo' })
+    expect(await render(doc, { format: 'text/html' })).toContain(`data-filename="${filename}"`)
+    expect((await parseMarkdown(await renderMarkdown(doc))).nodes).toEqual(doc.nodes)
+  })
+})
 
 /**
  * Push attributes onto every code block token, the way `markdown-it-attrs` and
