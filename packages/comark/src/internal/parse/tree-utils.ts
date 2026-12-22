@@ -68,25 +68,29 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
         break
       }
     } else if (remaining.startsWith('[')) {
-      let depth = 0
-      let i = 0
-      for (; i < remaining.length; i++) {
+      let depth = 1
+      let end = -1
+      for (let i = 1; i < remaining.length; i++) {
         if (remaining[i] === '[') {
           depth++
         } else if (remaining[i] === ']') {
-          depth--
-          if (depth === 0) {
-            // A lone `\[` can be a Windows path separator before a dynamic segment.
-            result.filename = remaining
-              .slice(1, i)
-              .replace(/\\\[([^[\]\\]*)\\{1,2}\]/g, '[$1]')
-              .replaceAll('\\\\]', ']')
-            remaining = remaining.slice(i + 1).trim()
-            break
+          if (depth === 1) {
+            // A trailing path separator is literal if no other closing bracket follows.
+            end = i
+            if (remaining[i - 1] !== '\\') break
+          } else {
+            depth--
           }
         }
       }
-      if (depth !== 0) break
+      if (end === -1) break
+
+      // Only unescape an opening bracket at a segment boundary: `pages\[id]` needs its separator.
+      result.filename = remaining
+        .slice(1, end)
+        .replace(/(^|\/)\\\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
+        .replace(/\\{1,2}\]/g, ']')
+      remaining = remaining.slice(end + 1).trim()
     }
   }
 

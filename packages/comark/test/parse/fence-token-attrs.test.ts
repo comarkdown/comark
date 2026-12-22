@@ -12,7 +12,11 @@ describe('code fence filenames', () => {
 
   it.each([
     [String.raw`pages/\[...slug\].vue`, 'pages/[...slug].vue'],
+    [String.raw`a\]b`, 'a]b'],
+    ['C:\\pages\\', 'C:\\pages\\'],
+    [String.raw`C:\pages\[id\]\index.vue`, String.raw`C:\pages\[id]\index.vue`],
     [String.raw`C:\pages\[id].vue`, String.raw`C:\pages\[id].vue`],
+    [String.raw`C:\pages\[id\\\].vue`, String.raw`C:\pages\[id\].vue`],
     [String.raw`\\server\pages\index.vue`, String.raw`\\server\pages\index.vue`],
     ['index.vue', 'index.vue'],
   ])('preserves the filename and fence metadata for %s', async (input, filename) => {

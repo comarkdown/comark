@@ -17,9 +17,7 @@ export function pre(node: ElementNode, state: State) {
       ?.slice(9) ||
     ''
 
-  // Escaping `]` after a literal `\[` would turn the path separator into a bracket escape.
-  const name = String(attributes.filename || '')
-  const filename = name ? ` [${name.includes('\\[') ? name : name.replaceAll(']', '\\\\]')}]` : ''
+  const filename = attributes.filename ? ' [' + String(attributes.filename).split(']').join('\\\\]') + ']' : ''
 
   const highlights = attributes.highlights ? ' {' + formatHighlights(attributes.highlights as number[]) + '}' : ''
 
