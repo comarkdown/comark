@@ -75,9 +75,10 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
           depth++
         } else if (remaining[i] === ']') {
           if (depth === 1) {
-            // A trailing path separator is literal if no other closing bracket follows.
+            // Stop at field boundaries so a trailing path separator never scans into the next field.
+            if (remaining[i - 1] === '\\' && i + 1 < remaining.length && !/[\s[{]/.test(remaining[i + 1])) continue
             end = i
-            if (remaining[i - 1] !== '\\') break
+            break
           } else {
             depth--
           }
