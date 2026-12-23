@@ -22,6 +22,16 @@ Inline $E = mc^2$ end.`
     expect(await renderMarkdown(document)).toBe('$x^2$')
   })
 
+  it('round-trips inline `$$…$$` math that starts with a digit', async () => {
+    for (const source of ['$$2x$$ tail', 'cost $$2x$$ tail', '$$a$$, $$b$$']) {
+      const document = await parseMarkdown(source, { plugins: [math()] })
+      const markdown = await renderMarkdown(document)
+
+      expect(markdown).toBe(source)
+      expect((await parseMarkdown(markdown, { plugins: [math()] })).nodes).toEqual(document.nodes)
+    }
+  })
+
   it('uses the parent as a fallback for classless inline math nodes', async () => {
     const document: MarkdownDocument = {
       frontmatter: {},

@@ -21,7 +21,7 @@ describe('math plugin', () => {
 
   it('keeps text after a closing `$$` on the same line', async () => {
     const parse = (markdown: string) => parseMarkdown(markdown, { plugins: [math()] }).then((tree) => tree.nodes)
-    const inline = (content: string) => ['math', { class: 'math inline', content }, content]
+    const inline = (content: string) => ['math', { class: 'math inline', content, $: { markup: '$$' } }, content]
 
     expect(await parse('$$a$$, $$b$$ and text')).toEqual([['p', {}, inline('a'), ', ', inline('b'), ' and text']])
     expect(await parse('intro\n$$a$$ tail')).toEqual([['p', {}, 'intro\n', inline('a'), ' tail']])
