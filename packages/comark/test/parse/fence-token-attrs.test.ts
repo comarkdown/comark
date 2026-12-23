@@ -14,6 +14,7 @@ describe('code fence filenames', () => {
     ['C:\\pages\\', 'title=demo'],
     ['C:\\pages\\', 'title=]'],
     ['C:\\pages\\\\', ' title=]'],
+    ['C:\\pages\\\\', ' title="[x]"'],
   ])('keeps metadata after %s without highlights (%s)', async (filename, meta) => {
     const doc = await parseMarkdown('```vue [' + filename + ']' + meta + '\ncode\n```')
     expect(doc.nodes[0][1]).toEqual({ language: 'vue', filename, meta: meta.trim() })

@@ -85,8 +85,8 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
         // The writer doubles escapes even before spaces or another bracket.
         const rest = remaining.slice(i + 1)
         if (remaining[i - 2] === '\\') {
-          // Prefer a bracket-valued field over a filename ending in an empty assignment.
-          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=\]/.test(rest)) break
+          // A bracket inside a metadata value is not the filename's closing delimiter.
+          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=(?:\]|[^\]]*\[)/.test(rest)) break
           continue
         }
         if (/^(?:\s|[[{]|[\w-]+=)/.test(rest)) break
