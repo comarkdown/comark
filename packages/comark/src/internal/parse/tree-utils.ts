@@ -76,29 +76,25 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       for (; i < remaining.length; i++) {
         if (remaining[i] === '[') {
           depth++
-          escapedOpen = remaining[i - 1] === '\\' ? i - 1 : -1
+          escapedOpen = remaining[i - 1] === '\\' && (i === 2 || remaining[i - 2] === '/') ? i - 1 : -1
         } else if (remaining[i] === ']') {
           const escapes = remaining[i - 1] !== '\\' ? 0 : remaining[i - 2] === '\\' ? 2 : 1
           if (depth === 1) {
-            // The writer doubles the escape. A single trailing separator can end a field.
-            if (!escapes || (escapes === 1 && /[\s[{]/.test(remaining[i + 1]))) break
+            // The writer doubles the escape before spaces, but a new field ends the filename.
+            if (!escapes || (escapes === 1 && /\s/.test(remaining[i + 1]))) break
+            if (/^\s*(?:[[{]|[\w-]+=)/.test(remaining.slice(i + 1))) break
             if (remaining.indexOf(']', i + 1) === -1) break
           } else {
             depth--
-            if (!escapes || (escapes === 1 && escapedOpen === -1)) {
-              escapedOpen = -1
+            const open = escapedOpen
+            escapedOpen = -1
+            if (!escapes) continue
+            if (open !== -1 && remaining.indexOf('\\', open + 2) === i - escapes) {
+              filename += remaining.slice(start, open)
+              start = open + 1
+            } else if (escapes === 1 && remaining[i + 1] !== '\\') {
               continue
             }
-            // Keep the separator in `pages\[id]`, but decode paired escapes in `pages/\[id\]`.
-            if (
-              escapedOpen !== -1 &&
-              (escapedOpen === 1 || remaining[escapedOpen - 1] === '/') &&
-              remaining[i - escapes - 1] !== '\\'
-            ) {
-              filename += remaining.slice(start, escapedOpen)
-              start = escapedOpen + 1
-            }
-            escapedOpen = -1
           }
           filename += remaining.slice(start, i - escapes)
           start = i
