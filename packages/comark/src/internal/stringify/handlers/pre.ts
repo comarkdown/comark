@@ -17,7 +17,9 @@ export function pre(node: ElementNode, state: State) {
       ?.slice(9) ||
     ''
 
-  const filename = attributes.filename ? ' [' + String(attributes.filename).split(']').join('\\\\]') + ']' : ''
+  // Escaping the closer of a literal `\[id]` would turn the path separator into a bracket escape.
+  const name = String(attributes.filename || '')
+  const filename = name ? ` [${name.replace(/\\\[[^[\]\\]*\]|\]/g, (match) => (match === ']' ? '\\\\]' : match))}]` : ''
 
   const highlights = attributes.highlights ? ' {' + formatHighlights(attributes.highlights as number[]) + '}' : ''
 

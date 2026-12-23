@@ -3,6 +3,7 @@ import type { Token } from 'markdown-exit/core'
 
 // Upper bound for expanded highlight ranges in a fence info string.
 const MAX_HIGHLIGHT_LINES = 1_000
+const HIGHLIGHTS = /^\{([0-9,-\s]+)\}/
 
 interface CodeBlockInfo extends Record<string, unknown> {
   language?: string
@@ -36,7 +37,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
   // `{highlights}` and `[filename]` may appear in either order.
   while (remaining && (remaining.startsWith('{') || remaining.startsWith('['))) {
     if (remaining.startsWith('{')) {
-      const highlightsMatch = remaining.match(/^\{([0-9,-\s]+)\}/)
+      const highlightsMatch = remaining.match(HIGHLIGHTS)
       if (highlightsMatch) {
         const highlightsStr = highlightsMatch[1]
         remaining = remaining.slice(highlightsMatch[0].length).trim()
@@ -67,24 +68,37 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       } else {
         break
       }
-    } else if (remaining.startsWith('[')) {
+    } else {
       let depth = 0
-      let i = 0
+      let start = 1
+      let filename = ''
+      let i = 1
       for (; i < remaining.length; i++) {
-        if (remaining[i] === '[') {
-          depth++
-        } else if (remaining[i] === ']') {
+        if (remaining[i] === '[') depth++
+        if (remaining[i] !== ']') continue
+        if (depth) {
           depth--
-          if (depth === 0) {
-            const filename = remaining.slice(1, i)
-            // Unescape backslashes: @[...slug\\\\].ts -> @[...slug].ts
-            result.filename = filename.replace(/\\\\/g, '')
-            remaining = remaining.slice(i + 1).trim()
-            break
-          }
+          continue
         }
+        if (remaining[i - 1] !== '\\' || remaining.indexOf(']', i + 1) === -1) break
+
+        // The writer doubles escapes even before spaces or another bracket.
+        const rest = remaining.slice(i + 1)
+        if (remaining[i - 2] === '\\') {
+          // A bracket inside a metadata value is not the filename's closing delimiter.
+          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=(?:\]|[^\]]*\[|"[^"]*\]|'[^']*\])/.test(rest)) break
+          continue
+        }
+        if (/^(?:\s|[[{]|[\w-]+=)/.test(rest)) break
+        filename += remaining.slice(start, i - 1)
+        start = i
       }
-      if (depth !== 0) break
+      if (i === remaining.length) break
+      filename += remaining.slice(start, i)
+      // A lone backslash before `[` can be a Windows path separator.
+      filename = filename.replace(/(^|\/)\\{1,2}\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
+      result.filename = filename.replace(/\\\\\]|\\\](?=\\(?!\]))/g, ']')
+      remaining = remaining.slice(i + 1).trim()
     }
   }
 
