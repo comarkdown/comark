@@ -288,6 +288,8 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     { as: 'a', is: 'NuxtLink' },
     { title: 'JavaScript: tips' },
     { description: 'JavaScript: a guide' },
+    { 'aria-label': 'Data: export as CSV' },
+    { avatar: { alt: 'JavaScript: logo' } },
     { to: { name: 'docs', params: { path: ['a', 'b'] } } },
     { to: { path: '/guide', query: { only: 'all', url: ['a', 'b'] } } },
     { avatar: { src: 'data:image/png;base64,AA==' } },
@@ -343,6 +345,12 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
   ])('rejects the whole links binding when a later link is unsafe: %j', (item) => {
     const data = makeRenderData({ data: { links: [{ to: '/guide' }, item] } })
     expect(resolveAttributes({ ':links': 'data.links' }, data, { parseJson: true, tag: 'u-page-c-t-a' })).toEqual({})
+  })
+
+  it('rejects sparse link collections', () => {
+    const links = ['/guide']
+    links.length = 2
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
   })
 
   it('rejects cyclic link collections before HTML serialization', () => {

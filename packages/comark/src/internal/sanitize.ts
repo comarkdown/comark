@@ -699,8 +699,8 @@ function hasUnsafeLinkProps(value: object, tag?: string, parent?: string): boole
     }
     if ((name === 'style' || name.endsWith('srcset')) && isUnsafeBoundValue(name, item, tag)) return true
     if (typeof item === 'string') {
-      if (name !== 'label' && name !== 'title' && name !== 'description' && isUnsafeUrlValue(item, name, tag))
-        return true
+      if (['label', 'title', 'description', 'arialabel', 'alt'].includes(name)) continue
+      if (isUnsafeUrlValue(item, name, tag)) return true
     } else if (item !== null && typeof item === 'object') {
       if (hasUnsafeLinkProps(item, tag, name)) return true
     } else if (item != null && typeof item !== 'number' && typeof item !== 'boolean') return true
@@ -730,11 +730,12 @@ export function isUnsafeBoundValue(key: string, value: unknown, tag?: string): b
   if (Array.isArray(value)) {
     const isLinkCollection = name === 'links' && !exceedsBoundWalk(value, true)
     if (!isLinkCollection) return true
-    return value.some((link) =>
-      typeof link === 'string'
-        ? isUnsafeUrlValue(link)
-        : !link || typeof link !== 'object' || Array.isArray(link) || hasUnsafeLinkProps(link, tag)
-    )
+    for (const link of value) {
+      if (typeof link === 'string') {
+        if (isUnsafeUrlValue(link)) return true
+      } else if (!link || typeof link !== 'object' || Array.isArray(link) || hasUnsafeLinkProps(link, tag)) return true
+    }
+    return false
   }
   return isUnsafeBoundUrlValue(value, name, tag)
 }
