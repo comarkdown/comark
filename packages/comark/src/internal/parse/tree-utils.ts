@@ -85,7 +85,8 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
         // The writer doubles escapes even before spaces or another bracket.
         const rest = remaining.slice(i + 1)
         if (remaining[i - 2] === '\\') {
-          if (HIGHLIGHTS.test(rest.trimStart())) break
+          // Prefer a bracket-valued field over a filename ending in an empty assignment.
+          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=\]/.test(rest)) break
           continue
         }
         if (/^(?:\s|[[{]|[\w-]+=)/.test(rest)) break
@@ -96,7 +97,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       filename += remaining.slice(start, i)
       // A lone backslash before `[` can be a Windows path separator.
       filename = filename.replace(/(^|\/)\\\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
-      result.filename = filename.replace(/\\\\\]|\\\](?=\\)/g, ']')
+      result.filename = filename.replace(/\\\\\]|\\\](?=\\(?!\]))/g, ']')
       remaining = remaining.slice(i + 1).trim()
     }
   }
