@@ -149,6 +149,24 @@ describe('component after a list', () => {
   })
 })
 
+describe('component in a blockquote', () => {
+  it.each([
+    ['nested', '> ::card\n>   :::note\n>   hi\n>   :::\n> ::'],
+    ['nested after a paragraph', '> text\n>\n> ::card\n>   :::note\n>   hi\n>   :::\n> ::'],
+    ['nested in a slot', '> ::card\n> #title\n>   :::note\n>   hi\n>   :::\n> ::'],
+    ['three deep', '> ::card\n>   :::note\n>     ::::tip\n>     hi\n>     ::::\n>   :::\n> ::'],
+    ['in a nested blockquote', '> > ::card\n> >   :::note\n> >   hi\n> >   :::\n> > ::'],
+    ['in a list item', '- > ::card\n  >   :::note\n  >   hi\n  >   :::\n  > ::'],
+    ['in a component', '::box\n> :::card\n>   ::::note\n>   hi\n>   ::::\n> :::\n::'],
+    ['with attributes on the blockquote', '::blockquote{.q}\n> ::card\n>   :::note\n>   hi\n>   :::\n> ::\n::'],
+    ['in an alert', '> [!NOTE]\n> ::card\n>   :::note\n>   hi\n>   :::\n> ::'],
+  ])('keeps a component %s', async (_, md) => {
+    const { t1, t2, rendered } = await roundTrip(md)
+    expect(t2.nodes).toEqual(t1.nodes)
+    expect(rendered.trim()).toBe(md)
+  })
+})
+
 describe('lists, emphasis and headings', () => {
   it.each([
     ['an ordered list that starts at 0', '0. zero\n1. one\n'],
