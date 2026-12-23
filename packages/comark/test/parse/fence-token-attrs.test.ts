@@ -10,6 +10,11 @@ describe('code fence filenames', () => {
     expect(await render(doc, { format: 'text/html' })).toContain('data-filename="pages/[...slug].vue"')
   })
 
+  it('keeps adjacent metadata after a trailing path separator', async () => {
+    const doc = await parseMarkdown('```vue [C:\\pages\\]title=demo\ncode\n```')
+    expect(doc.nodes[0][1]).toEqual({ language: 'vue', filename: 'C:\\pages\\', meta: 'title=demo' })
+  })
+
   it('ends a trailing separator before the next field, even when metadata contains a bracket', async () => {
     const doc = await parseMarkdown('```vue [first\\][C:\\pages\\] {1-2} title=]\ncode\n```')
     expect(doc.nodes[0][1]).toEqual({ language: 'vue', filename: 'C:\\pages\\', highlights: [1, 2], meta: 'title=]' })
@@ -22,6 +27,8 @@ describe('code fence filenames', () => {
     [String.raw`\[id]\index.vue`, String.raw`\[id]\index.vue`],
     [String.raw`pages/\[id].vue`, String.raw`pages/\[id].vue`],
     [String.raw`a\]b`, 'a]b'],
+    [String.raw`a\\] b`, 'a] b'],
+    [String.raw`pages/[id\].vue`, String.raw`pages/[id\].vue`],
     ['C:\\pages\\', 'C:\\pages\\'],
     [String.raw`C:\pages\[id\]\index.vue`, String.raw`C:\pages\[id]\index.vue`],
     [String.raw`C:\pages\[id].vue`, String.raw`C:\pages\[id].vue`],

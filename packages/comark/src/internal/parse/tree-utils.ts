@@ -69,29 +69,44 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       }
     } else if (remaining.startsWith('[')) {
       let depth = 1
-      let end = -1
-      for (let i = 1; i < remaining.length; i++) {
+      let start = 1
+      let escapedOpen = -1
+      let filename = ''
+      let i = 1
+      for (; i < remaining.length; i++) {
         if (remaining[i] === '[') {
           depth++
+          escapedOpen = remaining[i - 1] === '\\' ? i - 1 : -1
         } else if (remaining[i] === ']') {
+          const escapes = remaining[i - 1] !== '\\' ? 0 : remaining[i - 2] === '\\' ? 2 : 1
           if (depth === 1) {
-            // Stop at field boundaries so a trailing path separator never scans into the next field.
-            if (remaining[i - 1] === '\\' && i + 1 < remaining.length && !/[\s[{]/.test(remaining[i + 1])) continue
-            end = i
-            break
+            // The writer doubles the escape. A single trailing separator can end a field.
+            if (!escapes || (escapes === 1 && /[\s[{]/.test(remaining[i + 1]))) break
+            if (remaining.indexOf(']', i + 1) === -1) break
           } else {
             depth--
+            if (!escapes || (escapes === 1 && escapedOpen === -1)) {
+              escapedOpen = -1
+              continue
+            }
+            // Keep the separator in `pages\[id]`, but decode paired escapes in `pages/\[id\]`.
+            if (
+              escapedOpen !== -1 &&
+              (escapedOpen === 1 || remaining[escapedOpen - 1] === '/') &&
+              remaining[i - escapes - 1] !== '\\'
+            ) {
+              filename += remaining.slice(start, escapedOpen)
+              start = escapedOpen + 1
+            }
+            escapedOpen = -1
           }
+          filename += remaining.slice(start, i - escapes)
+          start = i
         }
       }
-      if (end === -1) break
-
-      // Only unescape an opening bracket at a segment boundary: `pages\[id]` needs its separator.
-      result.filename = remaining
-        .slice(1, end)
-        .replace(/(^|\/)\\\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
-        .replace(/\\{1,2}\]/g, ']')
-      remaining = remaining.slice(end + 1).trim()
+      if (i === remaining.length) break
+      result.filename = filename + remaining.slice(start, i)
+      remaining = remaining.slice(i + 1).trim()
     }
   }
 
