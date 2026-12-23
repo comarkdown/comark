@@ -692,14 +692,15 @@ function hasUnsafeLinkProps(value: object, tag?: string, parent?: string): boole
     const name = normalizePropName(key)
     if (isUnsafePropName(name) || isComponentSelectorViolation(key, item)) return true
     if ((isUrlProp(name) || name === 'path') && Array.isArray(item)) return true
-    // Route queries are data, not props. Check their strings without interpreting their keys.
-    if (parent === 'to' && name === 'query' && item !== null && typeof item === 'object') {
+    // Check route data without treating query or parameter names as component props.
+    if (parent === 'to' && (name === 'query' || name === 'params') && item !== null && typeof item === 'object') {
       if (isUnsafeBoundUrlValue(item)) return true
       continue
     }
     if ((name === 'style' || name.endsWith('srcset')) && isUnsafeBoundValue(name, item, tag)) return true
     if (typeof item === 'string') {
-      if (name !== 'label' && name !== 'title' && isUnsafeUrlValue(item, name, tag)) return true
+      if (name !== 'label' && name !== 'title' && name !== 'description' && isUnsafeUrlValue(item, name, tag))
+        return true
     } else if (item !== null && typeof item === 'object') {
       if (hasUnsafeLinkProps(item, tag, name)) return true
     } else if (item != null && typeof item !== 'number' && typeof item !== 'boolean') return true

@@ -287,6 +287,8 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     { online: true, onboarding: '/start' },
     { as: 'a', is: 'NuxtLink' },
     { title: 'JavaScript: tips' },
+    { description: 'JavaScript: a guide' },
+    { to: { name: 'docs', params: { path: ['a', 'b'] } } },
     { to: { path: '/guide', query: { only: 'all', url: ['a', 'b'] } } },
     { avatar: { src: 'data:image/png;base64,AA==' } },
   ])('keeps safe link data: %j', (props) => {
@@ -323,6 +325,7 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     { to: { path: ['/guide'] } },
     { style: { color: () => 'red' } },
     { to: { path: '/guide', query: { url: ['a', 'javascript:alert(1)'] } } },
+    { to: { name: 'docs', params: { path: ['a', 'javascript:alert(1)'] } } },
     { avatar: { src: 'data:image/svg+xml,unsafe' } },
     { to: 'data:image/png;base64,AA==' },
     { destination: 'javascript:alert(1)' },
