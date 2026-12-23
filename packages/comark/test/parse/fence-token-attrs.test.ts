@@ -31,6 +31,7 @@ describe('code fence filenames', () => {
 
   it.each([
     [String.raw`pages/\[...slug\].vue`, 'pages/[...slug].vue'],
+    [String.raw`pages/\\[slug\\].vue`, 'pages/[slug].vue'],
     [String.raw`\[id].vue`, String.raw`\[id].vue`],
     [String.raw`\[id]\index.vue`, String.raw`\[id]\index.vue`],
     [String.raw`pages/\[id].vue`, String.raw`pages/\[id].vue`],

@@ -96,7 +96,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       if (i === remaining.length) break
       filename += remaining.slice(start, i)
       // A lone backslash before `[` can be a Windows path separator.
-      filename = filename.replace(/(^|\/)\\\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
+      filename = filename.replace(/(^|\/)\\{1,2}\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
       result.filename = filename.replace(/\\\\\]|\\\](?=\\(?!\]))/g, ']')
       remaining = remaining.slice(i + 1).trim()
     }
