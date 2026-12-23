@@ -86,7 +86,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
         const rest = remaining.slice(i + 1)
         if (remaining[i - 2] === '\\') {
           // A bracket inside a metadata value is not the filename's closing delimiter.
-          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=(?:\]|[^\]]*\[)/.test(rest)) break
+          if (HIGHLIGHTS.test(rest.trimStart()) || /^\s*[\w-]+=(?:\]|[^\]]*\[|"[^"]*\]|'[^']*\])/.test(rest)) break
           continue
         }
         if (/^(?:\s|[[{]|[\w-]+=)/.test(rest)) break
