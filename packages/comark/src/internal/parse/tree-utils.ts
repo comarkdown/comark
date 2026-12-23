@@ -3,6 +3,7 @@ import type { Token } from 'markdown-exit/core'
 
 // Upper bound for expanded highlight ranges in a fence info string.
 const MAX_HIGHLIGHT_LINES = 1_000
+const HIGHLIGHTS = /^\{([0-9,-\s]+)\}/
 
 interface CodeBlockInfo extends Record<string, unknown> {
   language?: string
@@ -36,7 +37,7 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
   // `{highlights}` and `[filename]` may appear in either order.
   while (remaining && (remaining.startsWith('{') || remaining.startsWith('['))) {
     if (remaining.startsWith('{')) {
-      const highlightsMatch = remaining.match(/^\{([0-9,-\s]+)\}/)
+      const highlightsMatch = remaining.match(HIGHLIGHTS)
       if (highlightsMatch) {
         const highlightsStr = highlightsMatch[1]
         remaining = remaining.slice(highlightsMatch[0].length).trim()
@@ -67,41 +68,35 @@ export function parseCodeblockInfo(info: string): CodeBlockInfo {
       } else {
         break
       }
-    } else if (remaining.startsWith('[')) {
-      let depth = 1
+    } else {
+      let depth = 0
       let start = 1
-      let escapedOpen = -1
       let filename = ''
       let i = 1
       for (; i < remaining.length; i++) {
-        if (remaining[i] === '[') {
-          depth++
-          escapedOpen = remaining[i - 1] === '\\' && (i === 2 || remaining[i - 2] === '/') ? i - 1 : -1
-        } else if (remaining[i] === ']') {
-          const escapes = remaining[i - 1] !== '\\' ? 0 : remaining[i - 2] === '\\' ? 2 : 1
-          if (depth === 1) {
-            // The writer doubles the escape before spaces, but a new field ends the filename.
-            if (!escapes || (escapes === 1 && /\s/.test(remaining[i + 1]))) break
-            if (/^\s*(?:[[{]|[\w-]+=)/.test(remaining.slice(i + 1))) break
-            if (remaining.indexOf(']', i + 1) === -1) break
-          } else {
-            depth--
-            const open = escapedOpen
-            escapedOpen = -1
-            if (!escapes) continue
-            if (open !== -1 && remaining.indexOf('\\', open + 2) === i - escapes) {
-              filename += remaining.slice(start, open)
-              start = open + 1
-            } else if (escapes === 1 && remaining[i + 1] !== '\\') {
-              continue
-            }
-          }
-          filename += remaining.slice(start, i - escapes)
-          start = i
+        if (remaining[i] === '[') depth++
+        if (remaining[i] !== ']') continue
+        if (depth) {
+          depth--
+          continue
         }
+        if (remaining[i - 1] !== '\\' || remaining.indexOf(']', i + 1) === -1) break
+
+        // The writer doubles escapes even before spaces or another bracket.
+        const rest = remaining.slice(i + 1)
+        if (remaining[i - 2] === '\\') {
+          if (HIGHLIGHTS.test(rest.trimStart())) break
+          continue
+        }
+        if (/^(?:\s|[[{]|[\w-]+=)/.test(rest)) break
+        filename += remaining.slice(start, i - 1)
+        start = i
       }
       if (i === remaining.length) break
-      result.filename = filename + remaining.slice(start, i)
+      filename += remaining.slice(start, i)
+      // A lone backslash before `[` can be a Windows path separator.
+      filename = filename.replace(/(^|\/)\\\[([^[\]\\]*)\\{1,2}\]/g, '$1[$2]')
+      result.filename = filename.replace(/\\\\\]|\\\](?=\\)/g, ']')
       remaining = remaining.slice(i + 1).trim()
     }
   }

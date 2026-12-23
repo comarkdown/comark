@@ -30,6 +30,8 @@ describe('code fence filenames', () => {
     [String.raw`a\[b\[c\]d\]`, String.raw`a\[b\[c\]d\]`],
     [String.raw`a\]b`, 'a]b'],
     [String.raw`a\\] b`, 'a] b'],
+    [String.raw`a\\] title=demo`, 'a] title=demo'],
+    [String.raw`a\\][b\\]`, 'a][b]'],
     [String.raw`pages/[id\].vue`, String.raw`pages/[id\].vue`],
     ['C:\\pages\\', 'C:\\pages\\'],
     [String.raw`C:\pages\[id\]\index.vue`, String.raw`C:\pages\[id]\index.vue`],
