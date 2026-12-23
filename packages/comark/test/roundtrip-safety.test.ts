@@ -207,6 +207,33 @@ describe('lists, emphasis and headings', () => {
     expect(rendered).toBe(expected)
   })
 
+  it.each([
+    ['- Step\n  ## Title\n- Next', '- Step\n\n  ## Title\n- Next'],
+    ['1. Step\n   ### Title\n   text', '1. Step\n\n   ### Title\n\n   text'],
+    ['- [ ] Task\n  # Title', '- [ ] Task\n\n  # Title'],
+    ['- # One\n  ## Two', '- # One\n  ## Two'],
+    ['- a\n  - b\n  # Title', '- a\n\n  - b\n  # Title'],
+    ['- a\n\n  Two\n  lines\n  ===', '- a\n\n  Two\n  lines\n  ==='],
+    ['- a\n  ***\n  b', '- a\n\n  ***\n\n  b'],
+    ['1. a\n\n   ---', '1. a\n\n   ---'],
+    ['- a\n  - b\n\n  Two\n  lines\n  ===', '- a\n\n  - b\n\n  Two\n  lines\n  ==='],
+    ['- > a\n\n  Two\n  lines\n  ---', '- > a\n\n  Two\n  lines\n  ---'],
+    ['- a <hr> b', '- a <hr> b'],
+    ['- <hr>\n  - n', '- <hr>\n  - n'],
+    ['- [ ] a <h2>T</h2> b', '- [ ] a <h2>T</h2> b'],
+  ])('keeps a heading or thematic break inside a list item: %j', async (md, expected) => {
+    const { t1, t2, rendered } = await roundTrip(md)
+    expect(t2.nodes).toEqual(t1.nodes)
+    expect(rendered.trim()).toBe(expected)
+  })
+
+  it('does not turn list item text into a heading when a thematic break follows it', async () => {
+    const nodes = [['ol', {}, ['li', {}, 'text', ['hr', {}]]]]
+    const rendered = await renderMarkdown({ frontmatter: {}, meta: {}, nodes } as unknown as MarkdownDocument)
+    const { nodes: parsed } = await parseMarkdown(rendered)
+    expect(parsed).toEqual([['ol', {}, ['li', {}, ['p', {}, 'text'], ['hr', {}]]]])
+  })
+
   it('keeps adjacent lists apart when a transformNode hook copies them', async () => {
     const t1 = await parseMarkdown('- a\n\n* b\n')
     const rendered = await renderMarkdown(t1, { transformNode: ({ props }) => ({ props: { ...props } }) })
