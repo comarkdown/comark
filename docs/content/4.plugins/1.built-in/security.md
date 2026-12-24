@@ -17,9 +17,13 @@ links:
     variant: soft
 ---
 
-The `comark/plugins/security` plugin sanitizes the parsed AST, removing dangerous HTML elements, blocking malicious protocols, and restricting allowed link destinations.
+The `comark/plugins/security` plugin sanitizes the parsed AST: it strips event handlers and dangerous attributes, blocks malicious protocols, restricts allowed link destinations, and removes the HTML elements you block with [`blockedTags`](#blockedtags) or leave out of [`allowedTags`](#allowedtags).
 
 `parseMarkdown()`, `createMarkdownParser()`, and the framework `<Markdown>` components run `security()` by default. It always runs last in the post pipeline, whether it is the default or one you pass, so it sanitizes the output of every other plugin whatever order you list it in. Pass your own `security()` to change its options: it replaces the default one. With `registerDefaultPlugins: false` or `comark/core`, only the plugins you list run, so add `security()` yourself.
+
+::warning
+The default `security()` removes no tags, because `blockedTags` and `allowedTags` are empty. Raw HTML such as `<script>`, `<iframe>`, and `<style>` stays in the document and appears in server-rendered HTML. For untrusted input, pass your own `security()` with `blockedTags` or `allowedTags`.
+::
 
 ## Usage
 
@@ -28,7 +32,7 @@ import { parseMarkdown } from 'comark'
 import security from 'comark/plugins/security'
 
 const result = await parseMarkdown(content, {
-  plugins: [security()]
+  plugins: [security({ blockedTags: ['script', 'iframe', 'object', 'embed', 'link', 'style'] })]
 })
 ```
 
@@ -120,7 +124,7 @@ Renderers pass bound props to components. In Vue, a plain object with a `templat
 Data props keep working, for example `:items='[{"label": "a"}]'`. The Vue renderer also only resolves `as` to a component when it is a string. Frontmatter is checked for component options only, so data such as `tag: [vue, nuxt]` stays; a binding to `as` or `is` is always dropped, and one that passes an object to `tag` is too.
 
 ::warning
-Rendering untrusted Markdown (chat messages, LLM output, or user comments) is only safe with this plugin enabled. Renderers apply a minimum floor to bound props, while `security()` enforces the full policy and removes unsafe nodes and attributes from the document tree. Keep `security()` enabled for untrusted input.
+Rendering untrusted Markdown (chat messages, LLM output, or user comments) is only safe with this plugin enabled and configured with [`blockedTags`](#blockedtags) or [`allowedTags`](#allowedtags). Renderers apply a minimum floor to bound props, while `security()` enforces the full policy and removes unsafe attributes, URLs, and the tags you filter from the document tree. Keep `security()` enabled for untrusted input.
 ::
 
 ### Nested props
