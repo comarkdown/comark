@@ -83,19 +83,14 @@ export function resolveAttributes(
       outValue = value
     }
 
+    // Check the binding's traversal budget before scanning nested renderer keys.
+    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
+
     // Hard floor: a prop must never hand a renderer a value it could treat as a
     // component (`as` / `is` / `tag` never objects, no component options or VNode markers at any depth),
     // or an HTML sink nested in an object prop. Unbound props count too: the parser decodes `as='{...}'`
     // into an object.
     if (options.parseJson && isUnsafeRendererProp(outKey, outValue)) continue
-
-    // Hard floor: a binding must never resolve a URL, `srcset`, or style prop to
-    // a value a renderer could turn into script. Parse-time validation only sees
-    // the literal path and no allowlists are visible here, so a non-string
-    // (an array or object `setAttribute` coerces) is dropped and a string must
-    // clear the protocol floor. The URL props are the ones `validateProp()`
-    // checks: `:link="frontmatter.x"` counts too.
-    if (isBinding && isUnsafeBoundValue(outKey, outValue, options.tag)) continue
 
     result[resultKey] = outValue
   }

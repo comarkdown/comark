@@ -54,12 +54,8 @@ export async function one(
   first?: boolean,
   next?: Node
 ): Promise<string> {
-  if (typeof node === 'string') {
+  if (typeof node === 'string' && !state.context.html) {
     const beforeSibling = !last
-    if (state.context.html) {
-      // Do not convert ampersands to entities in raw HTML blocks
-      return escapeHtml(node, { '&': undefined, '"': undefined })
-    }
     // The content of a raw HTML block is copied verbatim on parse, so markdown
     // syntax inside it must not be escaped (inline HTML, `$.block === 0`, has
     // its markdown parsed into children and is escaped normally).
@@ -81,7 +77,12 @@ export async function one(
     }
     return escapeTextNode(node, atLineStart, beforeSibling, leading, trailing, keepLast)
   }
+  return oneHtml(node, state, parent)
+}
 
+// Keep Markdown text escaping out of the HTML-only entry.
+async function oneHtml(node: Node, state: State, parent?: ElementNode): Promise<string> {
+  if (typeof node === 'string') return escapeHtml(node, { '&': undefined, '"': undefined })
   if (node[0] === null) {
     return await state.handlers.comment(node as unknown as ElementNode, state, parent)
   }
@@ -170,7 +171,7 @@ export async function flow(
   let result = ''
   for (let i = 0; i < children.length; i++) {
     const lineStart = atLineStart && (result === '' || result.endsWith('\n'))
-    result += await one(
+    result += await state.one(
       children[i],
       state,
       parent || node,
@@ -229,9 +230,9 @@ export async function fallbackChildren(children: readonly Node[], state: State, 
         text += children[++i] as string
       }
       const atStart = !state.context.html && lineStart
-      out = await one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
+      out = await state.one(atStart ? dedentLeadingMarker(text) : text, state, parent, atStart)
     } else {
-      out = await one(child, state, parent)
+      out = await state.one(child, state, parent)
     }
     result += out
     lineStart = endsAtLineStart(out, lineStart)
@@ -239,7 +240,11 @@ export async function fallbackChildren(children: readonly Node[], state: State, 
   return result
 }
 
-export function createState(defaultHandlers: Record<string, NodeHandler>, ctx: Partial<CreateContext> = {}): State {
+export function createState(
+  defaultHandlers: Record<string, NodeHandler>,
+  ctx: Partial<CreateContext>,
+  one: State['one'] = oneHtml
+): State {
   const conditionalHandlers: ConditionalNodeHandler[] = []
   const handlers = {} as Record<string, NodeHandler>
 

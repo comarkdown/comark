@@ -45,7 +45,11 @@ export async function render(
   document: MarkdownDocument | { nodes: MarkdownDocument['nodes'] },
   context: RendererOptions = {}
 ): Promise<string> {
-  const state = createState(handlers, { ...context, tree: document as MarkdownDocument, handlers: context.components })
+  const state = createState(
+    handlers,
+    { ...context, tree: document as MarkdownDocument, handlers: context.components },
+    one
+  )
 
   let result = ''
   for (const child of document.nodes) {

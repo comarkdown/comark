@@ -1,5 +1,5 @@
 import type { MarkdownDocument, RendererOptions } from '../types.ts'
-import { createState, one } from '../internal/stringify/state.ts'
+import { createState } from '../internal/stringify/state.ts'
 import { html } from '../internal/stringify/handlers/html.ts'
 import { comment } from '../internal/stringify/handlers/comment.ts'
 
@@ -42,6 +42,6 @@ export async function renderHtmlFromDocument(
     handlers: options.components,
   })
   let result = ''
-  for (const node of document.nodes) result += await one(node, state)
+  for (const node of document.nodes) result += await state.one(node, state)
   return result.trim()
 }

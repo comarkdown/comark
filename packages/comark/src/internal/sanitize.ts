@@ -122,6 +122,7 @@ function isUnsafeProtocol(
 }
 
 export interface PropsValidationOptions {
+  /** Applies at parse time. Check destinations in renderer-only data such as `data.links` before rendering. */
   allowedLinkPrefixes?: string[]
   allowedImagePrefixes?: string[]
   allowedProtocols?: string[]
@@ -577,10 +578,7 @@ const MAX_BOUND_URL_NODES = 1024
 
 /**
  * Whether a URL-prop binding value would be coerced or smuggled by a renderer.
- * A top-level array is unsafe because setting it as an attribute joins its
- * contents; arrays nested inside a plain object are walked like objects. Plain
- * objects are kept as route/link objects, but every string they carry (nested
- * included) must clear the protocol floor, so `{ path: 'javascript:...' }` is
+ * Every string in a route object must clear the protocol floor, so `{ path: 'javascript:...' }` is
  * dropped. `tag`, when known, lets a `data:` image pass only on an element that
  * loads one. A function, symbol or bigint anywhere is unsafe too.
  */
@@ -626,17 +624,20 @@ function hasUnsafeBoundString(root: object, isUnsafe: (value: string) => boolean
  * every occurrence (not unique nodes), so it also bounds `validateProp()`'s
  * recursion on a YAML-alias DAG, where few objects expand to many paths.
  */
-export function exceedsBoundWalk(root: object): boolean {
+export function exceedsBoundWalk(root: object, countPrimitives = false): boolean {
   let visited = 0
   let level: object[] = [root]
   for (let depth = 0; level.length > 0; depth++) {
     if (depth >= MAX_BOUND_URL_DEPTH) return true
     const next: object[] = []
     for (const value of level) {
-      for (const item of Object.values(value)) {
-        if (item === null || typeof item !== 'object') continue
-        if (++visited > MAX_BOUND_URL_NODES) return true
-        next.push(item)
+      if (countPrimitives && Array.isArray(value) && value.length > MAX_BOUND_URL_NODES - visited) return true
+      for (const key in value) {
+        if (!Object.prototype.hasOwnProperty.call(value, key)) continue
+        const item = (value as Record<string, unknown>)[key]
+        const nested = item !== null && typeof item === 'object'
+        if ((countPrimitives || nested) && ++visited > MAX_BOUND_URL_NODES) return true
+        if (nested) next.push(item)
       }
     }
     level = next
@@ -685,6 +686,28 @@ function isUnsafeStyleString(value: string): boolean {
   return validateStyle(value, floorImageUrl) === REJECTED_PROP
 }
 
+// The collection has already passed exceedsBoundWalk, including shared and cyclic references.
+function hasUnsafeLinkProps(value: object, tag?: string, parent?: string): boolean {
+  for (const [key, item] of Object.entries(value)) {
+    const name = normalizePropName(key)
+    if (isUnsafePropName(name) || isComponentSelectorViolation(key, item)) return true
+    if ((isUrlProp(name) || name === 'path') && Array.isArray(item)) return true
+    // Check route data without treating query or parameter names as component props.
+    if (parent === 'to' && (name === 'query' || name === 'params') && item !== null && typeof item === 'object') {
+      if (isUnsafeBoundUrlValue(item)) return true
+      continue
+    }
+    if ((name === 'style' || name.endsWith('srcset')) && isUnsafeBoundValue(name, item, tag)) return true
+    if (typeof item === 'string') {
+      if (['label', 'title', 'description', 'arialabel', 'alt'].includes(name)) continue
+      if (isUnsafeUrlValue(item, name, tag)) return true
+    } else if (item !== null && typeof item === 'object') {
+      if (hasUnsafeLinkProps(item, tag, name)) return true
+    } else if (item != null && typeof item !== 'number' && typeof item !== 'boolean') return true
+  }
+  return false
+}
+
 /**
  * Whether a resolved `:binding` value is unsafe to hand a renderer. Parse-time
  * validation only sees the literal path, so the resolved value is checked at
@@ -703,9 +726,17 @@ export function isUnsafeBoundValue(key: string, value: unknown, tag?: string): b
   if (typeof value === 'number') return false
   if (isStyle) return isUnsafeBoundStyleValue(value)
   if (isSrcset) return typeof value !== 'string' || validateSrcset(value, floorImageUrl) === REJECTED_PROP
-  // Only a top-level array is coerced by `setAttribute`; `isUnsafeBoundUrlValue`
-  // walks arrays nested inside a route object item by item.
-  if (Array.isArray(value)) return true
+  // `links` carries a collection. Scalar URL attributes would join arrays into a single URL.
+  if (Array.isArray(value)) {
+    const isLinkCollection = name === 'links' && !exceedsBoundWalk(value, true)
+    if (!isLinkCollection) return true
+    for (const link of value) {
+      if (typeof link === 'string') {
+        if (isUnsafeUrlValue(link)) return true
+      } else if (!link || typeof link !== 'object' || Array.isArray(link) || hasUnsafeLinkProps(link, tag)) return true
+    }
+    return false
+  }
   return isUnsafeBoundUrlValue(value, name, tag)
 }
 
