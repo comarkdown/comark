@@ -111,5 +111,8 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
   const prev = parent?.[parent.indexOf(node) - 1]
   const afterList = Array.isArray(prev) && (prev[0] === 'ul' || prev[0] === 'ol')
 
-  return inline ? result : indent(result, { level: parent && !afterList ? 1 : 0 })
+  // `>` already nests the content, which the blockquote trims: indented, only the opening fence would move back
+  const inBlockquote = parent?.[0] === 'blockquote' && parent[1].$?.html !== 1
+
+  return inline ? result : indent(result, { level: parent && !afterList && !inBlockquote ? 1 : 0 })
 }
