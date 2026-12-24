@@ -72,6 +72,14 @@ function sanitizeLabel(label: string): string {
 }
 
 /**
+ * Element id for the nth reference to a footnote. A sanitized label never
+ * contains `:`, so later references cannot collide with another label.
+ */
+function refId(safeLabel: string, useNumber: number): string {
+  return useNumber === 1 ? `fnref-${safeLabel}` : `fnref-${safeLabel}:${useNumber}`
+}
+
+/**
  * Quick structural check: is this a `['span', {...}, string]` tuple?
  * Used as the visit() checker to avoid running the full extraction
  * on every node in the tree.
@@ -139,6 +147,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
       if (!definitions || definitions.size === 0) return
 
       const refIndexMap = new Map<string, number>()
+      const refUseCounts = new Map<string, number>()
 
       visit(state.tree, maybeFootnoteRef, (node) => {
         const refLabel = isFootnoteRef(node)
@@ -148,6 +157,8 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
           refIndexMap.set(refLabel, refIndexMap.size + 1)
         }
         const refIndex = refIndexMap.get(refLabel)!
+        const useCount = (refUseCounts.get(refLabel) ?? 0) + 1
+        refUseCounts.set(refLabel, useCount)
         const safeLabel = sanitizeLabel(refLabel)
 
         return [
@@ -157,7 +168,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
             'a',
             {
               href: `#fn-${safeLabel}`,
-              id: `fnref-${safeLabel}`,
+              id: refId(safeLabel, useCount),
             },
             `[${refIndex}]`,
           ],
@@ -171,14 +182,14 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
       for (const [refLabel] of refIndexMap) {
         const content = definitions.get(refLabel)!
         const safeLabel = sanitizeLabel(refLabel)
+        const item: ElementNode = ['li', { id: `fn-${safeLabel}` }, content]
+        const useCount = refUseCounts.get(refLabel)!
 
-        footnoteItems.push([
-          'li',
-          { id: `fn-${safeLabel}` },
-          content,
-          ' ',
-          ['a', { href: `#fnref-${safeLabel}`, class: 'footnote-backref' }, backRef],
-        ])
+        for (let useNumber = 1; useNumber <= useCount; useNumber++) {
+          item.push(' ', ['a', { href: `#${refId(safeLabel, useNumber)}`, class: 'footnote-backref' }, backRef])
+        }
+
+        footnoteItems.push(item)
       }
 
       const sectionChildren: Node[] = []
@@ -244,7 +255,7 @@ export const Footnote: ConditionalNodeHandler = {
     }
     if (node[1].class === 'footnote-ref') {
       const link = node[2] as ElementNode
-      const key = String((link[1] as ElementNodeAttributes)?.id)?.replace('fnref-', '')
+      const key = String((link[1] as ElementNodeAttributes)?.href)?.replace('#fn-', '')
       return `[^${key}]`
     }
     return ''

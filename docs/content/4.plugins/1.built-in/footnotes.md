@@ -248,7 +248,7 @@ Second definition referenced first[^b], then first[^a].
 [^b]: This becomes footnote 1.
 ```
 
-Referencing the same footnote multiple times reuses the same number.
+Referencing the same footnote multiple times reuses the same number. Each reference gets its own `id`, and the footnote links back to every one of them.
 
 ## Footnotes in inline formatting
 
