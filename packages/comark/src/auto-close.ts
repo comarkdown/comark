@@ -867,9 +867,14 @@ function healRegion(text: string, o: Opts): string {
 
       // Incomplete destination / reference: the link wins over everything inside.
       if (label.len === 2 || o.linkMode === 'protocol') {
-        return apply(text, edits, i + 1, '(' + (label.len === 2 ? o.imagePh : o.linkPh) + ')')
+        return apply(
+          text,
+          edits,
+          i + 1,
+          '(' + (label.len === 2 ? o.imagePh : o.linkPh) + ')' + labelClosers(frames, frames.length)
+        )
       }
-      return apply(text, push(edits, [label.pos, '']), i, '')
+      return apply(text, push(edits, [label.pos, '']), i, labelClosers(frames, frames.length))
     }
 
     if (c === 60 /* < */) {
@@ -913,14 +918,14 @@ function healRegion(text: string, o: Opts): string {
   if (b >= 0 && hasContent(text, frames[b].pos + frames[b].len, end)) {
     const label = frames[b]
     if (label.len === 2 || o.linkMode === 'protocol') {
-      return apply(text, edits, end, '](' + (label.len === 2 ? o.imagePh : o.linkPh) + ')')
+      return apply(text, edits, end, '](' + (label.len === 2 ? o.imagePh : o.linkPh) + ')' + labelClosers(frames, b))
     }
     // text-only: unwrap link labels from the inside out, stop at an image.
     for (let k = frames.length - 1; k >= 0; k--) {
       const f = frames[k]
       if (f.k !== F_LINK) continue
       frames.length = k
-      if (f.len === 2) return apply(text, edits, end, '](' + o.imagePh + ')')
+      if (f.len === 2) return apply(text, edits, end, '](' + o.imagePh + ')' + labelClosers(frames, k))
       edits = push(edits, [f.pos, ''])
     }
   }
@@ -1079,20 +1084,32 @@ function scanDestination(text: string, from: number, len: number): number {
   return text.charCodeAt(i) === 41 /* ) */ ? i : -1
 }
 
+/** `]` for each component label open in `frames[0, to)`, around a link that is being closed. */
+function labelClosers(frames: Frame[], to: number): string {
+  let out = ''
+  for (let i = 0; i < to; i++) if (frames[i].k === F_LABEL) out += ']'
+  return out
+}
+
 /** LIFO closers for everything still open before `end`. */
 function closers(frames: Frame[], text: string, o: Opts, starDisabled: boolean, end: number): string {
-  // A component label splits the stack: what opened inside it closes first, then
+  // Component labels split the stack: what opened inside a label closes first, then
   // its `]`, then the rest. An empty label (`:badge[`) is left open, like `hello [`.
+  let out = ''
+  let top = frames.length
   for (let i = frames.length - 1; i >= 0; i--) {
     if (frames[i].k !== F_LABEL) continue
-    const label = hasContent(text, frames[i].pos + 1, end) ? ']' : ''
-    return (
-      closers(frames.slice(i + 1), text, o, starDisabled, end) +
-      label +
-      closers(frames.slice(0, i), text, o, starDisabled, end)
-    )
+    if (i + 1 < top) out += closeSegment(frames.slice(i + 1, top), text, o, starDisabled)
+    if (hasContent(text, frames[i].pos + 1, end)) out += ']'
+    top = i
   }
+  return top === frames.length
+    ? closeSegment(frames, text, o, starDisabled)
+    : out + closeSegment(frames.slice(0, top), text, o, starDisabled)
+}
 
+/** LIFO closers for a stack segment without component labels. */
+function closeSegment(frames: Frame[], text: string, o: Opts, starDisabled: boolean): string {
   const skipStar = starDisabled && !o.italic
   let starSum = 0
   let starCount = 0

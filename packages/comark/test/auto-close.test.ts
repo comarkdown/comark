@@ -1103,6 +1103,17 @@ describe('autoCloseMarkdown - syntax option', () => {
     expect(autoCloseMarkdown('Hello :badge[')).toBe('Hello :badge[')
     expect(autoCloseMarkdown('Hello :badge[New', { syntax: false })).toBe('Hello :badge[New](comark:incomplete-link)')
   })
+
+  it('closes a component label around an incomplete link inside it', () => {
+    expect(autoCloseMarkdown(':badge[New [docs')).toBe(':badge[New [docs](comark:incomplete-link)]')
+    expect(autoCloseMarkdown(':badge[New [docs](https://exa')).toBe(':badge[New [docs](comark:incomplete-link)]')
+    expect(autoCloseMarkdown(':badge[New ![logo')).toBe(':badge[New ![logo](comark:incomplete-image)]')
+  })
+
+  it('closes a long run of open component labels', () => {
+    const input = ':a['.repeat(20000) + 'x'
+    expect(autoCloseMarkdown(input)).toBe(input + ']'.repeat(20000))
+  })
 })
 
 describe('autoCloseMarkdown - dropTrailingOpeners', () => {
