@@ -18,6 +18,21 @@ describe('math plugin', () => {
 
     expect(tree.nodes).toEqual([['math', { class: 'math block', content: 'x = 1 \\\\\ny = 2' }, 'x = 1 \\\\\ny = 2']])
   })
+
+  it('keeps text after a closing `$$` on the same line', async () => {
+    const parse = (markdown: string) => parseMarkdown(markdown, { plugins: [math()] }).then((tree) => tree.nodes)
+    const inline = (content: string) => ['math', { class: 'math inline', content, $: { markup: '$$' } }, content]
+
+    expect(await parse('$$a$$, $$b$$ and text')).toEqual([['p', {}, inline('a'), ', ', inline('b'), ' and text']])
+    expect(await parse('intro\n$$a$$ tail')).toEqual([['p', {}, 'intro\n', inline('a'), ' tail']])
+    expect(await parse('- $$a$$ tail')).toEqual([['ul', {}, ['li', {}, inline('a'), ' tail']]])
+  })
+
+  it('parses a line with only `$$…$$` as display math', async () => {
+    const { nodes } = await parseMarkdown('$$a$$  ', { plugins: [math()] })
+
+    expect(nodes).toEqual([['math', { class: 'math block', content: 'a' }, 'a']])
+  })
 })
 
 describe('math plugin with brackets', () => {

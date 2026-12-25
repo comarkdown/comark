@@ -192,6 +192,9 @@ function mathBlockRule(state: StateBlock, startLine: number, endLine: number, si
   const closePos = firstLine.indexOf('$$')
 
   if (closePos !== -1) {
+    // Text after the closing `$$` makes this a paragraph, where the inline rule applies.
+    if (firstLine.slice(closePos + 2).trim() !== '') return false
+
     if (silent) return true
 
     const content = firstLine.slice(0, closePos)
