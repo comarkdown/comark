@@ -1110,6 +1110,12 @@ describe('autoCloseMarkdown - syntax option', () => {
     expect(autoCloseMarkdown(':badge[New ![logo')).toBe(':badge[New ![logo](comark:incomplete-image)]')
   })
 
+  it('closes an empty component label inside an outer one', () => {
+    expect(autoCloseMarkdown(':outer[hi :inner[')).toBe(':outer[hi :inner[]]')
+    expect(autoCloseMarkdown(':outer[**hi :inner[')).toBe(':outer[**hi :inner[]**]')
+    expect(autoCloseMarkdown(':a[:b[')).toBe(':a[:b[]]')
+  })
+
   it('closes a long run of open component labels', () => {
     const input = ':a['.repeat(20000) + 'x'
     expect(autoCloseMarkdown(input)).toBe(input + ']'.repeat(20000))

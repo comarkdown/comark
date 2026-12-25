@@ -1094,13 +1094,15 @@ function labelClosers(frames: Frame[], to: number): string {
 /** LIFO closers for everything still open before `end`. */
 function closers(frames: Frame[], text: string, o: Opts, starDisabled: boolean, end: number): string {
   // Component labels split the stack: what opened inside a label closes first, then
-  // its `]`, then the rest. An empty label (`:badge[`) is left open, like `hello [`.
+  // its `]`, then the rest. An empty label (`:badge[`) is left open, like `hello [`,
+  // unless an outer label is closed around it: then it needs its `]` to stay balanced.
   let out = ''
   let top = frames.length
+  const outermost = frames.findIndex((f) => f.k === F_LABEL)
   for (let i = frames.length - 1; i >= 0; i--) {
     if (frames[i].k !== F_LABEL) continue
     if (i + 1 < top) out += closeSegment(frames.slice(i + 1, top), text, o, starDisabled)
-    if (hasContent(text, frames[i].pos + 1, end)) out += ']'
+    if (i !== outermost || hasContent(text, frames[i].pos + 1, end)) out += ']'
     top = i
   }
   return top === frames.length
