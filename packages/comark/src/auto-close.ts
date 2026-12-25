@@ -1516,7 +1516,9 @@ function closeTables(markdown: string): string {
   const hasSeparator = secondLine.startsWith('|') && (secondLine.includes('-') || secondLine.includes(':'))
 
   const lastLine = lines[end].trim()
-  const isSeparator = /^\|[\s|:-]*$/.test(lastLine) && (lastLine.includes('-') || lastLine.includes(':'))
+  // Only the second row can be the separator. Anywhere else, `| - | - |` is content.
+  const isSeparator =
+    end - start === 1 && /^\|[\s|:-]*$/.test(lastLine) && (lastLine.includes('-') || lastLine.includes(':'))
 
   if (isSeparator) {
     const sepCells = parseCells(lastLine)

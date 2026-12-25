@@ -1173,6 +1173,28 @@ describe('autoCloseMarkdown - dropTrailingOpeners', () => {
   })
 })
 
+describe('autoCloseMarkdown - dashes in table rows', () => {
+  const table = '| Item | Price |\n| --- | --- |\n| Tea | 2 |\n'
+
+  it.each(['| - | - |', '| -- | : |', '| - |  |'])('leaves the complete row %s alone', (row) => {
+    expect(autoCloseMarkdown(table + row)).toBe(table + row)
+    expect(autoCloseMarkdown('| a | b |\n| - | - |\n' + row)).toBe('| a | b |\n| - | - |\n' + row)
+  })
+
+  it('leaves a header row of dashes alone', () => {
+    expect(autoCloseMarkdown('| - | - |')).toBe('| - | - |\n| --- | --- |')
+  })
+
+  it('closes a row that starts with a dash as content', () => {
+    expect(autoCloseMarkdown(table + '| -')).toMatch(/\n\| - +\|$/)
+  })
+
+  it('keeps the dashes when parsed', async () => {
+    const doc = await parseMarkdown(table + '| - | - |')
+    expect(JSON.stringify(doc.nodes)).toContain('["td",{},"-"],["td",{},"-"]')
+  })
+})
+
 describe('autoCloseMarkdown - tables inside list items', () => {
   it('keeps the list item indentation on the inserted separator row', () => {
     expect(autoCloseMarkdown('- item\n\n  | A | B |')).toBe('- item\n\n  | A | B |\n  | --- | --- |')
