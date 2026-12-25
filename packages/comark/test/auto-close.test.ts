@@ -1095,6 +1095,31 @@ describe('autoCloseMarkdown - syntax option', () => {
   it('still completes frontmatter with syntax: false', () => {
     expect(autoCloseMarkdown('---\ntitle: Hello', { frontmatter: true, syntax: false })).toBe('---\ntitle: Hello\n---')
   })
+
+  it('closes an open inline component label with `]`, not a link destination', () => {
+    expect(autoCloseMarkdown('Hello :badge[New')).toBe('Hello :badge[New]')
+    expect(autoCloseMarkdown('**:badge[New')).toBe('**:badge[New]**')
+    expect(autoCloseMarkdown(':badge[*New')).toBe(':badge[*New*]')
+    expect(autoCloseMarkdown('Hello :badge[')).toBe('Hello :badge[')
+    expect(autoCloseMarkdown('Hello :badge[New', { syntax: false })).toBe('Hello :badge[New](comark:incomplete-link)')
+  })
+
+  it('closes a component label around an incomplete link inside it', () => {
+    expect(autoCloseMarkdown(':badge[New [docs')).toBe(':badge[New [docs](comark:incomplete-link)]')
+    expect(autoCloseMarkdown(':badge[New [docs](https://exa')).toBe(':badge[New [docs](comark:incomplete-link)]')
+    expect(autoCloseMarkdown(':badge[New ![logo')).toBe(':badge[New ![logo](comark:incomplete-image)]')
+  })
+
+  it('closes an empty component label inside an outer one', () => {
+    expect(autoCloseMarkdown(':outer[hi :inner[')).toBe(':outer[hi :inner[]]')
+    expect(autoCloseMarkdown(':outer[**hi :inner[')).toBe(':outer[**hi :inner[]**]')
+    expect(autoCloseMarkdown(':a[:b[')).toBe(':a[:b[]]')
+  })
+
+  it('closes a long run of open component labels', () => {
+    const input = ':a['.repeat(20000) + 'x'
+    expect(autoCloseMarkdown(input)).toBe(input + ']'.repeat(20000))
+  })
 })
 
 describe('autoCloseMarkdown - dropTrailingOpeners', () => {

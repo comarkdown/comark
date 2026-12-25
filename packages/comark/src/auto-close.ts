@@ -16,6 +16,7 @@
  */
 
 import { findBracketClose, isBracketMath } from './internal/bracket-math.ts'
+import { isInlineComponentBoundary } from './internal/component-boundary.ts'
 import { pushListItems } from './internal/list-item.ts'
 
 export const INCOMPLETE_LINK_PLACEHOLDER = 'comark:incomplete-link'
@@ -543,12 +544,26 @@ function isBlockName(src: string, st: number, en: number): boolean {
   return c === 32 || c === 9 || c === 13 || c === 91 /* [ */ || c === 123 /* { */
 }
 
+/** Whether the `[` at `i` opens an inline component label (`:badge[`), as in the parser. */
+function isInlineComponentLabel(text: string, i: number): boolean {
+  let j = i - 1
+  while (j >= 0) {
+    const c = text.charCodeAt(j)
+    if (!(isNameStart(c) || (c >= 48 && c <= 57) || c === 95 /* _ */ || c === 45 /* - */)) break
+    j--
+  }
+  if (j < 0 || text.charCodeAt(j) !== 58 /* : */ || !isNameStart(text.charCodeAt(j + 1))) return false
+  return isInlineComponentBoundary(j === 0 ? undefined : text[j - 1])
+}
+
 const F_STAR = 1
 const F_UNDER = 2
 const F_TILDE = 3
 const F_CODE = 4
 const F_MATH = 5
 const F_LINK = 6
+/** The `[` of an inline component label (`:badge[`), closed by `]` alone. */
+const F_LABEL = 7
 
 /** An open construct. `len` is the delimiter run still to be closed. */
 interface Frame {
@@ -814,6 +829,10 @@ function healRegion(text: string, o: Opts): string {
     }
 
     if (c === 91 /* [ */) {
+      if (o.syntax && isInlineComponentLabel(text, i)) {
+        frames.push({ k: F_LABEL, len: 1, pos: i })
+        continue
+      }
       const image = text.charCodeAt(i - 1) === 33 /* ! */
       if (image ? o.images : o.links) frames.push({ k: F_LINK, len: image ? 2 : 1, pos: image ? i - 1 : i })
       continue
@@ -821,10 +840,11 @@ function healRegion(text: string, o: Opts): string {
 
     if (c === 93 /* ] */) {
       let b = frames.length - 1
-      while (b >= 0 && frames[b].k !== F_LINK) b--
+      while (b >= 0 && frames[b].k !== F_LINK && frames[b].k !== F_LABEL) b--
       if (b < 0) continue
       const label = frames[b]
       frames.length = b // the label closed: markers opened inside it stay literal
+      if (label.k === F_LABEL) continue
       const after = i + 1 < len ? text.charCodeAt(i + 1) : -1
 
       if (after === 40 /* ( */) {
@@ -847,9 +867,14 @@ function healRegion(text: string, o: Opts): string {
 
       // Incomplete destination / reference: the link wins over everything inside.
       if (label.len === 2 || o.linkMode === 'protocol') {
-        return apply(text, edits, i + 1, '(' + (label.len === 2 ? o.imagePh : o.linkPh) + ')')
+        return apply(
+          text,
+          edits,
+          i + 1,
+          '(' + (label.len === 2 ? o.imagePh : o.linkPh) + ')' + labelClosers(frames, frames.length)
+        )
       }
-      return apply(text, push(edits, [label.pos, '']), i, '')
+      return apply(text, push(edits, [label.pos, '']), i, labelClosers(frames, frames.length))
     }
 
     if (c === 60 /* < */) {
@@ -893,19 +918,19 @@ function healRegion(text: string, o: Opts): string {
   if (b >= 0 && hasContent(text, frames[b].pos + frames[b].len, end)) {
     const label = frames[b]
     if (label.len === 2 || o.linkMode === 'protocol') {
-      return apply(text, edits, end, '](' + (label.len === 2 ? o.imagePh : o.linkPh) + ')')
+      return apply(text, edits, end, '](' + (label.len === 2 ? o.imagePh : o.linkPh) + ')' + labelClosers(frames, b))
     }
     // text-only: unwrap link labels from the inside out, stop at an image.
     for (let k = frames.length - 1; k >= 0; k--) {
       const f = frames[k]
       if (f.k !== F_LINK) continue
       frames.length = k
-      if (f.len === 2) return apply(text, edits, end, '](' + o.imagePh + ')')
+      if (f.len === 2) return apply(text, edits, end, '](' + o.imagePh + ')' + labelClosers(frames, k))
       edits = push(edits, [f.pos, ''])
     }
   }
 
-  return apply(text, edits, end, closers(frames, text, o, starDisabled))
+  return apply(text, edits, end, closers(frames, text, o, starDisabled, end))
 }
 
 function isBlankRange(text: string, from: number, to: number): boolean {
@@ -1059,8 +1084,34 @@ function scanDestination(text: string, from: number, len: number): number {
   return text.charCodeAt(i) === 41 /* ) */ ? i : -1
 }
 
-/** LIFO closers for everything still open. */
-function closers(frames: Frame[], text: string, o: Opts, starDisabled: boolean): string {
+/** `]` for each component label open in `frames[0, to)`, around a link that is being closed. */
+function labelClosers(frames: Frame[], to: number): string {
+  let out = ''
+  for (let i = 0; i < to; i++) if (frames[i].k === F_LABEL) out += ']'
+  return out
+}
+
+/** LIFO closers for everything still open before `end`. */
+function closers(frames: Frame[], text: string, o: Opts, starDisabled: boolean, end: number): string {
+  // Component labels split the stack: what opened inside a label closes first, then
+  // its `]`, then the rest. An empty label (`:badge[`) is left open, like `hello [`,
+  // unless an outer label is closed around it: then it needs its `]` to stay balanced.
+  let out = ''
+  let top = frames.length
+  const outermost = frames.findIndex((f) => f.k === F_LABEL)
+  for (let i = frames.length - 1; i >= 0; i--) {
+    if (frames[i].k !== F_LABEL) continue
+    if (i + 1 < top) out += closeSegment(frames.slice(i + 1, top), text, o, starDisabled)
+    if (i !== outermost || hasContent(text, frames[i].pos + 1, end)) out += ']'
+    top = i
+  }
+  return top === frames.length
+    ? closeSegment(frames, text, o, starDisabled)
+    : out + closeSegment(frames.slice(0, top), text, o, starDisabled)
+}
+
+/** LIFO closers for a stack segment without component labels. */
+function closeSegment(frames: Frame[], text: string, o: Opts, starDisabled: boolean): string {
   const skipStar = starDisabled && !o.italic
   let starSum = 0
   let starCount = 0
