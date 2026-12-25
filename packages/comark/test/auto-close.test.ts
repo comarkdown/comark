@@ -1095,6 +1095,14 @@ describe('autoCloseMarkdown - syntax option', () => {
   it('still completes frontmatter with syntax: false', () => {
     expect(autoCloseMarkdown('---\ntitle: Hello', { frontmatter: true, syntax: false })).toBe('---\ntitle: Hello\n---')
   })
+
+  it('closes an open inline component label with `]`, not a link destination', () => {
+    expect(autoCloseMarkdown('Hello :badge[New')).toBe('Hello :badge[New]')
+    expect(autoCloseMarkdown('**:badge[New')).toBe('**:badge[New]**')
+    expect(autoCloseMarkdown(':badge[*New')).toBe(':badge[*New*]')
+    expect(autoCloseMarkdown('Hello :badge[')).toBe('Hello :badge[')
+    expect(autoCloseMarkdown('Hello :badge[New', { syntax: false })).toBe('Hello :badge[New](comark:incomplete-link)')
+  })
 })
 
 describe('autoCloseMarkdown - dropTrailingOpeners', () => {
