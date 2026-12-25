@@ -177,6 +177,25 @@ describe('punctuation plugin', () => {
     expect(text).toBe('what??? really!!! ok')
   })
 
+  it('should face quotes by the text before them across inline elements', async () => {
+    const cases: [string, string][] = [
+      ['She said "**hello**" twice', 'She said \u201Chello\u201D twice'],
+      ['"[link](https://a.b)"', '\u201Clink\u201D'],
+      ["'`a`'", '\u2018a\u2019'],
+      ["**Anna**'s book", 'Anna\u2019s book'],
+      ['"***hello***"', '\u201Chello\u201D'],
+      ['*a* "b"', 'a \u201Cb\u201D'],
+      ['**"hello"**', '\u201Chello\u201D'],
+      ['"![logo](/a.png)" "b"', '\u201C\u201D \u201Cb\u201D'],
+      ['`a\u00A0`"b"', 'a\u00A0\u201Cb\u201D'],
+      ['before <div>x</div>\n"after"', 'before x\u201Cafter\u201D'],
+    ]
+    for (const [md, expected] of cases) {
+      const tree = await parseMarkdown(md, { plugins: [punctuation()] })
+      expect(flattenText(tree.nodes)).toBe(expected)
+    }
+  })
+
   it('should support locale-aware quotes with string', async () => {
     const md = '"Hello" and \'world\''
     const tree = await parseMarkdown(md, { plugins: [punctuation({ quotes: '\u00AB\u00BB\u201E\u201C' })] })

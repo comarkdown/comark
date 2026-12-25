@@ -44,7 +44,31 @@ function isSpaceCode(c: number): boolean {
 }
 
 function isWhitespaceOrOpener(ch: string): boolean {
-  return isSpaceCode(ch.charCodeAt(0)) || ch === '(' || ch === '[' || ch === '{'
+  return isSpaceCode(ch.charCodeAt(0)) || ch === '\u00A0' || ch === '(' || ch === '[' || ch === '{'
+}
+
+/** Tags that continue the line of text around them */
+const INLINE_TAGS = new Set(['strong', 'em', 'del', 'code', 'a', 'span', 'sub', 'sup', 'kbd', 'mark', 'ins'])
+
+/** Last character of the inline content of `nodes` before `end`, or an empty string when there is none. */
+function lastCharBefore(nodes: Node[], startIndex: number, end: number): string {
+  for (let i = end - 1; i >= startIndex; i--) {
+    const node = nodes[i]
+    if (typeof node === 'string') {
+      if (node) return node.slice(-1)
+      continue
+    }
+    const tag = node[0]
+    // Comments are not rendered
+    if (tag === null) continue
+    // An image stands in the text like a word (object replacement character)
+    if (tag === 'img') return '\uFFFC'
+    // Anything else, such as a line break or a block, starts a new line of text
+    if (!INLINE_TAGS.has(tag as string)) return ' '
+    const last = lastCharBefore(node as Node[], 2, node.length)
+    if (last) return last
+  }
+  return ''
 }
 
 function isLetter(ch: string): boolean {
@@ -55,9 +79,11 @@ function isLetter(ch: string): boolean {
  * Single-pass O(n) text transformation: replaces punctuation patterns
  * (ellipsis, dashes, symbols, smart quotes, normalization) in one scan with no regex.
  * Uses slice-based string building to minimize allocations.
+ * `before` is the character in front of `text`; it decides which way a leading quote faces.
  */
 function applyPunctuation(
   text: string,
+  before: string,
   enableQuotes: boolean,
   dashes: boolean,
   ellipsis: boolean,
@@ -168,20 +194,20 @@ function applyPunctuation(
 
     if (enableQuotes) {
       if (ch === '"') {
-        const prev = i > 0 ? text[i - 1] : ' '
-        result += text.slice(last, i) + (isWhitespaceOrOpener(prev) || i === 0 ? openDouble : closeDouble)
+        const prev = i > 0 ? text[i - 1] : before
+        result += text.slice(last, i) + (isWhitespaceOrOpener(prev) ? openDouble : closeDouble)
         last = i + 1
         continue
       }
       if (ch === "'") {
-        const prev = i > 0 ? text[i - 1] : ' '
+        const prev = i > 0 ? text[i - 1] : before
         const next = i + 1 < len ? text[i + 1] : ''
         result += text.slice(last, i)
         // Apostrophe in contractions: letter before and letter after
         if (isLetter(prev) && isLetter(next)) {
           result += closeSingle
         } else {
-          result += isWhitespaceOrOpener(prev) || i === 0 ? openSingle : closeSingle
+          result += isWhitespaceOrOpener(prev) ? openSingle : closeSingle
         }
         last = i + 1
         continue
@@ -273,6 +299,7 @@ export default defineComarkPlugin((options: PunctuationOptions = {}) => {
             if (!skip) {
               nodes[i] = applyPunctuation(
                 node,
+                lastCharBefore(nodes, startIndex, i) || ' ',
                 enableQuotes,
                 dashes,
                 ellipsis,
