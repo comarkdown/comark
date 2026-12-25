@@ -98,7 +98,7 @@ describe('footnotes plugin', () => {
 
 [^1]: Note`
 
-    const tree = await parseMarkdown(md, { plugins: [footnotes({ backRef: '⬆' })] })
+    const tree = await parseMarkdown(md, { plugins: [footnotes({ backRef: ['⬆'] })] })
 
     function findNode(nodes: any[], predicate: (n: any) => boolean): any {
       for (const node of nodes) {

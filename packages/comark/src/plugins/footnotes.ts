@@ -23,9 +23,9 @@ export interface FootnotesConfig {
 
   /**
    * Back-reference symbol
-   * @default '↩'
+   * @default ['↩']
    */
-  backRef?: string
+  backRef?: Node[]
 }
 
 // [^label]: content
@@ -116,7 +116,7 @@ function isFootnoteRef(node: Node): string | null {
  * ```
  */
 export default defineComarkPlugin((config: FootnotesConfig = {}) => {
-  const { label = 'Footnotes', hr = true, backRef = '↩' } = config
+  const { label = 'Footnotes', hr = true, backRef = ['↩'] } = config
 
   return {
     name: 'footnotes',
@@ -177,7 +177,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
           { id: `fn-${safeLabel}` },
           content,
           ' ',
-          ['a', { href: `#fnref-${safeLabel}`, class: 'footnote-backref' }, backRef],
+          ['a', { href: `#fnref-${safeLabel}`, class: 'footnote-backref' }, ...structuredClone(backRef)],
         ])
       }
 
