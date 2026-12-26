@@ -554,6 +554,72 @@ describe('soft line breaks after inline HTML', () => {
   })
 })
 
+describe('soft line breaks inside open HTML', () => {
+  it('keeps the break between words, Markdown and inline tags', async () => {
+    const cases: [string, unknown[]][] = [
+      ['<div>\nfoo\nbar\n</div>', ['foo\nbar']],
+      ['<div>\n\nfoo\nbar\n\n</div>', ['foo\nbar']],
+      ['<div>\n**a\nb**\nc\n</div>', [['strong', {}, 'a\nb'], '\nc']],
+      [
+        '<div>\n<kbd>Ctrl</kbd>\n<kbd>C</kbd>\n</div>',
+        [['kbd', { $: { html: 1, block: 0 } }, 'Ctrl'], '\n', ['kbd', { $: { html: 1, block: 0 } }, 'C']],
+      ],
+    ]
+    for (const [markdown, children] of cases) {
+      const { nodes } = await parseMarkdown(markdown)
+      expect(nodes, markdown).toEqual([['div', { $: { html: 1, block: 1 } }, ...children]])
+      expect((await parseMarkdown(await renderMarkdown({ nodes }))).nodes, markdown).toEqual(nodes)
+    }
+  })
+
+  it.each(['div', 'p', 'summary'])(
+    'round-trips a wrapped line that starts with a block marker in <%s>',
+    async (tag) => {
+      const lines = [
+        '# b',
+        '- b',
+        '+ b',
+        '* b',
+        '> b',
+        '1. b',
+        '1) b',
+        '---',
+        '===',
+        '~~~',
+        '| b |',
+        '| b |\n|--|',
+        '::b',
+      ]
+      for (const line of lines) {
+        const escaped = line.replace(/[-#+*>=~|:]|[.)](?= )/g, '\\$&')
+        const { nodes } = await parseMarkdown(`<${tag}>\na\n${escaped}\n</${tag}>`)
+        const text = `a ${line.replace('\n', ' ')}`
+        expect(nodes, line).toEqual([[tag, { $: { html: 1, block: 1 } }, text]])
+        expect((await parseMarkdown(await renderMarkdown({ nodes }))).nodes, line).toEqual(nodes)
+      }
+    }
+  )
+
+  it('drops the break beside a block-level tag', async () => {
+    expect((await parseMarkdown('<div>\nfoo\n<div>x</div>\nbar\n</div>')).nodes).toEqual([
+      ['div', { $: { html: 1, block: 1 } }, 'foo', ['div', { $: { html: 1, block: 0 } }, 'x'], 'bar'],
+    ])
+  })
+
+  it('writes no break at the edge of a paragraph split by an inline tag', async () => {
+    expect((await parseMarkdown('<main>\n\nfoo\n<u>a</u>\n<u>b</u>\nbar\n\n</main>')).nodes).toEqual([
+      [
+        'main',
+        { $: { html: 1, block: 1 } },
+        ['p', {}, 'foo'],
+        ['u', { $: { html: 1, block: 0 } }, 'a'],
+        ['u', { $: { html: 1, block: 0 } }, 'b'],
+        ['p', {}, 'bar'],
+      ],
+    ])
+  })
+})
+
 describe('stray HTML close tags', () => {
   it('keeps the surrounding paragraph when a close tag has no opener', async () => {
     const result = await parseMarkdown('</div> orphan')

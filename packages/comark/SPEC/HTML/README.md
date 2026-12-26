@@ -39,6 +39,8 @@ A finished HTML element that is the only child of a synthetic paragraph is unwra
 
 Blank-line bodies parse as markdown in both modes. CommonMark ends the HTML block at the blank line, so the following paragraphs are normal markdown and the still-open tag collects them. `markdown: false` only stops re-parsing text that CommonMark kept inside a closed `html_block`.
 
+In a Markdown body, a soft line break between words, Markdown, or inline tags is kept as `\n`. It becomes a space when the next line starts with a block marker such as `#` or `-`. A break beside the element's own tags, a comment, a void tag, or a block-level tag is layout and is dropped.
+
 `<style>`, `<pre>`, `<script>`, and `<textarea>` always stay raw blocks, including with attributes. None of those bodies is markdown, in either mode. The match is the tag name plus a boundary, so `<prelude>` is not `<pre>` and `<scripture>` is not `<script>`.
 
 All four keep every character between the tags, including the leading newline and indentation. Inner tags stay text until the matching closer, including inside `<pre>` and `<style>`.
