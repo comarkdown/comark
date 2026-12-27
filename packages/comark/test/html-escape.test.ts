@@ -175,3 +175,25 @@ describe('escapeHtml entity detection', () => {
     expect(html).toContain('title="A &amp;copy B #1;"')
   })
 })
+
+describe('HTML text escaping', () => {
+  it('escapes an ampersand that starts a character reference', async () => {
+    expect(await renderHtml('&amp;amp;')).toContain('<p>&amp;amp;</p>')
+    expect(await renderHtml('&amp;lt;script&amp;gt;')).toContain('<p>&amp;lt;script&amp;gt;</p>')
+    expect(await renderHtml('&amp;copy; 2026')).toContain('<p>&amp;copy; 2026</p>')
+    expect(await renderHtml('`&#60;`')).toContain('<code>&amp;#60;</code>')
+  })
+
+  it('escapes a bare ampersand', async () => {
+    expect(await renderHtml('AT&T')).toContain('<p>AT&amp;T</p>')
+    expect(await renderHtml('a & b')).toContain('<p>a &amp; b</p>')
+  })
+
+  it('decodes a character reference of the source once', async () => {
+    expect(await renderHtml('&copy; &#169;')).toContain('<p>\u00a9 \u00a9</p>')
+  })
+
+  it('keeps the markup of a raw HTML block as it is', async () => {
+    expect(await renderHtml('<div>\n&copy;\n</div>')).toContain('\u00a9')
+  })
+})

@@ -38,6 +38,19 @@ export function sourceNode(node: ElementNode): ElementNode {
   return sourceNodes.get(node) ?? node
 }
 
+/** Characters a text node cannot carry into HTML as they are. */
+const HTML_TEXT_RE = /[&<>]/g
+const HTML_TEXT_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+
+/**
+ * Escape the content of a text node for HTML. Unlike {@link escapeHtml}, a complete
+ * character reference is escaped as well, because the parser has already decoded the
+ * references of the source, so every `&` left in a text node is a literal ampersand.
+ */
+function escapeHtmlText(text: string): string {
+  return text.replace(HTML_TEXT_RE, (char) => HTML_TEXT_ESCAPES[char]!)
+}
+
 /**
  * Render a single node. When `atLineStart` is true, leading block markers in
  * text nodes are escaped. Unless `last` says nothing follows, a tag opener a text
@@ -57,8 +70,12 @@ export async function one(
   if (typeof node === 'string') {
     const beforeSibling = !last
     if (state.context.html) {
-      // Do not convert ampersands to entities in raw HTML blocks
-      return escapeHtml(node, { '&': undefined, '"': undefined })
+      // The text of a raw HTML block is its markup, so its ampersands are left as they are.
+      // Everywhere else the text is the content, where `&` is a literal ampersand.
+      if (parent?.[1].$?.html === 1) {
+        return escapeHtml(node, { '&': undefined, '"': undefined })
+      }
+      return escapeHtmlText(node)
     }
     // The content of a raw HTML block is copied verbatim on parse, so markdown
     // syntax inside it must not be escaped (inline HTML, `$.block === 0`, has
