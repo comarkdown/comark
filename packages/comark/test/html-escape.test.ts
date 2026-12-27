@@ -211,6 +211,12 @@ describe('HTML text escaping', () => {
     expect(await renderHtml('<div>x</div>A&#10;<span>B</span>', options)).toContain('</div>A\n  <span>B</span>')
   })
 
+  it('decodes only complete character references next to a closed HTML element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    const out = await renderHtml('<div>x</div>&copy 1 &#65 2 &nope; &#x41;', options)
+    expect(out).toContain('</div>&amp;copy 1 &amp;#65 2 &amp;nope; A')
+  })
+
   it('matches closing tags by name when it looks for text outside of an element', async () => {
     const options = { plugins: [html({ markdown: false })] }
     expect(await renderHtml('<div></span>&amp;amp;</div>', options)).toMatch(/<div>\s*&amp;amp;\s*<\/div>/)

@@ -185,6 +185,13 @@ function pushText(tokens: Token[], content: string, verbatim = false) {
   tokens.push(text)
 }
 
+// CommonMark references end with a semicolon, unlike the legacy names that attributes accept.
+const REFERENCE_RE = /&(?:#x[\da-f]{1,6}|#\d{1,7}|[a-z][a-z\d]*);/gi
+
+function decodeReferences(content: string): string {
+  return content.replace(REFERENCE_RE, decodeHTMLAttribute)
+}
+
 function pushHtml(tokens: Token[], content: string) {
   const html = new Token('html_inline', '', 0)
   html.content = content
@@ -219,7 +226,7 @@ export function htmlToTokens(str: string): Token[] {
   const pushRun = (run: string) => {
     if (openTags.length > 0) pushText(tokens, run)
     // Trim the source first: a line break written as a reference is content.
-    else pushText(tokens, decodeHTMLAttribute(literalText(run)), true)
+    else pushText(tokens, decodeReferences(literalText(run)), true)
   }
 
   while (pos < len) {
