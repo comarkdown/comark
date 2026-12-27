@@ -846,7 +846,9 @@ const processors: Record<string, Processor> = {
     // `<!--` / `-->` are HTML open/close with tag null (may arrive as plain text
     // when blank lines split a multi-line comment). No frame and no `<` means
     // the check cannot match, so skip it for the common inline text token.
-    if (content.charCodeAt(0) === 60 /* < */ || state.htmlStack.length > 0) {
+    // Text that starts with a decoded reference is never a comment opener.
+    const mayOpen = content.charCodeAt(0) === 60 /* < */ && !tokens[start].meta?.literal
+    if (mayOpen || state.htmlStack.length > 0) {
       const comment = tryCommentTag(content, state)
       if (comment) return { nextIndex: start + 1, node: comment.node }
     }

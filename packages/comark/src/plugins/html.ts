@@ -177,11 +177,12 @@ function literalText(content: string): string {
   return start >= end ? '' : content.slice(start, end)
 }
 
-function pushText(tokens: Token[], content: string, verbatim = false) {
+function pushText(tokens: Token[], content: string, verbatim = false, literal = false) {
   const textContent = verbatim ? content : literalText(content)
   if (!textContent) return
   const text = new Token('text', '', 0)
   text.content = textContent
+  if (literal) text.meta = { literal }
   tokens.push(text)
 }
 
@@ -224,9 +225,14 @@ export function htmlToTokens(str: string): Token[] {
   let textStart = 0
   const openTags: string[] = []
   const pushRun = (run: string) => {
-    if (openTags.length > 0) pushText(tokens, run)
+    if (openTags.length > 0) {
+      pushText(tokens, run)
+      return
+    }
     // Trim the source first: a line break written as a reference is content.
-    else pushText(tokens, decodeReferences(literalText(run)), true)
+    const source = literalText(run)
+    // A `<` written as a reference cannot open a comment.
+    pushText(tokens, decodeReferences(source), true, source[0] === '&')
   }
 
   while (pos < len) {
