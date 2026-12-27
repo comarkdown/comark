@@ -177,12 +177,12 @@ function literalText(content: string): string {
   return start >= end ? '' : content.slice(start, end)
 }
 
-function pushText(tokens: Token[], content: string, verbatim = false, literal = false) {
+function pushText(tokens: Token[], content: string, verbatim = false, source = content) {
   const textContent = verbatim ? content : literalText(content)
   if (!textContent) return
   const text = new Token('text', '', 0)
   text.content = textContent
-  if (literal) text.meta = { literal }
+  if (source !== content) text.meta = { source }
   tokens.push(text)
 }
 
@@ -231,8 +231,8 @@ export function htmlToTokens(str: string): Token[] {
     }
     // Trim the source first: a line break written as a reference is content.
     const source = literalText(run)
-    // A `<` written as a reference cannot open a comment.
-    pushText(tokens, decodeReferences(source), true, source[0] === '&')
+    // The tree builder looks for comments in the source: a delimiter written with references is text.
+    pushText(tokens, decodeReferences(source), true, source)
   }
 
   while (pos < len) {

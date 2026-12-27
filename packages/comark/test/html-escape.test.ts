@@ -226,6 +226,22 @@ describe('HTML text escaping', () => {
     expect(await renderHtml('<div>x</div>\n\n<!-- a &amp;\n\nb -->\n\nc', options)).not.toContain('&lt;!--')
   })
 
+  it('does not read a comment delimiter written with character references', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    const nodesOf = async (md: string) => (await parseMarkdown(md, options)).nodes
+    const visible = async (md: string) => JSON.stringify(await nodesOf(md)).includes('"span"')
+    // The comment has no end in the source, so it hides the rest.
+    expect(await visible('<!-- &#45;&#45;&gt;<span>z</span>')).toBe(false)
+    expect(await visible('<!-- x <div>y</div> &#45;&#45;&gt;<span>z</span>')).toBe(false)
+    expect(await visible('<!-- x <div>y</div> --&gt; &copy; --><span>z</span>')).toBe(true)
+    expect(await visible('<!-- &copy;<div>y</div> &copy; --><span>z</span>')).toBe(true)
+    // The body of a comment stays source.
+    expect(await renderHtml('<!-- x <div>y</div> &lt;b&gt;', options)).toContain('&lt;b&gt;')
+    // No comment starts in the source.
+    expect(await renderHtml('<div>x</div><!-&#45;hello--&gt;visible', options)).toContain('&lt;!--hello--&gt;visible')
+    expect(await visible('<div>\n\n<section>x</section>&lt;!--hello\n\n</div>\n\n<span>z</span>')).toBe(true)
+  })
+
   it('matches closing tags by name when it looks for text outside of an element', async () => {
     const options = { plugins: [html({ markdown: false })] }
     expect(await renderHtml('<div></span>&amp;amp;</div>', options)).toMatch(/<div>\s*&amp;amp;\s*<\/div>/)
