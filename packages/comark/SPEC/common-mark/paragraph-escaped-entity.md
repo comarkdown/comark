@@ -23,7 +23,7 @@ the \&amp; entity
 ## HTML
 
 ```html
-<p>the &amp; entity</p>
+<p>the &amp;amp; entity</p>
 ```
 
 ## Markdown
