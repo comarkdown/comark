@@ -239,7 +239,9 @@ describe('HTML text escaping', () => {
     expect(await renderHtml('<!-- x <div>y</div> &lt;b&gt;', options)).toContain('&lt;b&gt;')
     // No comment starts in the source.
     expect(await renderHtml('<div>x</div><!-&#45;hello--&gt;visible', options)).toContain('&lt;!--hello--&gt;visible')
-    expect(await visible('<div>\n\n<section>x</section>&lt;!--hello\n\n</div>\n\n<span>z</span>')).toBe(true)
+    const nested = '<div>\n\n<section>x</section>&lt;!--hello\n\n</div>\n\n<span>z</span>'
+    expect(await visible(nested)).toBe(true)
+    expect(JSON.stringify(await nodesOf(nested))).toContain('"<!--hello"')
   })
 
   it('matches closing tags by name when it looks for text outside of an element', async () => {
