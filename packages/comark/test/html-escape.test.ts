@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { render } from '../src/render'
 import footnotes from '../src/plugins/footnotes'
+import html from '../src/plugins/html'
 import type { Node } from '../src/types'
 import { escapeHtml } from '../src/utils'
 
@@ -194,6 +195,14 @@ describe('HTML text escaping', () => {
   })
 
   it('keeps the markup of a raw HTML block as it is', async () => {
-    expect(await renderHtml('<div>\n&copy;\n</div>')).toContain('\u00a9')
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>\n&copy; <b>AT&T</b>\n</div>', options)).toContain('&copy; <b>AT&T</b>')
+    expect(await renderHtml('<pre>&lt;a&gt; &amp;amp;</pre>')).toContain('<pre>&lt;a&gt; &amp;amp;</pre>')
+  })
+
+  it('decodes a character reference next to a closed HTML element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>x</div>&copy; &amp;amp;', options)).toContain('</div>\u00a9 &amp;amp;')
+    expect(await renderHtml('<!-- a -->\n<div>x<br></div>&copy;', options)).toContain('</div>\u00a9')
   })
 })

@@ -35,7 +35,9 @@
  * ```
  */
 
+import { isHtmlVoidElement } from 'comark/utils'
 import { type StateBlock, Token, type MarkdownExit } from 'markdown-exit/core'
+import { decodeHTMLAttribute } from '../internal/entities.ts'
 import type { ComarkParseTokensState } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
 
@@ -201,6 +203,8 @@ function rawCloserEnd(src: string, pos: number, name: string): number {
 /**
  * Split an HTML fragment into markdown-exit tokens.
  * Each recognized tag becomes `html_inline`; intervening runs become `text`.
+ * Text inside an element stays source. Text outside of every element ends up in a
+ * generated paragraph, so its character references are decoded like those of any paragraph.
  *
  * @example
  * htmlToTokens('<ai-thinking>\n**bold**')
@@ -211,6 +215,8 @@ export function htmlToTokens(str: string): Token[] {
   const len = str.length
   let pos = 0
   let textStart = 0
+  let depth = 0
+  const pushRun = (run: string) => pushText(tokens, depth > 0 ? run : decodeHTMLAttribute(run))
 
   while (pos < len) {
     if (str.charCodeAt(pos) === 0x3c /* < */ && pos + 1 < len) {
@@ -218,7 +224,7 @@ export function htmlToTokens(str: string): Token[] {
       if (next === 0x21 /* ! */ || next === 0x3f /* ? */ || next === 0x2f /* / */ || isLetter(next)) {
         const match = str.slice(pos).match(HTML_TAG_RE)
         if (match) {
-          if (pos > textStart) pushText(tokens, str.slice(textStart, pos))
+          if (pos > textStart) pushRun(str.slice(textStart, pos))
           const raw = readTag(match[0], 0)
           // style / pre / script / textarea: body is source until the closer, inner tags included.
           if (raw && !raw.close && RAW_HTML_TAGS.has(raw.name) && match[0].charCodeAt(match[0].length - 2) !== 0x2f) {
@@ -242,6 +248,12 @@ export function htmlToTokens(str: string): Token[] {
             continue
           }
           pushHtml(tokens, match[0])
+          const tag = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(match[0])
+          if (tag?.[1]) {
+            depth = Math.max(0, depth - 1)
+          } else if (tag && !match[0].endsWith('/>') && !isHtmlVoidElement(tag[2].toLowerCase())) {
+            depth += 1
+          }
           pos += match[0].length
           textStart = pos
           continue
@@ -251,7 +263,7 @@ export function htmlToTokens(str: string): Token[] {
     pos++
   }
 
-  if (textStart < len) pushText(tokens, str.slice(textStart))
+  if (textStart < len) pushRun(str.slice(textStart))
 
   return tokens
 }
