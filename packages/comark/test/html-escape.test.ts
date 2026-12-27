@@ -205,4 +205,15 @@ describe('HTML text escaping', () => {
     expect(await renderHtml('<div>x</div>&copy; &amp;amp;', options)).toContain('</div>\u00a9 &amp;amp;')
     expect(await renderHtml('<!-- a -->\n<div>x<br></div>&copy;', options)).toContain('</div>\u00a9')
   })
+
+  it('keeps a line break that is written as a character reference', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>x</div>A&#10;<span>B</span>', options)).toContain('</div>A\n  <span>B</span>')
+  })
+
+  it('matches closing tags by name when it looks for text outside of an element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div></span>&amp;amp;</div>', options)).toMatch(/<div>\s*&amp;amp;\s*<\/div>/)
+    expect(await renderHtml('<div><span>x</div>&copy;', options)).toContain('</div>\u00a9')
+  })
 })

@@ -215,8 +215,12 @@ export function htmlToTokens(str: string): Token[] {
   const len = str.length
   let pos = 0
   let textStart = 0
-  let depth = 0
-  const pushRun = (run: string) => pushText(tokens, depth > 0 ? run : decodeHTMLAttribute(run))
+  const openTags: string[] = []
+  const pushRun = (run: string) => {
+    if (openTags.length > 0) pushText(tokens, run)
+    // Trim the source first: a line break written as a reference is content.
+    else pushText(tokens, decodeHTMLAttribute(literalText(run)), true)
+  }
 
   while (pos < len) {
     if (str.charCodeAt(pos) === 0x3c /* < */ && pos + 1 < len) {
@@ -249,10 +253,13 @@ export function htmlToTokens(str: string): Token[] {
           }
           pushHtml(tokens, match[0])
           const tag = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(match[0])
-          if (tag?.[1]) {
-            depth = Math.max(0, depth - 1)
-          } else if (tag && !match[0].endsWith('/>') && !isHtmlVoidElement(tag[2].toLowerCase())) {
-            depth += 1
+          const name = tag?.[2].toLowerCase()
+          if (name && tag?.[1]) {
+            // Like the tree builder: a stray closer is ignored, a matching one closes the tags nested in it.
+            const open = openTags.lastIndexOf(name)
+            if (open >= 0) openTags.length = open
+          } else if (name && !match[0].endsWith('/>') && !isHtmlVoidElement(name)) {
+            openTags.push(name)
           }
           pos += match[0].length
           textStart = pos
