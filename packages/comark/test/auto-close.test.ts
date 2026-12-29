@@ -1189,6 +1189,16 @@ describe('autoCloseMarkdown - dashes in table rows', () => {
     expect(autoCloseMarkdown(table + '| -')).toMatch(/\n\| - +\|$/)
   })
 
+  it.each(['    | code | code |\n', '\t| code |\n\t| code |\n', '- item\n\n  - nested\n\n    | c |\n'])(
+    'closes the separator of a table after %j',
+    (before) => {
+      expect(autoCloseMarkdown(before + '| a | b |')).toBe(before + '| a | b |\n| --- | --- |')
+      expect(autoCloseMarkdown(before + '| a | b |\n| -')).toBe(before + '| a | b |\n| --- | --- |')
+      expect(autoCloseMarkdown(before + '| a | b |\n| - | -')).toBe(before + '| a | b |\n| --- | --- |')
+      expect(autoCloseMarkdown(before + table + '| - | - |')).toBe(before + table + '| - | - |')
+    }
+  )
+
   it('keeps the dashes when parsed', async () => {
     const doc = await parseMarkdown(table + '| - | - |')
     expect(JSON.stringify(doc.nodes)).toContain('["td",{},"-"],["td",{},"-"]')
