@@ -187,6 +187,31 @@ describe('footnotes plugin', () => {
     expect(h2[2]).toBe('References')
   })
 
+  it('should give repeated references unique ids and a backref each', async () => {
+    const md = `One[^x] two[^x] three[^y]
+
+[^x]: Note
+
+[^y]: Other`
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const json = JSON.stringify(tree.nodes)
+
+    expect([...json.matchAll(/"id":"(fnref-[^"]+)"/g)].map((m) => m[1])).toEqual(['fnref-x', 'fnref-x:2', 'fnref-y'])
+    expect([...json.matchAll(/"href":"#(fnref-[^"]+)"/g)].map((m) => m[1])).toEqual(['fnref-x', 'fnref-x:2', 'fnref-y'])
+  })
+
+  it('should round-trip repeated references', async () => {
+    const md = `One[^x] two[^x]
+
+[^x]: Note`
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes()] })
+    const output = await renderMarkdown(tree, { components: { footnotes: Footnote } })
+
+    expect(output).toContain('One[^x] two[^x]')
+  })
+
   it('should number footnotes in order of first reference', async () => {
     const md = `Second ref[^b], first ref[^a]
 
