@@ -90,7 +90,8 @@ export function comarkAttributes(attributes: Record<string, unknown>) {
       }
 
       if (typeof value === 'object') {
-        return `${key}="${JSON.stringify(value).replace(/"/g, '\\"')}"`
+        // Single quotes, as the parser keeps the backslash of `\"`, which is no longer JSON
+        return `${key}='${JSON.stringify(value).replaceAll("'", '\\u0027')}'`
       }
 
       const str = String(value)

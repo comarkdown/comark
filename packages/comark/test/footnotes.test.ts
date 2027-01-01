@@ -375,6 +375,18 @@ describe('footnotes stringify', () => {
     expect(result).toContain('[^1]: **a**<br>**b**')
   })
 
+  it.each([
+    ['a decoded line feed', 'a&#10;b'],
+    ['a component with an object attribute', `:widget{data='{"x":"it\\u0027s"}'}`],
+  ])('should keep %s on the line of its definition', async (_, content) => {
+    const options = { plugins: [footnotes()] }
+
+    const document = await parseMarkdown(`Text[^1]\n\n[^1]: ${content}`, options)
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect((await parseMarkdown(result, options)).nodes).toEqual(document.nodes)
+  })
+
   it('should keep a definition whose back-reference was removed', async () => {
     const document = await parseMarkdown('Text[^1]\n\n[^1]: Keep this', {
       plugins: [footnotes(), security({ blockedTags: ['a'] })],

@@ -257,9 +257,11 @@ export const Footnote: ConditionalNodeHandler = {
         const hasBackref = Array.isArray(last) && (last[1] as ElementNodeAttributes)?.class === 'footnote-backref'
         const content = li.slice(2, hasBackref ? -2 : undefined) as Node[]
         // Rendered as a paragraph, so a component or HTML element stays on the definition's line.
+        const revert = state.applyContext({ inline: true })
         const text = await state.flow(['p', {}, ...content], state)
-        // A definition is one line, so a break can't be written as a line ending.
-        const value = text.replaceAll('  \n', '<br>').trimEnd()
+        state.applyContext(revert)
+        // A definition is one line, so a break or a decoded `&#10;` can't be written as a line ending.
+        const value = text.trimEnd().replaceAll('  \n', '<br>').replaceAll('\n', '&#10;')
         const props = comarkAttributes(attrs)
         result += `[^${key}]: ${value}${props && ` ${props}`}\n`
       }
