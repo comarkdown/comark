@@ -91,8 +91,11 @@ export function comarkAttributes(attributes: Record<string, unknown>) {
 
       if (typeof value === 'object') {
         // Single quotes, as the parser keeps the backslash of `\"`, which is no longer JSON
-        const json = JSON.stringify(value)
-        return json.includes('"') ? `${key}='${json.replaceAll("'", '\\u0027')}'` : `${key}="${json}"`
+        const json = JSON.stringify(value).replace(
+          /['\u2028\u2029]/g,
+          (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
+        )
+        return json.includes('"') ? `${key}='${json}'` : `${key}="${json}"`
       }
 
       const str = String(value)

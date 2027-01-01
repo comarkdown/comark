@@ -379,6 +379,7 @@ describe('footnotes stringify', () => {
     ['a decoded line feed', 'a&#10;b'],
     ['a decoded line separator', 'a&#x2028;b'],
     ['a component with an object attribute', `:widget{data='{"x":"it\\u0027s"}'}`],
+    ['an object attribute with a line separator', `:widget{data='{"x":"a\\u2028b"}'}`],
   ])('should keep %s on the line of its definition', async (_, content) => {
     const options = { plugins: [footnotes()] }
 
