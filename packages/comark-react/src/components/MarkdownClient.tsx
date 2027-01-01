@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useDeferredValue, useEffect, useMemo, useReducer, Suspense } from 'react'
+import { Children, use, useDeferredValue, useEffect, useMemo, useReducer, Suspense } from 'react'
 import { createSerializedMarkdownParser } from 'comark'
 import type { MarkdownDocument as MarkdownDocumentType } from 'comark'
 import { isMarkdownDocument } from 'comark/utils'
@@ -49,7 +49,7 @@ export function MarkdownClient({
   const content = isMarkdownDocument(value)
     ? value
     : children
-      ? String(children)
+      ? Children.toArray(children).join('')
       : ((value as string | undefined) ?? '')
 
   const parse = useMemo(() => {

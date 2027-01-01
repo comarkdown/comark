@@ -139,7 +139,11 @@ function MarkdownStreaming({
   className,
   ...rest
 }: MarkdownProps) {
-  const source = isMarkdownDocument(value) ? value : children ? String(children) : ((value as string | undefined) ?? '')
+  const source = isMarkdownDocument(value)
+    ? value
+    : children
+      ? React.Children.toArray(children).join('')
+      : ((value as string | undefined) ?? '')
   return (
     <MarkdownClient
       {...rest}
@@ -186,7 +190,7 @@ async function renderStatic({
     )
   }
 
-  const source = children ? String(children) : ((value as string | undefined) ?? '')
+  const source = children ? React.Children.toArray(children).join('') : ((value as string | undefined) ?? '')
   // `unwrap` prop is a shorthand for the `unwrap` parse option; an explicit
   // `options.unwrap` still wins when the prop is left at its default.
   const parseOptions = unwrap ? { ...options, unwrap } : options
