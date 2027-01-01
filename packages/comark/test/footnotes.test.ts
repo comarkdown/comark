@@ -377,6 +377,7 @@ describe('footnotes stringify', () => {
 
   it.each([
     ['a decoded line feed', 'a&#10;b'],
+    ['a decoded line separator', 'a&#x2028;b'],
     ['a component with an object attribute', `:widget{data='{"x":"it\\u0027s"}'}`],
   ])('should keep %s on the line of its definition', async (_, content) => {
     const options = { plugins: [footnotes()] }

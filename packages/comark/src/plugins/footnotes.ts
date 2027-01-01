@@ -31,7 +31,7 @@ export interface FootnotesConfig {
 }
 
 // [^label]: content
-const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/
+const FOOTNOTE_DEF_RE = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/s
 
 /**
  * Tokenizes single-line `[^label]: content` definitions as a block rule, so the parser
