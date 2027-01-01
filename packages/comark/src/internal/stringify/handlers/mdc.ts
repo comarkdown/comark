@@ -49,7 +49,8 @@ export async function mdc(node: ElementNode, state: State, parent?: ElementNode)
   const insideInlineElement = parent !== undefined && INLINE_HTML_ELEMENTS.has(String(parent[0]))
   let inline = hasTextSiblings || insideInlineElement || state.context.inline === true
 
-  if (hasObjectAttributes) {
+  // Attributes of an inline context's content have to stay on its line
+  if (hasObjectAttributes && state.context.inline !== true) {
     inline = false
   }
 

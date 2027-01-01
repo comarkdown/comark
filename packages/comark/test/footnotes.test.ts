@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import footnotes, { Footnote } from '../src/plugins/footnotes'
+import security from '../src/plugins/security'
 import { renderMarkdown } from '../src/render'
 
 describe('footnotes plugin', () => {
@@ -269,6 +270,48 @@ describe('footnotes plugin', () => {
     expect(section?.at(-1)?.[2]?.[2]).toBe('Left | right')
   })
 
+  it('should parse inline Markdown in a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** [docs](https://example.com)[^2]\n[^2]: Other'
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes({ hr: false, label: '' })] })
+
+    expect(tree.nodes.at(-1)).toEqual([
+      'section',
+      { class: 'footnotes' },
+      [
+        'ol',
+        { class: 'footnotes-list' },
+        [
+          'li',
+          { id: 'fn-1' },
+          'See ',
+          ['strong', {}, 'the'],
+          ' ',
+          ['a', { href: 'https://example.com' }, 'docs'],
+          ['sup', { class: 'footnote-ref' }, ['a', { href: '#fn-2', id: 'fnref-2' }, '[2]']],
+          ' ',
+          ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩'],
+        ],
+        ['li', { id: 'fn-2' }, 'Other', ' ', ['a', { href: '#fnref-2', class: 'footnote-backref' }, '↩']],
+      ],
+    ])
+  })
+
+  it('should apply trailing attributes to the footnote', async () => {
+    const tree = await parseMarkdown('Text[^1]\n\n[^1]: Note {.wide #own}', {
+      plugins: [footnotes({ hr: false, label: '' })],
+    })
+
+    const list = tree.nodes.at(-1)?.[2] as unknown[]
+    expect(list[2]).toEqual([
+      'li',
+      { class: 'wide', id: 'fn-1' },
+      'Note',
+      ' ',
+      ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩'],
+    ])
+  })
+
   it.each([
     ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
     ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
@@ -303,6 +346,56 @@ describe('footnotes stringify', () => {
 
     expect(result).toContain('[^1]')
     expect(result).toContain('[^1]: This is a footnote')
+  })
+
+  it('should keep inline Markdown in a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** [docs](https://example.com)'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: See **the** [docs](https://example.com)')
+  })
+
+  it('should keep trailing attributes of a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** docs {.note}'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: See **the** docs {.note}')
+  })
+
+  it('should keep a line break on the line of its definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: **a**:br{}**b**'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: **a**<br>**b**')
+  })
+
+  it.each([
+    ['a decoded line feed', 'a&#10;b'],
+    ['a decoded line separator', 'a&#x2028;b'],
+    ['a component with an object attribute', `:widget{data='{"x":"it\\u0027s"}'}`],
+    ['an object attribute with a line separator', `:widget{data='{"x":"a\\u2028b"}'}`],
+  ])('should keep %s on the line of its definition', async (_, content) => {
+    const options = { plugins: [footnotes()] }
+
+    const document = await parseMarkdown(`Text[^1]\n\n[^1]: ${content}`, options)
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect((await parseMarkdown(result, options)).nodes).toEqual(document.nodes)
+  })
+
+  it('should keep a definition whose back-reference was removed', async () => {
+    const document = await parseMarkdown('Text[^1]\n\n[^1]: Keep this', {
+      plugins: [footnotes(), security({ blockedTags: ['a'] })],
+    })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: Keep this')
   })
 
   it('should render multiple footnotes back to markdown', async () => {
