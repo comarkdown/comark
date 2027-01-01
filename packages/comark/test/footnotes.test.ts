@@ -269,6 +269,33 @@ describe('footnotes plugin', () => {
     expect(section?.at(-1)?.[2]?.[2]).toBe('Left | right')
   })
 
+  it('should parse inline Markdown in a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** [docs](https://example.com)[^2]\n[^2]: Other'
+
+    const tree = await parseMarkdown(md, { plugins: [footnotes({ hr: false, label: '' })] })
+
+    expect(tree.nodes.at(-1)).toEqual([
+      'section',
+      { class: 'footnotes' },
+      [
+        'ol',
+        { class: 'footnotes-list' },
+        [
+          'li',
+          { id: 'fn-1' },
+          'See ',
+          ['strong', {}, 'the'],
+          ' ',
+          ['a', { href: 'https://example.com' }, 'docs'],
+          ['sup', { class: 'footnote-ref' }, ['a', { href: '#fn-2', id: 'fnref-2' }, '[2]']],
+          ' ',
+          ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩'],
+        ],
+        ['li', { id: 'fn-2' }, 'Other', ' ', ['a', { href: '#fnref-2', class: 'footnote-backref' }, '↩']],
+      ],
+    ])
+  })
+
   it.each([
     ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
     ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
@@ -303,6 +330,15 @@ describe('footnotes stringify', () => {
 
     expect(result).toContain('[^1]')
     expect(result).toContain('[^1]: This is a footnote')
+  })
+
+  it('should keep inline Markdown in a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** [docs](https://example.com)'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: See **the** [docs](https://example.com)')
   })
 
   it('should render multiple footnotes back to markdown', async () => {
