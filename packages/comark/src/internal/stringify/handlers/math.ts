@@ -22,6 +22,8 @@ export function math(node: ElementNode, state: State, parent?: ElementNode): str
   if (isInline) {
     if (markup === '\\(') return `\\(${content}\\)`
     if (markup === '\\[') return `\\[${content}\\]`
+    // `$2x$` would read back as text, since `$` before a digit is a price.
+    if (markup === '$$') return `$$${content}$$`
     return `$${content}$`
   }
 

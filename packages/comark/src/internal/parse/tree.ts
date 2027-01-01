@@ -612,10 +612,11 @@ function codeBlockProcessor(tokens: Token[], start: number, _state: ProcessState
   }
 }
 
-// Stringify needs the delimiter to write `\(` and `\[` math back; `$` math keeps its old shape.
+// Stringify needs the delimiter to write `\(`, `\[` and inline `$$` math back; other `$` math keeps its old shape.
 function mathAttributes(className: string, token: Token): ElementNodeAttributes {
   const attributes: ElementNodeAttributes = { class: className, content: token.content }
-  if (token.markup.startsWith('\\')) attributes.$ = { markup: token.markup }
+  const isInlineDisplay = token.type === 'math_inline' && token.markup === '$$'
+  if (isInlineDisplay || token.markup.startsWith('\\')) attributes.$ = { markup: token.markup }
   return attributes
 }
 
