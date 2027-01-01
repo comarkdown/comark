@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import footnotes, { Footnote } from '../src/plugins/footnotes'
+import security from '../src/plugins/security'
 import { renderMarkdown } from '../src/render'
 
 describe('footnotes plugin', () => {
@@ -296,6 +297,21 @@ describe('footnotes plugin', () => {
     ])
   })
 
+  it('should apply trailing attributes to the footnote', async () => {
+    const tree = await parseMarkdown('Text[^1]\n\n[^1]: Note {.wide #own}', {
+      plugins: [footnotes({ hr: false, label: '' })],
+    })
+
+    const list = tree.nodes.at(-1)?.[2] as unknown[]
+    expect(list[2]).toEqual([
+      'li',
+      { class: 'wide', id: 'fn-1' },
+      'Note',
+      ' ',
+      ['a', { href: '#fnref-1', class: 'footnote-backref' }, '↩'],
+    ])
+  })
+
   it.each([
     ['indented', 'Text[^1]\n\n  [^1]: Not a note'],
     ['in a blockquote', 'Text[^1]\n\n> [^1]: Not a note'],
@@ -339,6 +355,33 @@ describe('footnotes stringify', () => {
     const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
 
     expect(result).toContain('[^1]: See **the** [docs](https://example.com)')
+  })
+
+  it('should keep trailing attributes of a definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: See **the** docs {.note}'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: See **the** docs {.note}')
+  })
+
+  it('should keep a line break on the line of its definition', async () => {
+    const md = 'Text[^1]\n\n[^1]: **a**:br{}**b**'
+
+    const document = await parseMarkdown(md, { plugins: [footnotes()] })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: **a**<br>**b**')
+  })
+
+  it('should keep a definition whose back-reference was removed', async () => {
+    const document = await parseMarkdown('Text[^1]\n\n[^1]: Keep this', {
+      plugins: [footnotes(), security({ blockedTags: ['a'] })],
+    })
+    const result = await renderMarkdown(document, { components: { footnotes: Footnote } })
+
+    expect(result).toContain('[^1]: Keep this')
   })
 
   it('should render multiple footnotes back to markdown', async () => {

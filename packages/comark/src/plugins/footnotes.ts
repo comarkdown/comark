@@ -3,6 +3,7 @@ import type { Node, ElementNode, ElementNodeAttributes, ConditionalNodeHandler, 
 import { defineComarkPlugin } from 'comark'
 import { visit } from 'comark/utils'
 import { tokenListToTree } from '../internal/parse/tree.ts'
+import { comarkAttributes } from '../internal/stringify/attributes.ts'
 
 /** Space, tab, line feed, form feed or carriage return. Defined per file so it stays inlinable on hot paths. */
 function isSpaceCode(c: number): boolean {
@@ -127,12 +128,12 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
     name: 'footnotes',
     markdownItPlugins: [markdownItFootnoteDefs],
     markdownItPost(state) {
-      const definitions = new Map<string, Node[]>()
+      const definitions = new Map<string, ElementNode>()
       if (state.tokens.some((token) => token.type === 'footnote_def_open')) {
         state.tokens = state.tokens.filter((token, i, tokens) => {
           if (token.type === 'footnote_def_open') {
             const [item] = tokenListToTree(tokens.slice(i, i + 3)) as ElementNode[]
-            definitions.set(token.meta.label, item!.slice(2) as Node[])
+            definitions.set(token.meta.label, item!)
             return false
           }
           return tokens[i - 1]?.type !== 'footnote_def_open' && token.type !== 'footnote_def_close'
@@ -143,7 +144,7 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
       state.footnote = definitions
     },
     post(state) {
-      const definitions: Map<string, Node[]> = state.footnote
+      const definitions: Map<string, ElementNode> = state.footnote
       if (!definitions || definitions.size === 0) return
 
       const refIndexMap = new Map<string, number>()
@@ -180,13 +181,13 @@ export default defineComarkPlugin((config: FootnotesConfig = {}) => {
 
       // Definitions can reference other footnotes, which adds them to the map during the loop.
       for (const [refLabel] of refIndexMap) {
-        const content = definitions.get(refLabel)!
+        const [, attrs, ...content] = definitions.get(refLabel)! as [string, ElementNodeAttributes, ...Node[]]
         visit({ nodes: content } as MarkdownDocument, maybeFootnoteRef, replaceRef)
         const safeLabel = sanitizeLabel(refLabel)
 
         footnoteItems.push([
           'li',
-          { id: `fn-${safeLabel}` },
+          { ...attrs, id: `fn-${safeLabel}` },
           ...content,
           ' ',
           ['a', { href: `#fnref-${safeLabel}`, class: 'footnote-backref' }, backRef],
@@ -249,11 +250,18 @@ export const Footnote: ConditionalNodeHandler = {
       let result = ''
       for (let i = 2; i < ol.length; i++) {
         const li = ol[i] as ElementNode
-        const key = String((li[1] as ElementNodeAttributes)?.id)?.replace('fn-', '')
-        // The content ends before the space and back-reference that `post()` adds.
+        const { id, ...attrs } = li[1] as ElementNodeAttributes
+        const key = String(id).replace('fn-', '')
+        // Without the space and back-reference that `post()` adds. Another plugin may have removed the link.
+        const last = li.at(-1)
+        const hasBackref = Array.isArray(last) && (last[1] as ElementNodeAttributes)?.class === 'footnote-backref'
+        const content = li.slice(2, hasBackref ? -2 : undefined) as Node[]
         // Rendered as a paragraph, so a component or HTML element stays on the definition's line.
-        const value = await state.flow(['p', {}, ...(li.slice(2, -2) as Node[])], state)
-        result += `[^${key}]: ${value}\n`
+        const text = await state.flow(['p', {}, ...content], state)
+        // A definition is one line, so a break can't be written as a line ending.
+        const value = text.replaceAll('  \n', '<br>').trimEnd()
+        const props = comarkAttributes(attrs)
+        result += `[^${key}]: ${value}${props && ` ${props}`}\n`
       }
       return result
     }

@@ -18,7 +18,7 @@ import { searchProps } from '../internal/parse/syntax/props.ts'
 const TEXT_TOKENS = new Set(['text', 'text_special', 'softbreak', 'hardbreak'])
 
 /** Container open tokens whose trailing `{props}` may lift onto the container itself. */
-const LIFTABLE_OPEN_TYPES = new Set(['heading_open', 'paragraph_open', 'list_item_open'])
+const LIFTABLE_OPEN_TYPES = new Set(['heading_open', 'paragraph_open', 'list_item_open', 'footnote_def_open'])
 
 const markdownItInlineProps: PluginSimple = (md) => {
   // End of the last brace group rejected as text, per inline state. A later `{`
