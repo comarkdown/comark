@@ -275,6 +275,107 @@ describe('unsafe URL bindings (render-time hard floor)', () => {
     expect(result).toEqual({})
   })
 
+  it('keeps links from JSON and renderer data on a lowercase component', () => {
+    const links = [{ label: 'JavaScript: intro', to: { path: '/guide' } }, { href: 'https://example.org' }, '/docs']
+    const data = makeRenderData({ data: { links } })
+    for (const value of [JSON.stringify(links), 'data.links']) {
+      expect(resolveAttributes({ ':links': value }, data, { parseJson: true, tag: 'card' })).toEqual({ links })
+    }
+  })
+
+  it.each([
+    { online: true, onboarding: '/start' },
+    { as: 'a', is: 'NuxtLink' },
+    { title: 'JavaScript: tips' },
+    { description: 'JavaScript: a guide' },
+    { 'aria-label': 'Data: export as CSV' },
+    { avatar: { alt: 'JavaScript: logo' } },
+    { to: { name: 'docs', params: { path: ['a', 'b'] } } },
+    { to: { path: '/guide', query: { only: 'all', url: ['a', 'b'] } } },
+    { avatar: { src: 'data:image/png;base64,AA==' } },
+  ])('keeps safe link data: %j', (props) => {
+    const links = [{ to: '/guide', ...props }]
+    const data = makeRenderData({ data: { links } })
+    expect(resolveAttributes({ ':links': 'data.links' }, data, { parseJson: true, tag: 'card' })).toEqual({ links })
+  })
+
+  it('checks shared data again when used as a route query', () => {
+    const shared = { title: 'javascript:alert(1)' }
+    const links = [shared, { to: { path: '/guide', query: shared } }]
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
+  })
+
+  it('keeps image restrictions on document-loading tags', () => {
+    const links = [{ src: 'data:image/png;base64,AA==' }]
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { tag: 'iframe' })).toEqual({})
+  })
+
+  it('bounds link collections including primitive entries', () => {
+    const links = Array(1024).fill('/guide')
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { parseJson: true })).toEqual({ links })
+    links.push('/next')
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
+    const shared = { tags: Array(32).fill('guide') }
+    expect(resolveAttributes({ ':links': Array(32).fill(shared) }, makeRenderData())).toEqual({})
+  })
+
+  it.each([
+    { to: 'javascript%3Aalert(1)' },
+    { as: 'script' },
+    { children: [{ is: 'iframe' }] },
+    { as: {} },
+    { to: { path: ['/guide'] } },
+    { style: { color: () => 'red' } },
+    { to: { path: '/guide', query: { url: ['a', 'javascript:alert(1)'] } } },
+    { to: { name: 'docs', params: { path: ['a', 'javascript:alert(1)'] } } },
+    { avatar: { src: 'data:image/svg+xml,unsafe' } },
+    { to: 'data:image/png;base64,AA==' },
+    { destination: 'javascript:alert(1)' },
+    { href: 'data:text/html,unsafe' },
+    { to: { path: 'javascript&#58;alert(1)' } },
+    { url: 'vbscript:unsafe' },
+    { to: () => '/guide' },
+    { to: '/guide', onClick: 'alert(1)' },
+    { style: 'background: url(javascript:alert(1))' },
+    { srcset: '/ok 1x, javascript:alert(1) 2x' },
+    { href: ['/guide'] },
+    { children: [{ to: 'javascript:alert(1)' }] },
+    null,
+    'javascript:alert(1)',
+  ])('rejects the whole links binding when a later link is unsafe: %j', (item) => {
+    const data = makeRenderData({ data: { links: [{ to: '/guide' }, item] } })
+    expect(resolveAttributes({ ':links': 'data.links' }, data, { parseJson: true, tag: 'u-page-c-t-a' })).toEqual({})
+  })
+
+  it('rejects sparse link collections', () => {
+    const links = ['/guide']
+    links.length = 2
+    expect(resolveAttributes({ ':links': links }, makeRenderData())).toEqual({})
+  })
+
+  it('rejects cyclic link collections before HTML serialization', () => {
+    const links: unknown[] = []
+    links.push({ children: links })
+    expect(resolveAttributes({ ':links': links }, makeRenderData(), { tag: 'u-page-c-t-a' })).toEqual({})
+  })
+
+  it('rejects unsafe scalar links', () => {
+    expect(resolveAttributes({ ':links': 'javascript:alert(1)' }, makeRenderData())).toEqual({})
+  })
+
+  it.each([
+    ['a', 'href'],
+    ['img', 'src'],
+    ['img', 'srcset'],
+    ['form', 'action'],
+    ['u-button', 'to'],
+    ['card', 'link'],
+    ['card', 'url'],
+  ])('rejects arrays on %s :%s', (tag, key) => {
+    const attrs = { [`:${key}`]: [{ to: '/guide' }] }
+    expect(resolveAttributes(attrs, makeRenderData(), { parseJson: true, tag })).toEqual({})
+  })
+
   it('keeps a bound route object with safe string values', () => {
     const result = resolveAttributes(
       { ':to': 'frontmatter.route' },
