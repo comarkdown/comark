@@ -1482,12 +1482,21 @@ function parseCells(row: string): string[] {
 function closeTables(markdown: string): string {
   const lines = markdown.split('\n')
 
+  const indentOf = (line: string) => line.match(/^[ \t]*/)![0]
+  const columnOf = (line: string) => columnsOf(line, 0, indentOf(line).length)
+
   const tableBlocks: Array<{ start: number; end: number }> = []
   let blockStart = -1
 
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].trim().startsWith('|')) {
-      if (blockStart === -1) blockStart = i
+      if (blockStart === -1) {
+        blockStart = i
+      } else if (columnOf(lines[i - 1]) - columnOf(lines[i]) >= 4) {
+        // The lines before are indented code or in a nested list item, not part of this table.
+        tableBlocks.push({ start: blockStart, end: i - 1 })
+        blockStart = i
+      }
     } else if (blockStart !== -1) {
       tableBlocks.push({ start: blockStart, end: i - 1 })
       blockStart = -1
@@ -1509,14 +1518,15 @@ function closeTables(markdown: string): string {
   const columnCount = parseCellWidths(lines[start].trim()).length
   // Rewritten and inserted rows keep the block's indentation, otherwise a table
   // inside a list item would be cut off from it.
-  const indentOf = (line: string) => line.match(/^[ \t]*/)![0]
   const generateSeparator = () => indentOf(lines[start]) + '| ' + Array(columnCount).fill('---').join(' | ') + ' |'
 
   const secondLine = end - start >= 1 ? lines[start + 1].trim() : ''
   const hasSeparator = secondLine.startsWith('|') && (secondLine.includes('-') || secondLine.includes(':'))
 
   const lastLine = lines[end].trim()
-  const isSeparator = /^\|[\s|:-]*$/.test(lastLine) && (lastLine.includes('-') || lastLine.includes(':'))
+  // Only the second row can be the separator. Anywhere else, `| - | - |` is content.
+  const isSeparator =
+    end - start === 1 && /^\|[\s|:-]*$/.test(lastLine) && (lastLine.includes('-') || lastLine.includes(':'))
 
   if (isSeparator) {
     const sepCells = parseCells(lastLine)

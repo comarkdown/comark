@@ -2053,6 +2053,11 @@ A lone header row is completed with a delimiter row so it renders as a table imm
 ```
 
 ```diff
+- | a | b |\n| --- | --- |\n| - | - |
++ | a | b |\n| --- | --- |\n| - | - |
+```
+
+```diff
 - | a | b |\n| --- | --- |\n| <!--c--> |     |
 + | a | b |\n| --- | --- |\n| <!--c--> |     |
 ```
