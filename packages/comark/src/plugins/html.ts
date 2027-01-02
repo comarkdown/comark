@@ -35,7 +35,9 @@
  * ```
  */
 
+import { isHtmlVoidElement } from 'comark/utils'
 import { type StateBlock, Token, type MarkdownExit } from 'markdown-exit/core'
+import { decodeHTMLAttribute } from '../internal/entities.ts'
 import type { ComarkParseTokensState } from '../types.ts'
 import { defineComarkPlugin } from '../utils/helpers.ts'
 
@@ -175,12 +177,20 @@ function literalText(content: string): string {
   return start >= end ? '' : content.slice(start, end)
 }
 
-function pushText(tokens: Token[], content: string, verbatim = false) {
+function pushText(tokens: Token[], content: string, verbatim = false, source = content) {
   const textContent = verbatim ? content : literalText(content)
   if (!textContent) return
   const text = new Token('text', '', 0)
   text.content = textContent
+  if (source !== content) text.meta = { source }
   tokens.push(text)
+}
+
+// CommonMark references end with a semicolon, unlike the legacy names that attributes accept.
+const REFERENCE_RE = /&(?:#x[\da-f]{1,6}|#\d{1,7}|[a-z][a-z\d]*);/gi
+
+function decodeReferences(content: string): string {
+  return content.replace(REFERENCE_RE, decodeHTMLAttribute)
 }
 
 function pushHtml(tokens: Token[], content: string) {
@@ -201,6 +211,8 @@ function rawCloserEnd(src: string, pos: number, name: string): number {
 /**
  * Split an HTML fragment into markdown-exit tokens.
  * Each recognized tag becomes `html_inline`; intervening runs become `text`.
+ * Text inside an element stays source. Text outside of every element ends up in a
+ * generated paragraph, so its character references are decoded like those of any paragraph.
  *
  * @example
  * htmlToTokens('<ai-thinking>\n**bold**')
@@ -211,6 +223,17 @@ export function htmlToTokens(str: string): Token[] {
   const len = str.length
   let pos = 0
   let textStart = 0
+  const openTags: string[] = []
+  const pushRun = (run: string) => {
+    if (openTags.length > 0) {
+      pushText(tokens, run)
+      return
+    }
+    // Trim the source first: a line break written as a reference is content.
+    const source = literalText(run)
+    // The tree builder looks for comments in the source: a delimiter written with references is text.
+    pushText(tokens, decodeReferences(source), true, source)
+  }
 
   while (pos < len) {
     if (str.charCodeAt(pos) === 0x3c /* < */ && pos + 1 < len) {
@@ -218,7 +241,7 @@ export function htmlToTokens(str: string): Token[] {
       if (next === 0x21 /* ! */ || next === 0x3f /* ? */ || next === 0x2f /* / */ || isLetter(next)) {
         const match = str.slice(pos).match(HTML_TAG_RE)
         if (match) {
-          if (pos > textStart) pushText(tokens, str.slice(textStart, pos))
+          if (pos > textStart) pushRun(str.slice(textStart, pos))
           const raw = readTag(match[0], 0)
           // style / pre / script / textarea: body is source until the closer, inner tags included.
           if (raw && !raw.close && RAW_HTML_TAGS.has(raw.name) && match[0].charCodeAt(match[0].length - 2) !== 0x2f) {
@@ -242,6 +265,15 @@ export function htmlToTokens(str: string): Token[] {
             continue
           }
           pushHtml(tokens, match[0])
+          const tag = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(match[0])
+          const name = tag?.[2].toLowerCase()
+          if (name && tag?.[1]) {
+            // Like the tree builder: a stray closer is ignored, a matching one closes the tags nested in it.
+            const open = openTags.lastIndexOf(name)
+            if (open >= 0) openTags.length = open
+          } else if (name && !match[0].endsWith('/>') && !isHtmlVoidElement(name)) {
+            openTags.push(name)
+          }
           pos += match[0].length
           textStart = pos
           continue
@@ -251,7 +283,7 @@ export function htmlToTokens(str: string): Token[] {
     pos++
   }
 
-  if (textStart < len) pushText(tokens, str.slice(textStart))
+  if (textStart < len) pushRun(str.slice(textStart))
 
   return tokens
 }

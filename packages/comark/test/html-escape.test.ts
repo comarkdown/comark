@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../src/index'
 import { render } from '../src/render'
 import footnotes from '../src/plugins/footnotes'
+import html from '../src/plugins/html'
 import type { Node } from '../src/types'
 import { escapeHtml } from '../src/utils'
 
@@ -173,5 +174,79 @@ describe('escapeHtml entity detection', () => {
   it('escapes & in a raw-HTML attribute value that ends with #N;', async () => {
     const html = await renderHtml('<span title="A &amp;copy B #1;">hi</span>')
     expect(html).toContain('title="A &amp;copy B #1;"')
+  })
+})
+
+describe('HTML text escaping', () => {
+  it('escapes an ampersand that starts a character reference', async () => {
+    expect(await renderHtml('&amp;amp;')).toContain('<p>&amp;amp;</p>')
+    expect(await renderHtml('&amp;lt;script&amp;gt;')).toContain('<p>&amp;lt;script&amp;gt;</p>')
+    expect(await renderHtml('&amp;copy; 2026')).toContain('<p>&amp;copy; 2026</p>')
+    expect(await renderHtml('`&#60;`')).toContain('<code>&amp;#60;</code>')
+  })
+
+  it('escapes a bare ampersand', async () => {
+    expect(await renderHtml('AT&T')).toContain('<p>AT&amp;T</p>')
+    expect(await renderHtml('a & b')).toContain('<p>a &amp; b</p>')
+  })
+
+  it('decodes a character reference of the source once', async () => {
+    expect(await renderHtml('&copy; &#169;')).toContain('<p>\u00a9 \u00a9</p>')
+  })
+
+  it('keeps the markup of a raw HTML block as it is', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>\n&copy; <b>AT&T</b>\n</div>', options)).toContain('&copy; <b>AT&T</b>')
+    expect(await renderHtml('<pre>&lt;a&gt; &amp;amp;</pre>')).toContain('<pre>&lt;a&gt; &amp;amp;</pre>')
+  })
+
+  it('decodes a character reference next to a closed HTML element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>x</div>&copy; &amp;amp;', options)).toContain('</div>\u00a9 &amp;amp;')
+    expect(await renderHtml('<!-- a -->\n<div>x<br></div>&copy;', options)).toContain('</div>\u00a9')
+  })
+
+  it('keeps a line break that is written as a character reference', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div>x</div>A&#10;<span>B</span>', options)).toContain('</div>A\n  <span>B</span>')
+  })
+
+  it('decodes only complete character references next to a closed HTML element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    const out = await renderHtml('<div>x</div>&copy 1 &#65 2 &nope; &#x41;', options)
+    expect(out).toContain('</div>&amp;copy 1 &amp;#65 2 &amp;nope; A')
+  })
+
+  it('does not read decoded text next to a closed HTML element as a comment', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    for (const text of ['&lt;!--hello--&gt;visible', '&#60;!--hello']) {
+      const out = await renderHtml(`<div>x</div>${text}`, options)
+      expect(out).toContain(text.includes('visible') ? '</div>&lt;!--hello--&gt;visible' : '</div>&lt;!--hello')
+    }
+    expect(await renderHtml('<div>x</div>\n\n<!-- a &amp;\n\nb -->\n\nc', options)).not.toContain('&lt;!--')
+  })
+
+  it('does not read a comment delimiter written with character references', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    const nodesOf = async (md: string) => (await parseMarkdown(md, options)).nodes
+    const visible = async (md: string) => JSON.stringify(await nodesOf(md)).includes('"span"')
+    // The comment has no end in the source, so it hides the rest.
+    expect(await visible('<!-- &#45;&#45;&gt;<span>z</span>')).toBe(false)
+    expect(await visible('<!-- x <div>y</div> &#45;&#45;&gt;<span>z</span>')).toBe(false)
+    expect(await visible('<!-- x <div>y</div> --&gt; &copy; --><span>z</span>')).toBe(true)
+    expect(await visible('<!-- &copy;<div>y</div> &copy; --><span>z</span>')).toBe(true)
+    // The body of a comment stays source.
+    expect(await renderHtml('<!-- x <div>y</div> &lt;b&gt;', options)).toContain('&lt;b&gt;')
+    // No comment starts in the source.
+    expect(await renderHtml('<div>x</div><!-&#45;hello--&gt;visible', options)).toContain('&lt;!--hello--&gt;visible')
+    const nested = '<div>\n\n<section>x</section>&lt;!--hello\n\n</div>\n\n<span>z</span>'
+    expect(await visible(nested)).toBe(true)
+    expect(JSON.stringify(await nodesOf(nested))).toContain('"<!--hello"')
+  })
+
+  it('matches closing tags by name when it looks for text outside of an element', async () => {
+    const options = { plugins: [html({ markdown: false })] }
+    expect(await renderHtml('<div></span>&amp;amp;</div>', options)).toMatch(/<div>\s*&amp;amp;\s*<\/div>/)
+    expect(await renderHtml('<div><span>x</div>&copy;', options)).toContain('</div>\u00a9')
   })
 })
