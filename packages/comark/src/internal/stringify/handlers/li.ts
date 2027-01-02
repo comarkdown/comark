@@ -55,11 +55,18 @@ export async function li(node: ElementNode, state: State) {
     if (Array.isArray(child)) {
       const tag = child[0] as string
 
-      if (blockElements.has(tag)) {
+      // An HTML tag stays in the text, as in `a <hr> b`, or opens the item as it is.
+      const html = child[1]?.$
+      const inPlace = html?.html === 1 && (html.block === 0 || !result)
+      const headingOrBreak = /^h[1-6r]$/.test(tag) && !inPlace
+
+      if (blockElements.has(tag) || headingOrBreak) {
         // Opening the item, the block's first line follows the marker; the rest still need its indent.
         const indented = indent(await state.one(child, state, node), { width: prefixWidth, ignoreFirstLine: !result })
+        // `---` and a multi-line heading would continue a paragraph on the line above.
+        const separator = loose || tag === 'hr' || (headingOrBreak && indented.trim().includes('\n')) ? '\n\n' : '\n'
         result = result
-          ? trimEndAscii(result) + (loose ? '\n\n' : '\n') + trimEndAscii(indented) + '\n'
+          ? trimEndAscii(result) + separator + trimEndAscii(indented) + '\n'
           : trimEndAscii(indented) + '\n'
         continue
       }
