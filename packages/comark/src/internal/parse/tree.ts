@@ -89,6 +89,27 @@ function precedingHtmlSuppressesSoftbreak(tokens: Token[], start: number): boole
   return parsed.kind === 'open' && parsed.selfClosing && htmlBlockTags.has(tag)
 }
 
+/** Text that can open or underline a block, table row or component at the start of a line. */
+const blockMarker = /^(?:[-#+*_>=`~|:]|\d{1,9}[.)](?:\s|$))/
+
+/**
+ * Whether a softbreak inside an open HTML tag separates words. A line break
+ * beside the element's own tags, a comment, a void or a block-level tag only
+ * lays out the markup.
+ */
+function separatesHtmlContent(tokens: Token[], start: number): boolean {
+  const next = tokens[start + 1]
+  return next !== undefined && isInlineContentEdge(tokens[start - 1], 'close') && isInlineContentEdge(next, 'open')
+}
+
+/** Text, Markdown, or the `kind` tag of an inline HTML element. */
+function isInlineContentEdge(token: Token, kind: 'open' | 'close'): boolean {
+  if (token.type !== 'html_inline') return true
+  const parsed = parseHtmlInline(token.content || '')
+  if (parsed.kind !== kind || (parsed.kind === 'open' && parsed.selfClosing)) return false
+  return !htmlBlockTags.has(parsed.tag.toLowerCase())
+}
+
 type ProcessorResult = {
   nextIndex: number
   node?: Node
@@ -233,7 +254,11 @@ function flushPendingInline(frame: HtmlOpenFrame) {
   if (frame.pendingInline.length === 0) return
   const pending = frame.pendingInline
   frame.pendingInline = []
-  frame.children.push(makeElementNode('p', {}, pending))
+  // A softbreak at the edge of the paragraph has no text to separate
+  if (pending[0] === '\n') pending.shift()
+  if (pending[pending.length - 1] === '\n') pending.pop()
+  if (pending.length === 0) return
+  frame.children.push(makeElementNode('p', {}, mergeAdjacentTextNodes(pending)))
 }
 
 /** Flatten nested nodes to text when emitting comment frames. */
@@ -258,7 +283,11 @@ function frameToNode(frame: HtmlOpenFrame): ElementNode | CommentNode {
     const body = chunks.length > 0 ? `\n\n${chunks.join('\n\n')}\n\n` : ''
     return [null, {}, body] as CommentNode
   }
-  return makeElementNode(frame.tag as string, makeHtmlAttrs(frame.attrs, frame.block), frame.children)
+  return makeElementNode(
+    frame.tag as string,
+    makeHtmlAttrs(frame.attrs, frame.block),
+    mergeAdjacentTextNodes(frame.children)
+  )
 }
 
 /** Nest a finished block node into the open HTML frame, or return it free. */
@@ -718,11 +747,18 @@ const processors: Record<string, Processor> = {
   hr: singleToken(() => ['hr', {}]),
   hardbreak: singleToken(() => ['br', {}]),
   reference: (_, s) => ({ node: undefined, nextIndex: s + 1 }),
-  // Softbreaks inside open HTML are paragraph separators, not text content
-  softbreak: (tokens, start, state) => ({
-    nextIndex: start + 1,
-    node: state.htmlStack.length > 0 || precedingHtmlSuppressesSoftbreak(tokens, start) ? undefined : '\n',
-  }),
+  softbreak(tokens, start, state) {
+    const frame = state.htmlStack[state.htmlStack.length - 1]
+    // A comment frame joins its text chunks itself
+    const keep = frame
+      ? frame.tag !== null && separatesHtmlContent(tokens, start)
+      : !precedingHtmlSuppressesSoftbreak(tokens, start)
+    if (!keep) return { nextIndex: start + 1, node: undefined }
+    // Raw HTML text is written back unescaped, so a space keeps a literal `# x` from starting a block on the next parse
+    const next = tokens[start + 1]
+    const marker = frame && next.type === 'text' && blockMarker.test(next.content)
+    return { nextIndex: start + 1, node: marker ? ' ' : '\n' }
+  },
   code_block: codeBlockProcessor,
   fenced_code_block: codeBlockProcessor,
   fence: codeBlockProcessor,
